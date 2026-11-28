@@ -15,6 +15,7 @@ import { describe, expect, it } from "vitest"
 
 import {
     createSurveyRemote,
+    runLocal,
     RemoteError,
 } from "../../../../hack/survey-cli/remote"
 import type {
@@ -22,7 +23,7 @@ import type {
     RunCommand,
 } from "../../../../hack/survey-cli/remote"
 
-const id = "123e4567-e89b-42d3-a456-426614174000"
+const id = "survey-123"
 const resultBody = {
     schemaVersion: 1,
     id,
@@ -49,8 +50,13 @@ const makeRunner =
             fileBody?: string
         }[],
     ): RunCommand =>
-    (command, args, input): CommandResult => {
-        const call = { command, args, input } as (typeof calls)[number]
+    (command, args, input, options): CommandResult => {
+        const call = {
+            command,
+            args,
+            input,
+            env: options?.env,
+        } as (typeof calls)[number]
         calls.push(call)
         if (command === "wrangler") {
             const file = args[args.indexOf("--file") + 1]
@@ -287,6 +293,102 @@ describe("environment configuration operations", () => {
 })
 
 describe("R2 operations", () => {
+    it("passes the selected account and snapshot environment to R2 without the deploy token", async () => {
+        const calls: {
+            command: string
+            args: string[]
+            env?: NodeJS.ProcessEnv
+        }[] = []
+        const remote = createSurveyRemote({
+            accountId: "cf-account-123",
+            env: {
+                SURVEY_DEPLOY_TOKEN: "deploy-secret",
+                GH_TOKEN: "gh-secret",
+                KEEP: "yes",
+            },
+            run: (command, args, _input, options) => {
+                calls.push({ command, args, env: options?.env })
+                const file = args[args.indexOf("--file") + 1]
+                if (args[2] === "get")
+                    writeFileSync(file!, JSON.stringify(indexBody))
+                return { status: 0, stdout: "", stderr: "" }
+            },
+        })
+
+        await remote.readIndex("production")
+        await remote.writeVisibility("production", id, true)
+
+        expect(calls).toHaveLength(2)
+        for (const call of calls) {
+            expect(call.env).toMatchObject({
+                CLOUDFLARE_ACCOUNT_ID: "cf-account-123",
+                GH_TOKEN: "gh-secret",
+                KEEP: "yes",
+            })
+            expect(call.env).not.toHaveProperty("SURVEY_DEPLOY_TOKEN")
+        }
+        expect(calls.map(call => call.args[2])).toEqual(["get", "put"])
+    })
+
+    it("strips the deploy token from gh and git calls while preserving existing auth variables", async () => {
+        const calls: { command: string; env?: NodeJS.ProcessEnv }[] = []
+        const remote = createSurveyRemote({
+            repo: "owner/repo",
+            env: {
+                SURVEY_DEPLOY_TOKEN: "deploy-secret",
+                GITHUB_TOKEN: "github-secret",
+                GH_TOKEN: "gh-secret",
+            },
+            run: (command, _args, _input, options) => {
+                calls.push({ command, env: options?.env })
+                return { status: 0, stdout: "", stderr: "" }
+            },
+        })
+        await remote.deleteConfigValue("develop")
+        await remote.startDeploy("release/example")
+        expect(calls.map(call => call.command)).toEqual(["gh", "gh"])
+        for (const call of calls) {
+            expect(call.env).not.toHaveProperty("SURVEY_DEPLOY_TOKEN")
+            expect(call.env).toMatchObject({
+                GITHUB_TOKEN: "github-secret",
+                GH_TOKEN: "gh-secret",
+            })
+        }
+    })
+
+    it.each([false, true])(
+        "runLocal strips the deploy token (explicit env: %s)",
+        explicitEnv => {
+            const env = {
+                ...process.env,
+                SURVEY_DEPLOY_TOKEN: "deploy-secret",
+                SURVEY_CHILD_MARKER: "present",
+            }
+            const saved = { ...process.env }
+            if (!explicitEnv) Object.assign(process.env, env)
+            let output: ReturnType<typeof runLocal>
+            try {
+                output = runLocal(
+                    process.execPath,
+                    [
+                        "-e",
+                        "process.stdout.write(JSON.stringify({token:process.env.SURVEY_DEPLOY_TOKEN, marker:process.env.SURVEY_CHILD_MARKER}))",
+                    ],
+                    undefined,
+                    explicitEnv ? { env } : undefined,
+                )
+            } finally {
+                for (const key of Object.keys(process.env)) {
+                    if (!(key in saved)) delete process.env[key]
+                }
+                Object.assign(process.env, saved)
+            }
+            expect(output.status).toBe(0)
+            if (!output.stdout) return
+            expect(JSON.parse(output.stdout)).toEqual({ marker: "present" })
+        },
+    )
+
     it.each([
         ["production", "skyshare-survey-results", "index.json"],
         ["develop", "skyshare-survey-results-develop", "index.json"],

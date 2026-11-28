@@ -91,12 +91,16 @@ export type SurveyRemoteOptions = {
     repo?: string
     /** バケット名を読むデプロイ設定のテンプレート。省略時は `config/wrangler.template.jsonc` */
     bucketTemplatePath?: string
+    accountId?: string
+    env?: NodeJS.ProcessEnv
 }
 
-const runLocal: RunCommand = (command, args, input, options) => {
+export const runLocal: RunCommand = (command, args, input, options) => {
+    const env = { ...(options?.env ?? process.env) }
+    delete env.SURVEY_DEPLOY_TOKEN
     const result = spawnSync(command, args, {
         cwd: ROOT,
-        env: options?.env ?? process.env,
+        env,
         input,
         encoding: "utf8",
     })
@@ -184,7 +188,17 @@ const isValidIsoDate = (value: string): boolean => {
 export const createSurveyRemote = (
     options: SurveyRemoteOptions = {},
 ): SurveyRemote => {
-    const run = options.run ?? runLocal
+    const envSnapshot = { ...(options.env ?? process.env) }
+    const accountId = options.accountId ?? envSnapshot.CLOUDFLARE_ACCOUNT_ID
+    delete envSnapshot.SURVEY_DEPLOY_TOKEN
+    const run: RunCommand = (command, args, input, runOptions) => {
+        const childEnv = { ...(runOptions?.env ?? envSnapshot) }
+        delete childEnv.SURVEY_DEPLOY_TOKEN
+        return (options.run ?? runLocal)(command, args, input, {
+            ...runOptions,
+            env: childEnv,
+        })
+    }
     let repo = options.repo
 
     const resolveRepo = (): string => {
@@ -217,15 +231,20 @@ export const createSurveyRemote = (
     ): Promise<unknown | undefined> => {
         const bucket = parseSurveyBucket(env, options.bucketTemplatePath)
         return withTempFile(async file => {
-            const result = run("wrangler", [
-                "r2",
-                "object",
-                "get",
-                `${bucket}/${key}`,
-                "--remote",
-                "--file",
-                file,
-            ])
+            const result = run(
+                "wrangler",
+                [
+                    "r2",
+                    "object",
+                    "get",
+                    `${bucket}/${key}`,
+                    "--remote",
+                    "--file",
+                    file,
+                ],
+                undefined,
+                { env: { ...envSnapshot, CLOUDFLARE_ACCOUNT_ID: accountId } },
+            )
             if (result.status !== 0) {
                 if (result.stderr.includes(R2_KEY_MISSING_PHRASE)) {
                     return undefined
@@ -250,17 +269,22 @@ export const createSurveyRemote = (
         const bucket = parseSurveyBucket(env, options.bucketTemplatePath)
         await withTempFile(async file => {
             writeFileSync(file, JSON.stringify(body), "utf8")
-            const result = run("wrangler", [
-                "r2",
-                "object",
-                "put",
-                `${bucket}/${key}`,
-                "--remote",
-                "--file",
-                file,
-                "--content-type",
-                "application/json",
-            ])
+            const result = run(
+                "wrangler",
+                [
+                    "r2",
+                    "object",
+                    "put",
+                    `${bucket}/${key}`,
+                    "--remote",
+                    "--file",
+                    file,
+                    "--content-type",
+                    "application/json",
+                ],
+                undefined,
+                { env: { ...envSnapshot, CLOUDFLARE_ACCOUNT_ID: accountId } },
+            )
             if (result.status !== 0) throw remoteErrorFor(result)
         })
     }
