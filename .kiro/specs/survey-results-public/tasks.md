@@ -174,7 +174,7 @@
   - _Boundary: SurveyResultsLink_
   - _Requirements: 1.2, 4.2, 7.1, 7.2, 7.4, 7.5_
 
-- [ ] 6.3 login と settings の、プライバシーポリシーのリンクの直下に部品を置き、LoginIntro の案内文を消す
+- [x] 6.3 login と settings の、プライバシーポリシーのリンクの直下に部品を置き、LoginIntro の案内文を消す
   - 先にテストを書く: LoginIntro の部品テスト（`tests/component/account/LoginIntro.test.tsx`）を、結果ページの文・`/surveys/` へのリンクが無いことを確かめる形に書き換える。旧 UI・ゲスト・v2 の案内が従来どおり出ることも残す。実装の前に、書き換えたテストが失敗することを確かめる
   - `login.astro` と `settings.astro` の、プライバシーポリシーのリンクの枠の直下に `SurveyResultsLink` を置く。login は `wrapperStyle="margin: 1rem;"`、settings は `wrapperStyle="margin-bottom: 1rem;" linkClass={ui.text}` とする。login は件数を求めず、`login.astro` から `showSurveyResults` の算出（`getPublishedSurveys` の呼び出し）と、使わなくなった import を消し、`LoginIntro` へ `showSurveyResults` を渡さない
   - `LoginIntro` から `showSurveyResults` の prop と、結果ページの文・リンクを消す。ダッシュボードなどほかの画面と、単独ページ共通のフッターは変えない

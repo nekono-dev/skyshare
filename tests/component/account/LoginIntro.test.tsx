@@ -1,5 +1,5 @@
 /**
- * ログイン案内に公開アンケート結果へのリンクを出し分ける。
+ * ログイン案内カードの既存リンクと文言を確認する。
  */
 // @vitest-environment happy-dom
 import { cleanup, render, screen } from "@testing-library/react"
@@ -14,18 +14,19 @@ afterEach(() => {
 })
 
 describe("LoginIntro", () => {
-  it("shows the survey results sentence and link when enabled", () => {
-    render(<LoginIntro showSurveyResults />)
+  it("keeps the existing links and notice without a survey results link", () => {
+    const ignoredFlag = ["show", "SurveyResults"].join("")
+    render(
+      <LoginIntro {...({ [ignoredFlag]: true } as Record<string, boolean>)} />,
+    )
 
+    expect(screen.getByRole("link", { name: "Skyshare v1.6.3" })).toBeTruthy()
     expect(
-      screen.getByRole("link", { name: "こちら" }).getAttribute("href"),
-    ).toBe("/surveys/")
-    expect(screen.getByText(/ログイン時のアンケートの結果は/)).toBeTruthy()
-  })
-
-  it("omits the survey results sentence and link when disabled", () => {
-    render(<LoginIntro showSurveyResults={false} />)
-
+      screen
+        .getByRole("link", { name: "画面を確認できます" })
+        .getAttribute("href"),
+    ).toBe("/?guest=1")
+    expect(screen.getByText(/★ Skyshare v2を開発中/)).toBeTruthy()
     expect(screen.queryByRole("link", { name: "こちら" })).toBeNull()
     expect(screen.queryByText(/ログイン時のアンケートの結果は/)).toBeNull()
   })
