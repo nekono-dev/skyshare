@@ -21,6 +21,10 @@ import {
     type SurveyAccountService,
 } from "./account"
 import {
+    createSurveyDeployTokenService,
+    type SurveyDeployTokenService,
+} from "./deploy-token"
+import {
     addSurvey,
     byteLength,
     removeSurveys,
@@ -39,6 +43,7 @@ import {
 import {
     createSurveyRemote,
     RemoteError,
+    type DeployStartResult,
     type SurveyRemote,
     type SurveyRemoteOptions,
 } from "./remote"
@@ -63,6 +68,7 @@ const dryRunId = (config: SurveyConfig): string => {
 export type SurveyCliDependencies = {
     remote?: SurveyRemote
     account?: SurveyAccountService
+    deployToken?: SurveyDeployTokenService
     createRemote?: (options: SurveyRemoteOptions) => SurveyRemote
     env?: NodeJS.ProcessEnv
     createId?: () => string
@@ -350,13 +356,16 @@ const runVisibilitySwitch = async (
     config: SurveyConfig,
     remote: SurveyRemote,
     now: () => Date,
-): Promise<SurveyCliResult> => {
+): Promise<{ outcome: SurveyCliResult; dispatch?: DeployStartResult }> => {
+    const complete = (outcome: SurveyCliResult) => ({ outcome })
     const index = await loadIndex(remote, command.env)
-    if (isFailure(index)) return index
+    if (isFailure(index)) return complete(index)
     const entry = index?.surveys.find(item => item.id === command.id)
     const survey = config.surveys.find(item => item.id === command.id)
     if (!entry && !survey)
-        return result(1, "error: not-found: 指定したアンケートがありません")
+        return complete(
+            result(1, "error: not-found: 指定したアンケートがありません"),
+        )
 
     const visibility =
         entry?.outcome === "result"
@@ -376,7 +385,9 @@ const runVisibilitySwitch = async (
                 : stage === "closed" && !entry
                   ? `not aggregated: ${command.env}`
                   : "results would be lost"
-        return result(1, `error: refused: ${command.id} is ${stage}: ${reason}`)
+        return complete(
+            result(1, `error: refused: ${command.id} is ${stage}: ${reason}`),
+        )
     }
     if (command.name === "publish") {
         let rawResult: unknown
@@ -392,7 +403,9 @@ const runVisibilitySwitch = async (
             !parsedResult.ok ||
             !resultMatchesIndexEntry(entry, parsedResult.value)
         )
-            return result(1, "error: invalid: 結果が目録と一致しません")
+            return complete(
+                result(1, "error: invalid: 結果が目録と一致しません"),
+            )
     }
 
     let deployRef: string | undefined
@@ -402,9 +415,11 @@ const runVisibilitySwitch = async (
             const branches = await remote.listReleaseBranches()
             deployRef = latestReleaseBranch(branches)
             if (!deployRef)
-                return result(
-                    1,
-                    "error: no-release: 本番のリリースブランチがありません",
+                return complete(
+                    result(
+                        1,
+                        "error: no-release: 本番のリリースブランチがありません",
+                    ),
                 )
         }
     }
@@ -413,9 +428,11 @@ const runVisibilitySwitch = async (
         const deployLine = command.deploy
             ? `would deploy ${deployRef}`
             : "deploy skipped (--no-deploy)"
-        return result(
-            0,
-            `[dry-run] ${action}: would ${action} ${command.id} (${command.env}); ${deployLine}`,
+        return complete(
+            result(
+                0,
+                `[dry-run] ${action}: would ${action} ${command.id} (${command.env}); ${deployLine}`,
+            ),
         )
     }
 
@@ -423,21 +440,25 @@ const runVisibilitySwitch = async (
     const unchanged = visibility === (wanted ? "visible" : "hidden")
     if (!unchanged)
         await remote.writeVisibility(command.env, command.id, wanted)
+    let dispatch: DeployStartResult | undefined
     if (command.deploy) {
         try {
-            await remote.startDeploy(deployRef!)
+            dispatch = await remote.startDeploy(deployRef!)
         } catch (error) {
-            return result(1, deployFailure(error))
+            return complete(result(1, deployFailure(error)))
         }
     }
     const state = unchanged ? "unchanged" : wanted ? "published" : "hidden"
     const deployLine = command.deploy
         ? `deploy started (${deployRef})`
         : "deploy skipped (--no-deploy)"
-    return result(
-        0,
-        `${command.name}: ${state} ${command.id} (${command.env}); ${deployLine}`,
-    )
+    return {
+        outcome: result(
+            0,
+            `${command.name}: ${state} ${command.id} (${command.env}); ${deployLine}`,
+        ),
+        dispatch,
+    }
 }
 
 const deployFailure = (error: unknown): string => {
@@ -557,18 +578,31 @@ export const run = async (
         } catch (error) {
             return failure(error, "resolve")
         }
+        const command = parsed.command
+        const resolvesDeployToken =
+            (command.name === "publish" || command.name === "unpublish") &&
+            command.deploy
+        const deployTokenService = resolvesDeployToken
+            ? (dependencies.deployToken ??
+              createSurveyDeployTokenService({ env }))
+            : undefined
+        const resolvedDeployToken = deployTokenService
+            ? await deployTokenService.resolveToken({
+                  checkWritable: !("dryRun" in command && command.dryRun),
+              })
+            : undefined
         const remote =
             dependencies.remote ??
             (dependencies.createRemote ?? createSurveyRemote)({
                 repo: parsed.repo,
                 accountId: resolvedAccount.id,
                 env,
-                deployToken: env.SURVEY_DEPLOY_TOKEN,
+                deployToken: resolvedDeployToken?.token,
             })
         const config = await readConfig(remote, parsed.command.env)
         if (isFailure(config)) return config
-        const command = parsed.command
         let outcome: SurveyCliResult
+        let dispatch: DeployStartResult | undefined
         if (command.name === "add")
             outcome = await runAdd(
                 command,
@@ -580,9 +614,16 @@ export const run = async (
             )
         else if (command.name === "status")
             outcome = await runStatus(command.env, config, remote, now)
-        else if (command.name === "publish" || command.name === "unpublish")
-            outcome = await runVisibilitySwitch(command, config, remote, now)
-        else if (command.name === "prune" || command.name === "remove")
+        else if (command.name === "publish" || command.name === "unpublish") {
+            const switched = await runVisibilitySwitch(
+                command,
+                config,
+                remote,
+                now,
+            )
+            outcome = switched.outcome
+            dispatch = switched.dispatch
+        } else if (command.name === "prune" || command.name === "remove")
             outcome = await runPruneOrRemove(command, config, remote, now)
         else return result(1, "error: invalid: コマンドを処理できません")
         if (outcome.code === 0 && !("dryRun" in command && command.dryRun)) {
@@ -591,6 +632,15 @@ export const run = async (
             } catch (error) {
                 return failure(error, "persist")
             }
+        }
+        if (
+            deployTokenService &&
+            outcome.code === 0 &&
+            !("dryRun" in command && command.dryRun) &&
+            dispatch?.route === "token" &&
+            dispatch.status === 204
+        ) {
+            await deployTokenService.persistToken(resolvedDeployToken)
         }
         return outcome
     } catch (error) {

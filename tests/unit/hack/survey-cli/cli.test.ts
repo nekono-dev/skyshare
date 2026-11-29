@@ -11,9 +11,14 @@ import {
     AccountError,
     type SurveyAccountService,
 } from "../../../../hack/survey-cli/account"
+import type {
+    ResolvedDeployToken,
+    SurveyDeployTokenService,
+} from "../../../../hack/survey-cli/deploy-token"
 import {
     RemoteError,
     type SurveyRemote,
+    type SurveyRemoteOptions,
 } from "../../../../hack/survey-cli/remote"
 
 const id = "survey-2026-a"
@@ -92,10 +97,325 @@ const deps = (remote: SurveyRemote, extra: Record<string, unknown> = {}) => ({
         },
         async persistAccount() {},
     } satisfies SurveyAccountService,
+    deployToken: {
+        async resolveToken() {
+            return undefined
+        },
+        async persistToken() {},
+    } satisfies SurveyDeployTokenService,
     now: () => new Date(current),
     readFile: () => JSON.stringify(newDraft),
     createId: () => generatedId,
     ...extra,
+})
+
+describe("survey CLI deploy token orchestration", () => {
+    const closedConfig = createValidSurveyConfig()
+    closedConfig.surveys[0]!.opensAt = "2026-10-01T00:00:00+09:00"
+    closedConfig.surveys[0]!.closesAt = "2026-11-01T00:00:00+09:00"
+    const token = {
+        token: "TOKEN-FAKE",
+        source: "env",
+        pendingSave: true,
+    } satisfies ResolvedDeployToken
+
+    const visibleRemote = (
+        calls: string[],
+        startDeploy: SurveyRemote["startDeploy"] = async () => ({
+            route: "token",
+            status: 204,
+        }),
+    ): SurveyRemote =>
+        makeRemote({
+            async readConfigValue() {
+                calls.push("config")
+                return JSON.stringify(closedConfig)
+            },
+            async readIndex() {
+                calls.push("index")
+                return index(id)
+            },
+            async readVisibility() {
+                calls.push("visibility")
+                return "hidden"
+            },
+            async readResult() {
+                calls.push("result")
+                return validResult(id)
+            },
+            async writeVisibility() {
+                calls.push("write-visibility")
+            },
+            async listReleaseBranches() {
+                calls.push("branches")
+                return [
+                    {
+                        name: "release/current",
+                        committedAt: "2026-01-01T00:00:00Z",
+                    },
+                ]
+            },
+            async startDeploy(ref) {
+                calls.push(`dispatch:${ref}`)
+                return startDeploy(ref)
+            },
+        })
+
+    it.each(["publish", "unpublish"] as const)(
+        "%s resolves and persists the token after a token/204 dispatch in either environment",
+        async command => {
+            for (const env of ["develop", "production"] as const) {
+                const calls: string[] = []
+                const remote = visibleRemote(calls)
+                const account: SurveyAccountService = {
+                    async resolveAccount() {
+                        calls.push("account:resolve")
+                        return { id: "a".repeat(32), source: "env" }
+                    },
+                    async persistAccount() {
+                        calls.push("account:persist")
+                    },
+                }
+                const deployToken: SurveyDeployTokenService = {
+                    async resolveToken(options) {
+                        calls.push(`token:resolve:${options.checkWritable}`)
+                        return token
+                    },
+                    async persistToken(value) {
+                        calls.push(`token:persist:${value?.token}`)
+                    },
+                }
+                const createRemote = vi.fn(options => {
+                    calls.push(`remote:create:${options.deployToken}`)
+                    return remote
+                })
+
+                const result = await run([command, id, "--env", env], {
+                    ...deps(remote),
+                    remote: undefined,
+                    account,
+                    deployToken,
+                    createRemote,
+                })
+
+                expect(result.code).toBe(0)
+                expect(calls).toEqual([
+                    "account:resolve",
+                    "token:resolve:true",
+                    "remote:create:TOKEN-FAKE",
+                    "config",
+                    "index",
+                    "visibility",
+                    ...(command === "publish" ? ["result"] : []),
+                    ...(env === "production" ? ["branches"] : []),
+                    ...(command === "publish" ? ["write-visibility"] : []),
+                    `dispatch:${env === "develop" ? "develop" : "release/current"}`,
+                    "account:persist",
+                    "token:persist:TOKEN-FAKE",
+                ])
+            }
+        },
+    )
+
+    it("does not persist for gh dispatch, rejected dispatch, dry-run, or account persistence failure", async () => {
+        const cases = [
+            { name: "gh route", route: async () => ({ route: "gh" as const }) },
+            {
+                name: "rejected dispatch",
+                route: async () => {
+                    throw new RemoteError("auth")
+                },
+            },
+        ] as const
+        for (const item of cases) {
+            const calls: string[] = []
+            const remote = visibleRemote(calls, item.route)
+            const persistToken = vi.fn(async () => {})
+            const result = await run(["publish", id, "--env", "develop"], {
+                ...deps(remote),
+                deployToken: {
+                    async resolveToken() {
+                        return token
+                    },
+                    persistToken,
+                },
+            })
+            expect(result.code).toBe(item.name === "gh route" ? 0 : 1)
+            expect(persistToken, item.name).not.toHaveBeenCalled()
+        }
+
+        {
+            const calls: string[] = []
+            const remote = visibleRemote(calls)
+            const persistToken = vi.fn(async () => {})
+            const createRemote = vi.fn(
+                (_options: SurveyRemoteOptions) => remote,
+            )
+            const result = await run(
+                ["publish", id, "--env", "production", "--dry-run"],
+                {
+                    ...deps(remote),
+                    remote: undefined,
+                    createRemote,
+                    deployToken: {
+                        async resolveToken(options) {
+                            expect(options.checkWritable).toBe(false)
+                            return token
+                        },
+                        persistToken,
+                    },
+                },
+            )
+            expect(result.code).toBe(0)
+            expect(persistToken).not.toHaveBeenCalled()
+            expect(calls).toContain("branches")
+            expect(createRemote.mock.calls[0]?.[0].deployToken).toBe(
+                "TOKEN-FAKE",
+            )
+        }
+
+        {
+            const calls: string[] = []
+            const remote = visibleRemote(calls)
+            const persistToken = vi.fn(async () => {})
+            const result = await run(["publish", id, "--env", "develop"], {
+                ...deps(remote),
+                account: {
+                    async resolveAccount() {
+                        calls.push("account:resolve")
+                        return { id: "a".repeat(32), source: "prompt" }
+                    },
+                    async persistAccount() {
+                        calls.push("account:persist")
+                        throw new AccountError("storage-write")
+                    },
+                },
+                deployToken: {
+                    async resolveToken() {
+                        return token
+                    },
+                    persistToken,
+                },
+            })
+            expect(result.code).toBe(1)
+            expect(persistToken).not.toHaveBeenCalled()
+        }
+    })
+
+    it("skips token resolution for --no-deploy and non-visibility commands", async () => {
+        const resolveToken = vi.fn(async () => token)
+        const persistToken = vi.fn(async () => {})
+        const deployToken = { resolveToken, persistToken }
+        const commands = [
+            ["publish", id, "--env", "develop", "--no-deploy"],
+            ["status", "--env", "develop"],
+            ["add", "--file", "draft.json", "--env", "develop", "--dry-run"],
+            ["prune", "--env", "develop", "--dry-run"],
+            ["remove", id, "--env", "develop", "--dry-run"],
+        ]
+        for (const argv of commands) {
+            const remote = makeRemote({
+                async readConfigValue() {
+                    return argv[0] === "add"
+                        ? undefined
+                        : JSON.stringify(closedConfig)
+                },
+                async readIndex() {
+                    return index(id)
+                },
+                async readVisibility() {
+                    return "hidden"
+                },
+                async readResult() {
+                    return validResult(id)
+                },
+            })
+            await run(argv, {
+                ...deps(remote),
+                deployToken,
+                now: () => new Date("2027-01-01T00:00:00Z"),
+            })
+        }
+        expect(resolveToken).not.toHaveBeenCalled()
+        expect(persistToken).not.toHaveBeenCalled()
+    })
+
+    it("passes an empty resolved token unchanged and stops before remote creation when resolution fails", async () => {
+        const remote = makeRemote()
+        const createRemote = vi.fn((_options: SurveyRemoteOptions) => remote)
+        const empty = { ...token, token: "" }
+        await run(["publish", id, "--env", "develop"], {
+            ...deps(remote),
+            remote: undefined,
+            createRemote,
+            deployToken: {
+                async resolveToken() {
+                    return empty
+                },
+                async persistToken() {},
+            },
+        })
+        expect(createRemote.mock.calls[0]?.[0].deployToken).toBe("")
+
+        const failedCreateRemote = vi.fn(
+            (_options: SurveyRemoteOptions) => remote,
+        )
+        const resolveToken = vi.fn(async () => {
+            throw new Error("token failure")
+        })
+        const result = await run(["publish", id, "--env", "develop"], {
+            ...deps(remote),
+            remote: undefined,
+            createRemote: failedCreateRemote,
+            deployToken: { resolveToken, async persistToken() {} },
+        })
+        expect(result.code).toBe(1)
+        expect(failedCreateRemote).not.toHaveBeenCalled()
+    })
+
+    it("passes undefined when token resolution selects the gh route", async () => {
+        const remote = makeRemote()
+        const createRemote = vi.fn((_options: SurveyRemoteOptions) => remote)
+        const resolveToken = vi.fn(async () => undefined)
+        await run(["publish", id, "--env", "develop"], {
+            ...deps(remote),
+            remote: undefined,
+            createRemote,
+            deployToken: {
+                resolveToken,
+                async persistToken() {},
+            },
+        })
+        expect(resolveToken).toHaveBeenCalledWith({ checkWritable: true })
+        expect(createRemote.mock.calls[0]?.[0].deployToken).toBeUndefined()
+    })
+
+    it("returns a token persistence failure after one dispatch without rollback or retry", async () => {
+        const calls: string[] = []
+        const remote = visibleRemote(calls)
+        const result = await run(["publish", id, "--env", "develop"], {
+            ...deps(remote),
+            deployToken: {
+                async resolveToken() {
+                    return token
+                },
+                async persistToken() {
+                    calls.push("token:persist")
+                    throw new Error("private storage detail")
+                },
+            },
+        })
+        expect(result.code).toBe(1)
+        expect(result.lines[0]).not.toMatch(/^error: deploy:/)
+        expect(result.lines.join(" ")).not.toContain("private storage detail")
+        expect(calls.filter(call => call.startsWith("dispatch:"))).toHaveLength(
+            1,
+        )
+        expect(calls.filter(call => call === "write-visibility")).toHaveLength(
+            1,
+        )
+        expect(calls.at(-1)).toBe("token:persist")
+    })
 })
 
 describe("survey CLI add", () => {
@@ -1748,9 +2068,22 @@ describe("survey CLI account integration", () => {
                     return remote
                 })
                 const deployToken = "fake-deploy-token-1234"
+                const resolvedToken = {
+                    token: deployToken,
+                    source: "env" as const,
+                    pendingSave: true,
+                }
+                const resolvesToken = name === "publish" || name === "unpublish"
                 const result = await run(argv, {
                     account,
                     createRemote,
+                    deployToken: {
+                        async resolveToken(options) {
+                            calls.push(`token:${options.checkWritable}`)
+                            return resolvesToken ? resolvedToken : undefined
+                        },
+                        async persistToken() {},
+                    },
                     env: {
                         SAMPLE_ENV: "snapshot",
                         SURVEY_DEPLOY_TOKEN: deployToken,
@@ -1759,8 +2092,9 @@ describe("survey CLI account integration", () => {
                     now: () => new Date("2027-01-01T00:00:00Z"),
                 })
 
-                expect(calls.slice(0, 3)).toEqual([
+                expect(calls.slice(0, resolvesToken ? 4 : 3)).toEqual([
                     "account:true",
+                    ...(resolvesToken ? ["token:true"] : []),
                     "remote:" + "b".repeat(32) + ":undefined",
                     `config:${env}`,
                 ])
@@ -1771,7 +2105,7 @@ describe("survey CLI account integration", () => {
                         SAMPLE_ENV: "snapshot",
                         SURVEY_DEPLOY_TOKEN: deployToken,
                     },
-                    deployToken,
+                    deployToken: resolvesToken ? deployToken : undefined,
                 })
                 expect(calls.includes("persist")).toBe(result.code === 0)
                 if (result.code === 0) expect(calls.at(-1)).toBe("persist")
@@ -2305,6 +2639,7 @@ describe("survey CLI deployment dispatch", () => {
                 repo: "owner/repo",
                 accountId: "9".repeat(32),
                 env: process.env,
+                deployToken: undefined,
             })
         }
     })
@@ -2566,6 +2901,7 @@ describe("survey CLI deployment dispatch", () => {
             repo: "owner/repo",
             accountId: "4".repeat(32),
             env: process.env,
+            deployToken: undefined,
         })
         expect(account.resolveAccount).toHaveBeenCalledWith({
             checkWritable: true,

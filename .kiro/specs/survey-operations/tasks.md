@@ -281,7 +281,7 @@
   - _Requirements: 1.8, 5.9, 11.1, 11.2, 11.3, 11.6, 11.7, 13.2, 13.8, 13.10_
   - _Estimate: 2h_
 
-- [ ] 7.5 cli.ts の解決・保存の順序と dry-run の扱いを接続する
+- [x] 7.5 cli.ts の解決・保存の順序と dry-run の扱いを接続する
   - account resolve、配備時の token resolve（dry-run は checkWritable を偽）、remote 注入、dispatch result、account persist、token persist の順と、未呼び出し条件（dry-run の保存、`--no-deploy`、status/add/prune/remove、gh route、rejected dispatch）を検証するテストを先に書く
   - 7.4 の一時的な配線を resolveToken による流れに置き換える。配備する publish/unpublish は dry-run でも解決して createRemote へ渡し、本番 dry-run の一覧取得に使う。account persist 成功後かつ token/204 の場合だけ token persist を呼ぶ。account persist が失敗したら token persist を呼ばない
   - 完了の状態: cli/remote テストで上記の順序と未呼び出し条件を検証し、dry-run で書き込み可否確認と保存が行われないこと、`SurveyCliResult` の形を維持することを確認する
