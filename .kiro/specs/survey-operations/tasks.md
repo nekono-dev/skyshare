@@ -245,7 +245,7 @@
   - _Requirements: 5.9, 11.1, 11.5, 11.6, 11.8, 12.2, 12.3, 12.6, 12.7, 12.10, 12.12_
 
 - [ ] 7. 再配備トークンの保存と読み込み（要件 13）
-- [ ] 7.1 account.ts の共有行 IO を整える
+- [x] 7.1 account.ts の共有行 IO を整える
   - キー別 rule、空行と未設定の区別、O_NOFOLLOW、atomic replace、snapshot 更新、競合検出、mode 維持、append-if-absent を確認するテストを先に書く
   - `readEnvLine(rule, root?)`、`checkEnvLineWritable(root?)`、`writeEnvLine(rule, value, {mode, root?})` を実装し、read は `undefined`/`""` を区別、write は `"written"`/`"present"` を返す。旧い名前 `readAccountLine`・`writeAccountLine` は残さず、account.ts の service、account.test.ts、cli のテストが参照する箇所を新しい名前へ更新する（振る舞いは変えない）。`createSurveyAccountService` の差し込み先も `readEnvLine`・`writeEnvLine` に合わせる。temp は存在中ずっと 0600、既存 mode は held handle から replace 後に適用する
   - 完了の状態: `account.test.ts` で空・不在・重複・symlink・競合・不透明な byte 保持・2 回目の自前 write 成功と外部変更検出・新規/既存権限を検証する

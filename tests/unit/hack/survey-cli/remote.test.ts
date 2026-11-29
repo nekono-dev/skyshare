@@ -569,7 +569,7 @@ describe("R2 operations", () => {
                               SURVEY_CHILD_MARKER: marker,
                           }
                         : undefined,
-                    readAccountLine: async () => undefined,
+                    readEnvLine: async () => undefined,
                     canPrompt: () => false,
                     run: (command, args, _input, options) => {
                         const call = {
