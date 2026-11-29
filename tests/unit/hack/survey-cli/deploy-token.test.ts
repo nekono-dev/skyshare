@@ -295,6 +295,70 @@ describe("再配備トークンの解決", () => {
             await rm(root, { recursive: true, force: true })
         }
     })
+
+    it("実ファイルの展開・実行らしい記法は文字列のまま解決する", async () => {
+        const root = await mkdtemp(join(tmpdir(), "survey-token-literal-"))
+        try {
+            const literal = "${HOME}$(whoami)abc"
+            await writeFile(
+                join(root, ".dev.vars"),
+                `SURVEY_DEPLOY_TOKEN='${literal}'\n`,
+            )
+            const service = createSurveyDeployTokenService({
+                root,
+                env: {},
+                readEnvLine,
+            })
+            await expect(
+                service.resolveToken({ checkWritable: false }),
+            ).resolves.toEqual({
+                token: literal,
+                source: "file",
+                pendingSave: false,
+            })
+        } finally {
+            await rm(root, { recursive: true, force: true })
+        }
+    })
+
+    it.each([
+        ["片側の開始引用符", "SURVEY_DEPLOY_TOKEN='abc\n"],
+        ["片側の終了引用符", "SURVEY_DEPLOY_TOKEN=abc'\n"],
+        ["対応しない引用符", "SURVEY_DEPLOY_TOKEN='abc\"\n"],
+        ["引用値の CR 改行", "SURVEY_DEPLOY_TOKEN='ab\r\ncd'\n"],
+        ["引用値の LF 改行", "SURVEY_DEPLOY_TOKEN='ab\ncd'\n"],
+        ["C1 制御文字 U+0085", "SURVEY_DEPLOY_TOKEN='ab\u0085cd'\n"],
+        ["C1 制御文字 U+009F", "SURVEY_DEPLOY_TOKEN='ab\u009fcd'\n"],
+        ["Unicode 行区切り U+2028", "SURVEY_DEPLOY_TOKEN='ab\u2028cd'\n"],
+        ["Unicode 段落区切り U+2029", "SURVEY_DEPLOY_TOKEN='ab\u2029cd'\n"],
+        ["重複行", "SURVEY_DEPLOY_TOKEN=one\nSURVEY_DEPLOY_TOKEN=two\n"],
+    ])(
+        "%s は環境変数があっても固定エラーで拒否し bytes を変えない",
+        async (_label, contents) => {
+            const root = await mkdtemp(
+                join(tmpdir(), "survey-token-file-invalid-"),
+            )
+            try {
+                const path = join(root, ".dev.vars")
+                const original = Buffer.from(contents)
+                await writeFile(path, original)
+                const service = createSurveyDeployTokenService({
+                    root,
+                    env: { SURVEY_DEPLOY_TOKEN: validToken },
+                    readEnvLine,
+                })
+                await expect(
+                    service.resolveToken({ checkWritable: false }),
+                ).rejects.toMatchObject({
+                    kind: "invalid-token",
+                    message: "invalid-token",
+                })
+                expect(await readFile(path)).toEqual(original)
+            } finally {
+                await rm(root, { recursive: true, force: true })
+            }
+        },
+    )
 })
 
 describe("再配備トークンの保存", () => {

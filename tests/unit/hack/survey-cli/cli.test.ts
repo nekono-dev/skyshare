@@ -2,6 +2,17 @@
  * survey CLI の登録・状態確認の流れと、固定された出力を確認する。
  */
 import { describe, expect, it, vi } from "vitest"
+import {
+    mkdtemp,
+    readFile as readFileFromDisk,
+    readdir,
+    rm,
+    stat,
+    writeFile,
+} from "node:fs/promises"
+import { writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 
 import { createValidSurveyConfig } from "../../../fixtures/survey/config"
 import newDraft from "../../../fixtures/survey-operation/without-id.json"
@@ -9,14 +20,19 @@ import updateDraft from "../../../fixtures/survey-operation/with-id.json"
 import { run, writeResult } from "../../../../hack/survey-cli/cli"
 import {
     AccountError,
+    createSurveyAccountService,
+    readEnvLine,
     type SurveyAccountService,
+    writeEnvLine,
 } from "../../../../hack/survey-cli/account"
 import {
+    createSurveyDeployTokenService,
     DeployTokenError,
     type ResolvedDeployToken,
     type SurveyDeployTokenService,
 } from "../../../../hack/survey-cli/deploy-token"
 import {
+    createSurveyRemote,
     RemoteError,
     type SurveyRemote,
     type SurveyRemoteOptions,
@@ -26,6 +42,7 @@ const id = "survey-2026-a"
 const generatedId = "123e4567-e89b-42d3-a456-426614174000"
 const configValue = JSON.stringify(createValidSurveyConfig())
 const current = new Date("2026-11-15T12:00:00.000Z")
+const persistedToken = "fake-deploy-token-INTEG-1234"
 const index = (...ids: string[]) => ({
     schemaVersion: 1 as const,
     surveys: ids.map(id => ({
@@ -470,6 +487,480 @@ describe("survey CLI deploy token orchestration", () => {
         )
         expect(calls.at(-1)).toBe("token:persist")
     })
+})
+
+describe("survey CLI 実サービスのトークン保存統合", () => {
+    const accountId = "b".repeat(32)
+    const promptAccountId = "c".repeat(32)
+
+    const makeIntegration = async (
+        options: {
+            status?: number
+            accountFromEnv?: boolean
+            tokenInEnv?: boolean
+            initial?: string
+            failTokenWrite?: boolean
+            args?: string[]
+        } = {},
+    ) => {
+        const closedConfig = createValidSurveyConfig()
+        closedConfig.surveys[0]!.opensAt = "2026-10-01T00:00:00+09:00"
+        closedConfig.surveys[0]!.closesAt = "2026-11-01T00:00:00+09:00"
+        const closedIndex = index(id)
+        closedIndex.surveys[0]!.opensAt = closedConfig.surveys[0]!.opensAt
+        closedIndex.surveys[0]!.closesAt = closedConfig.surveys[0]!.closesAt
+        const closedResult = validResult(id)
+        closedResult.opensAt = closedConfig.surveys[0]!.opensAt
+        closedResult.closesAt = closedConfig.surveys[0]!.closesAt
+        const root = await mkdtemp(
+            join(tmpdir(), "survey-cli-token-integration-"),
+        )
+        const file = join(root, ".dev.vars")
+        if (options.initial !== undefined || !Object.hasOwn(options, "initial"))
+            await writeFile(file, options.initial ?? "OTHER=pre-existing\r\n")
+        const trace: string[] = []
+        const stdout: string[] = []
+        const stderr: string[] = []
+        const childCalls: {
+            command: string
+            args: string[]
+            input?: string
+            env?: NodeJS.ProcessEnv
+        }[] = []
+        const fetchCalls: {
+            url: string
+            method?: string
+            body?: string
+            authorization?: string
+        }[] = []
+        const env: NodeJS.ProcessEnv = {
+            ...(options.accountFromEnv
+                ? { CLOUDFLARE_ACCOUNT_ID: accountId }
+                : {}),
+            ...(options.tokenInEnv === false
+                ? {}
+                : { SURVEY_DEPLOY_TOKEN: persistedToken }),
+        }
+        const runner = (
+            command: string,
+            args: string[],
+            input?: string,
+            runOptions?: { env?: NodeJS.ProcessEnv },
+        ) => {
+            childCalls.push({
+                command,
+                args: [...args],
+                ...(input === undefined ? {} : { input }),
+                ...(runOptions?.env ? { env: { ...runOptions.env } } : {}),
+            })
+            trace.push(`run:${command}:${args.join(" ")}`)
+            if (
+                command === "npx" &&
+                args[0] === "wrangler" &&
+                args[1] === "whoami"
+            ) {
+                return {
+                    status: 0,
+                    stdout: JSON.stringify({
+                        loggedIn: true,
+                        accounts: [
+                            { id: accountId, name: "Primary" },
+                            { id: promptAccountId, name: "Chosen" },
+                        ],
+                    }),
+                    stderr: "",
+                }
+            }
+            if (
+                command === "gh" &&
+                args[0] === "api" &&
+                args[1]?.includes("/variables/SURVEY_CONFIG")
+            ) {
+                return {
+                    status: 0,
+                    stdout: JSON.stringify({
+                        value: JSON.stringify(closedConfig),
+                    }),
+                    stderr: "",
+                }
+            }
+            if (
+                command === "wrangler" &&
+                args[0] === "r2" &&
+                args[1] === "object" &&
+                args[2] === "get"
+            ) {
+                const objectKey = args[3] ?? ""
+                if (objectKey.endsWith("/index.json")) {
+                    const fileIndex = args[args.indexOf("--file") + 1]
+                    writeFileSync(fileIndex!, JSON.stringify(closedIndex))
+                    return { status: 0, stdout: "", stderr: "" }
+                }
+                if (objectKey.includes(`/surveys/${id}.json`)) {
+                    const resultFile = args[args.indexOf("--file") + 1]
+                    writeFileSync(resultFile!, JSON.stringify(closedResult))
+                    return { status: 0, stdout: "", stderr: "" }
+                }
+                return {
+                    status: 1,
+                    stdout: "",
+                    stderr: "The specified key does not exist",
+                }
+            }
+            return { status: 0, stdout: "", stderr: "" }
+        }
+        const account = createSurveyAccountService({
+            root,
+            env,
+            run: runner,
+            canPrompt: () => true,
+            chooseAccount: async accounts => {
+                trace.push("account:choose")
+                expect(accounts).toHaveLength(2)
+                return promptAccountId
+            },
+            readEnvLine,
+            writeEnvLine: async (...args) => {
+                trace.push(`write:${args[0].key}`)
+                return writeEnvLine(...args)
+            },
+            writeStderr: text => stderr.push(text),
+        })
+        const tokenService = createSurveyDeployTokenService({
+            root,
+            env,
+            readEnvLine: async (...args) => {
+                trace.push(`read:${args[0].key}`)
+                return readEnvLine(...args)
+            },
+            writeEnvLine: async (...args) => {
+                trace.push(`write:${args[0].key}`)
+                if (options.failTokenWrite)
+                    throw new Error(`private ${persistedToken}`)
+                return writeEnvLine(...args)
+            },
+            writeStderr: text => stderr.push(text),
+        })
+        const fetcher: typeof fetch = async (input, init) => {
+            const headers = new Headers(init?.headers)
+            fetchCalls.push({
+                url: String(input),
+                method: init?.method,
+                body: typeof init?.body === "string" ? init.body : undefined,
+                authorization: headers.get("Authorization") ?? undefined,
+            })
+            trace.push("fetch:dispatch")
+            return new Response(null, { status: options.status ?? 204 })
+        }
+        const result = await run(
+            options.args ?? ["publish", id, "--env", "develop"],
+            {
+                env,
+                account,
+                deployToken: tokenService,
+                createRemote: remoteOptions =>
+                    createSurveyRemote({
+                        ...remoteOptions,
+                        repo: "owner/repo",
+                        run: runner,
+                        fetch: fetcher,
+                    }),
+                now: () => new Date(current),
+            },
+        )
+        writeResult(
+            result,
+            text => stdout.push(text),
+            text => stderr.push(text),
+        )
+        return {
+            root,
+            file,
+            trace,
+            stdout,
+            stderr,
+            childCalls,
+            fetchCalls,
+            result,
+        }
+    }
+
+    const removeRoot = async (root: string) =>
+        rm(root, { recursive: true, force: true })
+
+    const assertTokenLeakLocations = async (
+        state: Awaited<ReturnType<typeof makeIntegration>>,
+        shouldBePersisted: boolean,
+    ) => {
+        const files: { path: string; contents: string }[] = []
+        const collect = async (directory: string) => {
+            for (const entry of await readdir(directory, {
+                withFileTypes: true,
+            })) {
+                const path = join(directory, entry.name)
+                if (entry.isDirectory()) await collect(path)
+                else
+                    files.push({
+                        path,
+                        contents: await readFileFromDisk(path, "utf8"),
+                    })
+            }
+        }
+        await collect(state.root)
+        const textFiles = files.map(file => file.contents).join("\n")
+        const tokenLines = textFiles
+            .split(/\r?\n/u)
+            .filter(line => line === `SURVEY_DEPLOY_TOKEN='${persistedToken}'`)
+        expect(tokenLines).toHaveLength(shouldBePersisted ? 1 : 0)
+        expect(
+            files.some(file => /\.dev\.vars\..*\.tmp$/u.test(file.path)),
+        ).toBe(false)
+        expect(
+            JSON.stringify({
+                result: state.result,
+                stdout: state.stdout,
+                stderr: state.stderr,
+                childCalls: state.childCalls,
+                fetchBodiesAndUrls: state.fetchCalls.map(({ url, body }) => ({
+                    url,
+                    body,
+                })),
+            }),
+        ).not.toContain(persistedToken)
+        for (const request of state.fetchCalls) {
+            if (request.authorization !== undefined)
+                expect(request.authorization).toBe(`Bearer ${persistedToken}`)
+        }
+        const authCount = state.fetchCalls.filter(
+            request => request.authorization === `Bearer ${persistedToken}`,
+        ).length
+        expect(authCount).toBe(state.fetchCalls.length)
+        expect(textFiles.split(persistedToken).length - 1).toBe(
+            shouldBePersisted ? 1 : 0,
+        )
+    }
+
+    it("アカウント選択後に操作・dispatch を完了し token を追記する", async () => {
+        const runState = await makeIntegration()
+        try {
+            expect(
+                runState.result.code,
+                JSON.stringify({
+                    result: runState.result,
+                    trace: runState.trace,
+                }),
+            ).toBe(0)
+            expect(
+                runState.trace.indexOf("read:SURVEY_DEPLOY_TOKEN"),
+            ).toBeLessThan(runState.trace.indexOf("fetch:dispatch"))
+            expect(
+                runState.trace.lastIndexOf("write:CLOUDFLARE_ACCOUNT_ID"),
+            ).toBeGreaterThan(runState.trace.indexOf("fetch:dispatch"))
+            expect(
+                runState.trace.lastIndexOf("write:SURVEY_DEPLOY_TOKEN"),
+            ).toBeGreaterThan(runState.trace.indexOf("fetch:dispatch"))
+            const bytes = await readFileFromDisk(runState.file, "utf8")
+            expect(bytes.startsWith("OTHER=pre-existing\r\n")).toBe(true)
+            expect(bytes).toContain(
+                `CLOUDFLARE_ACCOUNT_ID='${promptAccountId}'`,
+            )
+            expect(bytes).toContain(`SURVEY_DEPLOY_TOKEN='${persistedToken}'`)
+            expect(bytes).toContain("OTHER=")
+            expect(runState.stderr.join("")).toContain(
+                "再配備トークンを .dev.vars に記録しました。",
+            )
+            expect(runState.result.lines.join(" ")).not.toContain(
+                "再配備トークンを .dev.vars に記録しました。",
+            )
+            expect(runState.fetchCalls[0]?.authorization).toBe(
+                `Bearer ${persistedToken}`,
+            )
+            expect(runState.fetchCalls[0]?.body).not.toContain(persistedToken)
+            expect(runState.fetchCalls[0]?.url).not.toContain(persistedToken)
+            const tokenLine = bytes
+                .split(/\r?\n/u)
+                .filter(line => line.startsWith("SURVEY_DEPLOY_TOKEN="))
+            expect(tokenLine).toEqual([
+                `SURVEY_DEPLOY_TOKEN='${persistedToken}'`,
+            ])
+            expect(
+                runState.childCalls.map(call => JSON.stringify(call)).join(" "),
+            ).not.toContain(persistedToken)
+            expect(await readdir(runState.root)).not.toContain(".dev.vars.tmp")
+            await assertTokenLeakLocations(runState, true)
+        } finally {
+            await removeRoot(runState.root)
+        }
+    })
+
+    it("環境指定の account では token のみ追記し次回は file token を使う", async () => {
+        const first = await makeIntegration({
+            accountFromEnv: true,
+            initial: "OTHER=preserved\r\n",
+        })
+        try {
+            expect(first.result.code).toBe(0)
+            const beforeSecond = await readFileFromDisk(first.file)
+            expect(beforeSecond.toString()).toContain(
+                `SURVEY_DEPLOY_TOKEN='${persistedToken}'`,
+            )
+            expect(beforeSecond.toString()).not.toContain(
+                "CLOUDFLARE_ACCOUNT_ID=",
+            )
+            expect(beforeSecond.toString()).toContain("OTHER=preserved\r\n")
+            const second = await makeIntegration({
+                accountFromEnv: true,
+                tokenInEnv: false,
+                initial: beforeSecond.toString(),
+            })
+            try {
+                expect(second.result.code).toBe(0)
+                expect(second.fetchCalls[0]?.authorization).toBe(
+                    `Bearer ${persistedToken}`,
+                )
+                expect(await readFileFromDisk(second.file)).toEqual(
+                    beforeSecond,
+                )
+                expect(second.stderr.join("")).not.toContain(
+                    "再配備トークンを .dev.vars に記録しました。",
+                )
+                await assertTokenLeakLocations(second, true)
+            } finally {
+                await removeRoot(second.root)
+            }
+        } finally {
+            await removeRoot(first.root)
+        }
+    })
+
+    it("account が環境指定で token から新規作成する .dev.vars は 0600", async () => {
+        const state = await makeIntegration({
+            accountFromEnv: true,
+            initial: undefined,
+        })
+        try {
+            expect(state.result.code).toBe(0)
+            expect((await stat(state.file)).mode & 0o777).toBe(0o600)
+            expect(await readFileFromDisk(state.file, "utf8")).toContain(
+                `SURVEY_DEPLOY_TOKEN='${persistedToken}'`,
+            )
+        } finally {
+            await removeRoot(state.root)
+        }
+    })
+
+    it("token 保存失敗後も account 行を保ち再操作や再 dispatch をしない", async () => {
+        const failed = await makeIntegration({ failTokenWrite: true })
+        try {
+            expect(failed.result.code).toBe(1)
+            expect(failed.result.lines).toContain(
+                "error: unavailable: 操作と再配備の起動要求は完了しましたが、再配備トークンを .dev.vars に記録できません。書き込み権限と対象行を確認し、必要なら SURVEY_DEPLOY_TOKEN を手動で設定してください。保存のための再配備は不要です。",
+            )
+            expect(
+                failed.trace.filter(item => item === "fetch:dispatch"),
+            ).toHaveLength(1)
+            expect(
+                failed.trace.filter(
+                    item => item === "write:SURVEY_DEPLOY_TOKEN",
+                ),
+            ).toHaveLength(1)
+            const bytes = await readFileFromDisk(failed.file, "utf8")
+            expect(bytes).toContain(
+                `CLOUDFLARE_ACCOUNT_ID='${promptAccountId}'`,
+            )
+            expect(bytes).not.toContain("SURVEY_DEPLOY_TOKEN=")
+            expect(
+                JSON.stringify({
+                    failed: failed.result,
+                    stdout: failed.stdout,
+                    stderr: failed.stderr,
+                    childCalls: failed.childCalls,
+                    fetchCalls: failed.fetchCalls,
+                    bytes,
+                }),
+            ).not.toContain("private fake-deploy-token")
+            await assertTokenLeakLocations(failed, false)
+        } finally {
+            await removeRoot(failed.root)
+        }
+    })
+
+    it.each([401, 403])(
+        "dispatch の %i 応答では token を保存しない",
+        async status => {
+            const failed = await makeIntegration({ status })
+            try {
+                expect(failed.result.code).toBe(1)
+                expect(failed.fetchCalls).toHaveLength(1)
+                expect(
+                    await readFileFromDisk(failed.file, "utf8"),
+                ).not.toContain("SURVEY_DEPLOY_TOKEN=")
+                expect(failed.trace).not.toContain("write:SURVEY_DEPLOY_TOKEN")
+                await assertTokenLeakLocations(failed, false)
+            } finally {
+                await removeRoot(failed.root)
+            }
+        },
+    )
+
+    it.each([
+        ["同じ値", `SURVEY_DEPLOY_TOKEN='${persistedToken}'\n`],
+        ["別の値", "SURVEY_DEPLOY_TOKEN='different-token'\n"],
+        ["空値", "SURVEY_DEPLOY_TOKEN=\n"],
+    ])("既存 token 行の%sを上書きしない", async (_label, line) => {
+        const state = await makeIntegration({
+            accountFromEnv: true,
+            initial: line,
+        })
+        try {
+            expect(state.result.code).toBe(0)
+            expect(await readFileFromDisk(state.file, "utf8")).toBe(line)
+            expect(state.stderr.join("")).not.toContain(
+                "再配備トークンを .dev.vars に記録しました。",
+            )
+        } finally {
+            await removeRoot(state.root)
+        }
+    })
+
+    it.each([
+        ["dry-run", ["publish", id, "--env", "develop", "--dry-run"], true],
+        [
+            "deploy なし",
+            ["publish", id, "--env", "develop", "--no-deploy"],
+            true,
+        ],
+        ["gh route", ["publish", id, "--env", "develop"], false],
+    ] as const)(
+        "%s では token 行を作らない",
+        async (_label, args, tokenInEnv) => {
+            const state = await makeIntegration({
+                accountFromEnv: true,
+                tokenInEnv,
+                args: [...args],
+            })
+            try {
+                expect(state.result.code).toBe(0)
+                const bytes = await readFileFromDisk(state.file, "utf8")
+                expect(bytes).toBe("OTHER=pre-existing\r\n")
+                expect(state.stderr.join("")).not.toContain(
+                    "再配備トークンを .dev.vars に記録しました。",
+                )
+                if (_label === "gh route")
+                    expect(
+                        state.childCalls.some(
+                            call =>
+                                call.command === "gh" &&
+                                call.args[0] === "workflow",
+                        ),
+                    ).toBe(true)
+                else expect(state.fetchCalls).toHaveLength(0)
+                await assertTokenLeakLocations(state, false)
+            } finally {
+                await removeRoot(state.root)
+            }
+        },
+    )
 })
 
 describe("survey CLI add", () => {
