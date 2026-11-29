@@ -399,3 +399,9 @@ cc-sdd に Codex 対応を持たせる設計（`install-cc-sdd.sh --codex`・`.a
 ### Direct Implementation Candidates
 
 - [x] survey-decline-button（2026-11-19 実装: `dev/survey-decline-button`。production の 1 件は `decline` を含むため、取り込み後・リリース前に CLI で作り直す） -- 上の決定の実装（`src/lib/survey/`、`src/components/timeline/Timeline/SurveyGate/SurveyDialog/`、`src/lib/i18n/messages/{ja,en}/survey.ts`、`hack/survey-cli/`、`survey-run` の両複製、関連テストと設定の例）。Dependencies: なし（画面構成は合意済み）
+
+### 積み残し: cc-sdd-bootstrap への移行（2026-11-29 追補）
+
+- 利用者の方針（2026-11-29）: 今後は `cc-sdd-bootstrap`（`github:nekono-dev/cc-sdd-bootstrap`）の仕組みを採用し、skyshare 独自の導入の仕組み（`scripts/agent/install-cc-sdd.sh`・`.claude/settings.json` のフック・`kiro-gate.mjs` など）は撤回する。`CLAUDE.md` が標準文書へ置き換わることは許容する。
+- 今回は見送った。`init` を作業ツリーで試したところ、次が起きる（取り込みは元に戻した）: `.gitignore` に `/CLAUDE.md`・`/AGENTS.md` が入り、既存の `CLAUDE.md` は次の導入で標準文書に置き換わる。`.claude/settings.json` には既存のフックと新しいフックが並び、導入が二重になる。作業ツリーでは本体の checkout にも同じ導入が要る。
+- 移行の作業（別の作業ブランチで行う）: (1) `CLAUDE.md` のプロジェクトの決まり（Codex への委任・作業の合意・D1 の移行・記録の置き場）を `.kiro/steering/` へ移し、`git rm --cached CLAUDE.md` で追跡を外す、(2) 独自のフック・スクリプト・agents（`design-reviewer`・`spec-designer-*`・`impl-*`）を bootstrap の `cc-sdd-*` agents・`delegate.mjs` に対応づけて整理する、(3) 本体の checkout と全作業ツリーで `update`、(4) Codex の hooks の信頼の承認。
