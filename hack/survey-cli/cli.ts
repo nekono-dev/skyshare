@@ -72,6 +72,15 @@ export type SurveyCliDependencies = {
 
 export type SurveyCliResult = { code: 0 | 1; lines: string[] }
 
+export const writeResult = (
+    value: SurveyCliResult,
+    stdout: (text: string) => unknown,
+    stderr: (text: string) => unknown,
+): void => {
+    const write = value.code === 0 ? stdout : stderr
+    for (const line of value.lines) write(`${line}\n`)
+}
+
 const result = (code: 0 | 1, line: string): SurveyCliResult => ({
     code,
     lines: [line],
@@ -80,16 +89,52 @@ const result = (code: 0 | 1, line: string): SurveyCliResult => ({
 const invalid = (message = "設定を読み取れません"): SurveyCliResult =>
     result(1, `error: invalid: ${message}`)
 
-const failure = (error: unknown): SurveyCliResult => {
-    if (error instanceof AccountError)
-        return result(1, "error: unavailable: 操作を完了できません")
+const failure = (
+    error: unknown,
+    accountPhase?: "resolve" | "persist",
+): SurveyCliResult => {
+    if (error instanceof AccountError) {
+        if (error.kind === "non-interactive")
+            return result(
+                1,
+                "error: unavailable: Cloudflare アカウントを選択できません。CLOUDFLARE_ACCOUNT_ID を環境変数または .dev.vars に指定してください。",
+            )
+        if (error.kind === "cancelled")
+            return result(
+                1,
+                "error: refused: Cloudflare アカウントの選択を中止しました。",
+            )
+        if (error.kind === "invalid-account")
+            return result(
+                1,
+                "error: invalid: Cloudflare アカウント ID の指定が正しくありません。",
+            )
+        if (error.kind === "storage-read")
+            return result(
+                1,
+                "error: unavailable: Cloudflare アカウント ID の設定を読み取れません。",
+            )
+        if (error.kind === "storage-write")
+            return accountPhase === "persist"
+                ? result(
+                      1,
+                      "error: unavailable: 操作は完了しましたが、Cloudflare アカウント ID を .dev.vars に記録できません。CLOUDFLARE_ACCOUNT_ID を指定して再実行してください。",
+                  )
+                : result(
+                      1,
+                      "error: unavailable: Cloudflare アカウント ID を .dev.vars に記録できません。書き込み権限を確かめるか、CLOUDFLARE_ACCOUNT_ID を指定してください。",
+                  )
+    }
     if (
         error instanceof RemoteError ||
         (error && typeof error === "object" && "kind" in error)
     ) {
         const kind = (error as { kind?: unknown }).kind
         if (kind === "auth")
-            return result(1, "error: auth: gh または wrangler の認証が必要")
+            return result(
+                1,
+                "error: auth: GitHub または Cloudflare の認証または権限が必要です。",
+            )
         if (kind === "parse")
             return result(
                 1,
@@ -381,11 +426,8 @@ const runVisibilitySwitch = async (
     if (command.deploy) {
         try {
             await remote.startDeploy(deployRef!)
-        } catch {
-            return result(
-                1,
-                "error: deploy: 可視フラグは保存済み。同じコマンドの再実行で配備だけを起動できる",
-            )
+        } catch (error) {
+            return result(1, deployFailure(error))
         }
     }
     const state = unchanged ? "unchanged" : wanted ? "published" : "hidden"
@@ -396,6 +438,22 @@ const runVisibilitySwitch = async (
         0,
         `${command.name}: ${state} ${command.id} (${command.env}); ${deployLine}`,
     )
+}
+
+const deployFailure = (error: unknown): string => {
+    const kind =
+        error instanceof RemoteError
+            ? error.kind
+            : error && typeof error === "object" && "kind" in error
+              ? (error as { kind?: unknown }).kind
+              : undefined
+    const hint =
+        "可視フラグは保存済み。同じコマンドの再実行で配備だけを起動できます。"
+    if (kind === "auth")
+        return `error: auth: GitHub または Cloudflare の認証または権限が必要です。${hint}`
+    if (kind === "parse")
+        return `error: deploy: 外部サービスの応答を読み取れません。${hint}`
+    return `error: deploy: 外部サービスを利用できません。${hint}`
 }
 
 const runPruneOrRemove = async (
@@ -490,10 +548,15 @@ export const run = async (
     try {
         const account =
             dependencies.account ?? createSurveyAccountService({ env })
-        const resolvedAccount = await account.resolveAccount({
-            checkWritable:
-                parsed.command.name === "status" || !parsed.command.dryRun,
-        })
+        let resolvedAccount
+        try {
+            resolvedAccount = await account.resolveAccount({
+                checkWritable:
+                    parsed.command.name === "status" || !parsed.command.dryRun,
+            })
+        } catch (error) {
+            return failure(error, "resolve")
+        }
         const remote =
             dependencies.remote ??
             (dependencies.createRemote ?? createSurveyRemote)({
@@ -521,8 +584,13 @@ export const run = async (
         else if (command.name === "prune" || command.name === "remove")
             outcome = await runPruneOrRemove(command, config, remote, now)
         else return result(1, "error: invalid: コマンドを処理できません")
-        if (outcome.code === 0 && !("dryRun" in command && command.dryRun))
-            await account.persistAccount(resolvedAccount)
+        if (outcome.code === 0 && !("dryRun" in command && command.dryRun)) {
+            try {
+                await account.persistAccount(resolvedAccount)
+            } catch (error) {
+                return failure(error, "persist")
+            }
+        }
         return outcome
     } catch (error) {
         return failure(error)
@@ -531,12 +599,12 @@ export const run = async (
 
 const currentFile = fileURLToPath(import.meta.url)
 if (process.argv[1] && path.resolve(process.argv[1]) === currentFile) {
-    run(process.argv.slice(2)).then(result => {
-        const write =
-            result.code === 0
-                ? process.stdout.write.bind(process.stdout)
-                : process.stderr.write.bind(process.stderr)
-        for (const line of result.lines) write(`${line}\n`)
-        process.exitCode = result.code
+    run(process.argv.slice(2)).then(value => {
+        writeResult(
+            value,
+            process.stdout.write.bind(process.stdout),
+            process.stderr.write.bind(process.stderr),
+        )
+        process.exitCode = value.code
     })
 }

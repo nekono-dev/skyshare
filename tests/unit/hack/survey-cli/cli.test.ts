@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest"
 import { createValidSurveyConfig } from "../../../fixtures/survey/config"
 import newDraft from "../../../fixtures/survey-operation/without-id.json"
 import updateDraft from "../../../fixtures/survey-operation/with-id.json"
-import { run } from "../../../../hack/survey-cli/cli"
+import { run, writeResult } from "../../../../hack/survey-cli/cli"
 import {
     AccountError,
     type SurveyAccountService,
@@ -1090,7 +1090,7 @@ describe("survey CLI status and output", () => {
             lateDeps,
         )
         expect(failed.lines).toEqual([
-            "error: deploy: 可視フラグは保存済み。同じコマンドの再実行で配備だけを起動できる",
+            "error: deploy: 外部サービスを利用できません。可視フラグは保存済み。同じコマンドの再実行で配備だけを起動できます。",
         ])
         expect(failed.lines.join(" ")).not.toContain("SECRET")
         expect(calls).toEqual(["write", "deploy:release/z"])
@@ -2214,7 +2214,9 @@ describe("survey CLI deployment dispatch", () => {
             })
 
             expect(result.code).toBe(1)
-            expect(result.lines[0]).toMatch(/^error: deploy:/)
+            expect(result.lines[0]).toMatch(
+                kind === "auth" ? /^error: auth:/ : /^error: deploy:/,
+            )
             expect(calls).toEqual([
                 "account:resolve",
                 "config:read",
@@ -2544,5 +2546,182 @@ describe("survey CLI deployment dispatch", () => {
             accountId: "4".repeat(32),
             env: process.env,
         })
+    })
+
+    it.each([
+        [
+            "non-interactive",
+            "error: unavailable: Cloudflare アカウントを選択できません。CLOUDFLARE_ACCOUNT_ID を環境変数または .dev.vars に指定してください。",
+        ],
+        [
+            "cancelled",
+            "error: refused: Cloudflare アカウントの選択を中止しました。",
+        ],
+        [
+            "invalid-account",
+            "error: invalid: Cloudflare アカウント ID の指定が正しくありません。",
+        ],
+        [
+            "storage-read",
+            "error: unavailable: Cloudflare アカウント ID の設定を読み取れません。",
+        ],
+    ] as const)("resolveAccount の %s を固定行にする", async (kind, line) => {
+        const account = {
+            async resolveAccount() {
+                throw new AccountError(kind)
+            },
+            async persistAccount() {},
+        }
+        const result = await run(["status", "--env", "develop"], {
+            ...deps(makeRemote()),
+            account,
+        })
+        expect(result).toEqual({ code: 1, lines: [line] })
+    })
+
+    it("maps resolveAccount storage-write to the preflight row", async () => {
+        const account = {
+            async resolveAccount() {
+                throw new AccountError("storage-write")
+            },
+            async persistAccount() {},
+        }
+        const result = await run(["status", "--env", "develop"], {
+            ...deps(makeRemote()),
+            account,
+        })
+        expect(result).toEqual({
+            code: 1,
+            lines: [
+                "error: unavailable: Cloudflare アカウント ID を .dev.vars に記録できません。書き込み権限を確かめるか、CLOUDFLARE_ACCOUNT_ID を指定してください。",
+            ],
+        })
+    })
+
+    it.each([
+        [
+            "auth",
+            "error: auth: GitHub または Cloudflare の認証または権限が必要です。",
+        ],
+        ["unavailable", "error: unavailable: 外部サービスを利用できません"],
+        ["parse", "error: invalid: 外部サービスの応答を読み取れません"],
+        [
+            "no-environment",
+            "error: no-environment: GitHub の環境が未作成か、権限が足りません。DEVELOP.md 6.2.1 の手順で環境を作り、gh auth status で権限を確かめてください",
+        ],
+    ] as const)("変更前の %s を固定行にする", async (kind, line) => {
+        const remote = makeRemote({
+            async readConfigValue() {
+                throw new RemoteError(kind)
+            },
+        })
+        const result = await run(["status", "--env", "develop"], deps(remote))
+        expect(result).toEqual({ code: 1, lines: [line] })
+    })
+
+    it("returns only the post-operation account recording failure instead of the status table", async () => {
+        const account = {
+            async resolveAccount() {
+                return { id: "a".repeat(32), source: "prompt" as const }
+            },
+            async persistAccount() {
+                throw new AccountError("storage-write")
+            },
+        }
+        const result = await run(["status", "--env", "develop"], {
+            ...deps(makeRemote()),
+            account,
+        })
+        expect(result).toEqual({
+            code: 1,
+            lines: [
+                "error: unavailable: 操作は完了しましたが、Cloudflare アカウント ID を .dev.vars に記録できません。CLOUDFLARE_ACCOUNT_ID を指定して再実行してください。",
+            ],
+        })
+    })
+
+    it.each([
+        [
+            "auth",
+            "error: auth: GitHub または Cloudflare の認証または権限が必要です。可視フラグは保存済み。同じコマンドの再実行で配備だけを起動できます。",
+        ],
+        [
+            "unavailable",
+            "error: deploy: 外部サービスを利用できません。可視フラグは保存済み。同じコマンドの再実行で配備だけを起動できます。",
+        ],
+        [
+            "parse",
+            "error: deploy: 外部サービスの応答を読み取れません。可視フラグは保存済み。同じコマンドの再実行で配備だけを起動できます。",
+        ],
+    ] as const)("保存後の %s 配備失敗を固定行にする", async (kind, line) => {
+        const remote = makeRemote({
+            async readIndex() {
+                return index(id)
+            },
+            async readVisibility() {
+                return "hidden"
+            },
+            async readResult() {
+                return validResult(id)
+            },
+            async writeVisibility() {},
+            async startDeploy() {
+                throw new RemoteError(kind)
+            },
+        })
+        const result = await run(["publish", id, "--env", "develop"], {
+            ...deps(remote),
+            now: () => new Date("2027-01-01T00:00:00Z"),
+        })
+        expect(result).toEqual({ code: 1, lines: [line] })
+    })
+
+    it("uses the saved-state deploy failure row when the desired state was already present", async () => {
+        const remote = makeRemote({
+            async readIndex() {
+                return index(id)
+            },
+            async readVisibility() {
+                return "visible"
+            },
+            async readResult() {
+                return validResult(id)
+            },
+            async startDeploy() {
+                throw new RemoteError("unavailable")
+            },
+        })
+        const result = await run(["publish", id, "--env", "develop"], {
+            ...deps(remote),
+            now: () => new Date("2027-01-01T00:00:00Z"),
+        })
+        expect(result).toEqual({
+            code: 1,
+            lines: [
+                "error: deploy: 外部サービスを利用できません。可視フラグは保存済み。同じコマンドの再実行で配備だけを起動できます。",
+            ],
+        })
+    })
+
+    it("writes successful results to stdout and failures to stderr without mixing notices into result lines", () => {
+        const stdout: string[] = []
+        const stderr: string[] = [
+            "Cloudflare アカウントを選択してください（番号）: ",
+        ]
+        writeResult(
+            { code: 0, lines: ["status table"] },
+            text => stdout.push(text),
+            text => stderr.push(text),
+        )
+        writeResult(
+            { code: 1, lines: ["error: refused: 固定行"] },
+            text => stdout.push(text),
+            text => stderr.push(text),
+        )
+        expect(stdout).toEqual(["status table\n"])
+        expect(stderr).toEqual([
+            "Cloudflare アカウントを選択してください（番号）: ",
+            "error: refused: 固定行\n",
+        ])
     })
 })
