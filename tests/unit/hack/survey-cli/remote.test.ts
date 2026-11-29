@@ -401,6 +401,7 @@ describe("R2 operations", () => {
                 GITHUB_TOKEN: "github-secret",
                 GH_TOKEN: "gh-secret",
             },
+            deployToken: "deploy-secret",
             run: (command, _args, _input, options) => {
                 calls.push({ command, env: options?.env })
                 return { status: 0, stdout: "", stderr: "" }
@@ -689,6 +690,7 @@ describe("R2 operations", () => {
         const remote = createSurveyRemote({
             repo: "owner/repo",
             env: { SURVEY_DEPLOY_TOKEN: token },
+            deployToken: token,
             run: (command, args, _input, _options) => {
                 calls.push({ command, args })
                 if (command === "wrangler") {
@@ -981,11 +983,39 @@ describe("R2 operations", () => {
 })
 
 describe("deployment and release branch operations", () => {
+    it("環境変数だけでは配備もブランチ一覧も REST を選ばない", async () => {
+        const calls: { command: string; env?: NodeJS.ProcessEnv }[] = []
+        const fetcher = vi.fn(async () => new Response(null, { status: 204 }))
+        const remote = createSurveyRemote({
+            repo: "owner/repo",
+            env: { SURVEY_DEPLOY_TOKEN: "env-only-secret" },
+            run: (command, _args, _input, options) => {
+                calls.push({ command, env: options?.env })
+                return {
+                    status: 0,
+                    stdout: command === "gh" ? "[]" : "",
+                    stderr: "",
+                }
+            },
+            fetch: fetcher as typeof fetch,
+        })
+
+        await expect(remote.startDeploy("develop")).resolves.toEqual({
+            route: "gh",
+        })
+        await expect(remote.listReleaseBranches()).resolves.toEqual([])
+        expect(calls.map(call => call.command)).toEqual(["gh", "gh"])
+        for (const call of calls) {
+            expect(call.env).not.toHaveProperty("SURVEY_DEPLOY_TOKEN")
+        }
+        expect(fetcher).not.toHaveBeenCalled()
+    })
+
     it("dispatches with the dedicated token using the fixed GitHub API contract", async () => {
         const requests: { url: string; init?: RequestInit }[] = []
         const remote = createSurveyRemote({
             repo: "owner/repo",
-            env: { SURVEY_DEPLOY_TOKEN: "deploy-secret" },
+            deployToken: "deploy-secret",
             run: () => {
                 throw new Error("gh must not run")
             },
@@ -995,9 +1025,10 @@ describe("deployment and release branch operations", () => {
             }) as typeof fetch,
         })
 
-        await expect(
-            remote.startDeploy("release/2026-11"),
-        ).resolves.toBeUndefined()
+        await expect(remote.startDeploy("release/2026-11")).resolves.toEqual({
+            route: "token",
+            status: 204,
+        })
         expect(requests).toHaveLength(1)
         expect(requests[0]!.url).toBe(
             "https://api.github.com/repos/owner/repo/actions/workflows/deploy.yaml/dispatches",
@@ -1025,7 +1056,7 @@ describe("deployment and release branch operations", () => {
             const secret = "deploy-secret"
             const remote = createSurveyRemote({
                 repo: "owner/repo",
-                env: { SURVEY_DEPLOY_TOKEN: secret },
+                deployToken: secret,
                 fetch: (async () =>
                     new Response("BODY-SECRET", {
                         status,
@@ -1051,7 +1082,7 @@ describe("deployment and release branch operations", () => {
         async status => {
             const remote = createSurveyRemote({
                 repo: "owner/repo",
-                env: { SURVEY_DEPLOY_TOKEN: "deploy-secret" },
+                deployToken: "deploy-secret",
                 fetch: (async () =>
                     new Response("BODY-SECRET", { status })) as typeof fetch,
                 run: () => {
@@ -1073,7 +1104,7 @@ describe("deployment and release branch operations", () => {
         async status => {
             const remote = createSurveyRemote({
                 repo: "owner/repo",
-                env: { SURVEY_DEPLOY_TOKEN: "deploy-secret" },
+                deployToken: "deploy-secret",
                 fetch: (async () =>
                     new Response(null, { status })) as typeof fetch,
                 run: () => {
@@ -1091,7 +1122,7 @@ describe("deployment and release branch operations", () => {
         async failure => {
             const remote = createSurveyRemote({
                 repo: "owner/repo",
-                env: { SURVEY_DEPLOY_TOKEN: "deploy-secret" },
+                deployToken: "deploy-secret",
                 fetch: (async () => {
                     if (failure === "timeout") {
                         throw new DOMException(
@@ -1119,7 +1150,7 @@ describe("deployment and release branch operations", () => {
         const calls: string[] = []
         const remote = createSurveyRemote({
             repo: "owner/repo",
-            env: { SURVEY_DEPLOY_TOKEN: "" },
+            deployToken: "",
             fetch: (async () => {
                 calls.push("fetch")
                 return new Response(null, { status: 204 })
@@ -1139,7 +1170,7 @@ describe("deployment and release branch operations", () => {
         const calls: string[] = []
         const remote = createSurveyRemote({
             repo: "owner/repo",
-            env: { SURVEY_DEPLOY_TOKEN: "deploy-secret" },
+            deployToken: "deploy-secret",
             fetch: (async () => {
                 calls.push("fetch")
                 throw new Error("dispatch failure")
@@ -1177,7 +1208,9 @@ describe("deployment and release branch operations", () => {
                 env: {},
                 run: runner,
             })
-            await remote.startDeploy("release/2026-11")
+            await expect(
+                remote.startDeploy("release/2026-11"),
+            ).resolves.toEqual({ route: "gh" })
             expect(calls).toEqual(
                 resolvesRepo
                     ? [
@@ -1299,7 +1332,7 @@ describe("deployment and release branch operations", () => {
         const shaB = "b".repeat(40)
         const remote = createSurveyRemote({
             repo: "owner/repo",
-            env: { SURVEY_DEPLOY_TOKEN: "token-secret" },
+            deployToken: "token-secret",
             run: command => {
                 runCalls.push(command)
                 return { status: 1, stdout: "", stderr: "unexpected gh" }
@@ -1360,7 +1393,7 @@ describe("deployment and release branch operations", () => {
         let fetchCalls = 0
         const remote = createSurveyRemote({
             repo: "owner/repo",
-            env: { SURVEY_DEPLOY_TOKEN: "" },
+            deployToken: "",
             run: () => {
                 ghCalls += 1
                 return { status: 0, stdout: "[]", stderr: "" }
@@ -1383,7 +1416,7 @@ describe("deployment and release branch operations", () => {
             let ghCalls = 0
             const remote = createSurveyRemote({
                 repo: "owner/repo",
-                env: { SURVEY_DEPLOY_TOKEN: "fake-deploy-token-1234" },
+                deployToken: "fake-deploy-token-1234",
                 run: () => {
                     ghCalls += 1
                     return { status: 0, stdout: "[]", stderr: "" }
@@ -1411,7 +1444,7 @@ describe("deployment and release branch operations", () => {
         let calls = 0
         const remote = createSurveyRemote({
             repo: "owner/repo",
-            env: { SURVEY_DEPLOY_TOKEN: "token-secret" },
+            deployToken: "token-secret",
             run: () => ({ status: 0, stdout: "[]", stderr: "" }),
             fetch: (async () => {
                 calls += 1
@@ -1438,7 +1471,7 @@ describe("deployment and release branch operations", () => {
         let calls = 0
         const remote = createSurveyRemote({
             repo: "owner/repo",
-            env: { SURVEY_DEPLOY_TOKEN: "token-secret" },
+            deployToken: "token-secret",
             fetch: (async () => {
                 calls += 1
                 return new Response(
@@ -1489,7 +1522,7 @@ describe("deployment and release branch operations", () => {
             let ghCalls = 0
             const remote = createSurveyRemote({
                 repo: "owner/repo",
-                env: { SURVEY_DEPLOY_TOKEN: "token-secret" },
+                deployToken: "token-secret",
                 run: () => {
                     ghCalls += 1
                     return { status: 0, stdout: "[]", stderr: "" }
@@ -1524,7 +1557,7 @@ describe("deployment and release branch operations", () => {
             let ghCalls = 0
             const remote = createSurveyRemote({
                 repo: "owner/repo",
-                env: { SURVEY_DEPLOY_TOKEN: "token-secret" },
+                deployToken: "token-secret",
                 run: () => {
                     ghCalls += 1
                     return { status: 0, stdout: "[]", stderr: "" }
@@ -1574,7 +1607,7 @@ describe("deployment and release branch operations", () => {
             let calls = 0
             const remote = createSurveyRemote({
                 repo: "owner/repo",
-                env: { SURVEY_DEPLOY_TOKEN: "token-secret" },
+                deployToken: "token-secret",
                 fetch: (async () => {
                     calls += 1
                     return new Response(
@@ -1604,7 +1637,7 @@ describe("deployment and release branch operations", () => {
         let calls = 0
         const remote = createSurveyRemote({
             repo: "owner/repo",
-            env: { SURVEY_DEPLOY_TOKEN: "token-secret" },
+            deployToken: "token-secret",
             fetch: (async () => {
                 calls += 1
                 if (calls === 1) {
@@ -1646,7 +1679,7 @@ describe("deployment and release branch operations", () => {
         let calls = 0
         const remote = createSurveyRemote({
             repo: "owner/repo",
-            env: { SURVEY_DEPLOY_TOKEN: "token-secret" },
+            deployToken: "token-secret",
             fetch: (async () => {
                 calls += 1
                 return calls === 1
@@ -1671,7 +1704,7 @@ describe("deployment and release branch operations", () => {
         let calls = 0
         const remote = createSurveyRemote({
             repo: "owner/repo",
-            env: { SURVEY_DEPLOY_TOKEN: "token-secret" },
+            deployToken: "token-secret",
             fetch: (async () => {
                 calls += 1
                 return new Response("[]", { status: 200 })

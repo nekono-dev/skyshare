@@ -272,7 +272,7 @@
   - _Requirements: 11.6, 13.8, 13.9, 13.10, 13.12, 13.13, 13.14, 13.15, 13.17, 13.18_
   - _Estimate: 1h_
 
-- [ ] 7.4 remote.ts へ deployToken 注入と startDeploy result を加え、CLI に最小の配線を入れる
+- [x] 7.4 remote.ts へ deployToken 注入と startDeploy result を加え、CLI に最小の配線を入れる
   - injected token で dispatch・branch listing を行うこと、gh route、empty token auth、child env stripping、route result のテストを先に書く。cli.test.ts と remote.test.ts の偽の remote は、新しい `startDeploy` の戻り値の型に合わせて更新する
   - `SurveyRemoteOptions.deployToken` を導入し、`startDeploy` が `{route:"token", status:204}` または `{route:"gh"}` を返す。remote は環境から token を読まず、branch listing も注入値を使う。cli.ts には最小の配線だけを入れる。環境変数由来の deployToken を createRemote へ一時的に渡し、型検査と token route の動作を保つ（解決・順序・制御は 7.5 で置き換える）
   - 完了の状態: remote/既存テストで token route の失敗に fallback が無く、`runLocal` を含む子プロセス環境へ token が漏れない。`npm run test:type` と cli・remote の既存テストが通る

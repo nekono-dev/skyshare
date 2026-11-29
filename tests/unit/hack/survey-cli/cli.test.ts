@@ -78,7 +78,9 @@ const makeRemote = (
     async listReleaseBranches() {
         return []
     },
-    async startDeploy() {},
+    async startDeploy() {
+        return { route: "gh" as const }
+    },
     ...overrides,
 })
 
@@ -798,6 +800,7 @@ describe("survey CLI status and output", () => {
             },
             async startDeploy(ref) {
                 calls.push(`deploy:${ref}`)
+                return { route: "gh" as const }
             },
         })
         const result = await run(["publish", id, "--env", "develop"], {
@@ -870,6 +873,7 @@ describe("survey CLI status and output", () => {
                 },
                 async startDeploy() {
                     calls.push("deploy")
+                    return { route: "gh" as const }
                 },
             })
             const result = await run(["publish", id, "--env", "develop"], {
@@ -1012,6 +1016,7 @@ describe("survey CLI status and output", () => {
             },
             async startDeploy(ref) {
                 calls.push(`deploy:${ref}`)
+                return { route: "gh" as const }
             },
         })
         const result = await run(["publish", id, "--env", "develop"], {
@@ -1507,6 +1512,7 @@ describe("survey CLI environment boundary", () => {
                 },
                 async startDeploy(ref) {
                     calls.push(`deploy:${ref}`)
+                    return { route: "gh" as const }
                 },
             })
             const commandCases = [
@@ -1685,6 +1691,7 @@ describe("survey CLI environment boundary", () => {
                     },
                     async startDeploy(ref) {
                         calls.push(`deploy:${ref}`)
+                        return { route: "gh" as const }
                     },
                 })
                 const result = await run(argv, deps(remote))
@@ -1740,10 +1747,14 @@ describe("survey CLI account integration", () => {
                     calls.push(`remote:${options.accountId}:${options.repo}`)
                     return remote
                 })
+                const deployToken = "fake-deploy-token-1234"
                 const result = await run(argv, {
                     account,
                     createRemote,
-                    env: { SAMPLE_ENV: "snapshot" },
+                    env: {
+                        SAMPLE_ENV: "snapshot",
+                        SURVEY_DEPLOY_TOKEN: deployToken,
+                    },
                     readFile: () => JSON.stringify(newDraft),
                     now: () => new Date("2027-01-01T00:00:00Z"),
                 })
@@ -1756,7 +1767,11 @@ describe("survey CLI account integration", () => {
                 expect(createRemote).toHaveBeenCalledWith({
                     repo: undefined,
                     accountId: "b".repeat(32),
-                    env: { SAMPLE_ENV: "snapshot" },
+                    env: {
+                        SAMPLE_ENV: "snapshot",
+                        SURVEY_DEPLOY_TOKEN: deployToken,
+                    },
+                    deployToken,
                 })
                 expect(calls.includes("persist")).toBe(result.code === 0)
                 if (result.code === 0) expect(calls.at(-1)).toBe("persist")
@@ -2028,6 +2043,7 @@ describe("survey CLI deployment dispatch", () => {
                     },
                     async startDeploy(ref) {
                         calls.push(`deploy:${ref}`)
+                        return { route: "gh" as const }
                     },
                 })
                 const account = {
@@ -2135,6 +2151,7 @@ describe("survey CLI deployment dispatch", () => {
                 },
                 async startDeploy() {
                     calls.push("deploy")
+                    return { route: "gh" as const }
                 },
             })
             const account = {
@@ -2263,6 +2280,7 @@ describe("survey CLI deployment dispatch", () => {
                 },
                 async startDeploy(ref) {
                     calls.push(`deploy:${ref}`)
+                    return { route: "gh" as const }
                 },
             })
             const createRemote = vi.fn(() => remote)
@@ -2315,6 +2333,7 @@ describe("survey CLI deployment dispatch", () => {
             },
             async startDeploy() {
                 calls.push("deploy")
+                return { route: "gh" as const }
             },
         })
         const account = {
@@ -2360,6 +2379,7 @@ describe("survey CLI deployment dispatch", () => {
             },
             async startDeploy() {
                 calls.push("deploy")
+                return { route: "gh" as const }
             },
         })
         const account = {
@@ -2412,6 +2432,7 @@ describe("survey CLI deployment dispatch", () => {
             },
             async startDeploy() {
                 calls.push("deploy")
+                return { route: "gh" as const }
             },
         })
         const account = {

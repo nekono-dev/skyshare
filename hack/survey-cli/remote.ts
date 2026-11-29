@@ -39,7 +39,6 @@ const R2_KEY_MISSING_PHRASE = "The specified key does not exist"
 const GITHUB_API_BASE = "https://api.github.com"
 const GITHUB_API_VERSION = "2022-11-28"
 const GITHUB_API_TIMEOUT_MS = 15_000
-const DEPLOY_TOKEN_NAME = "SURVEY_DEPLOY_TOKEN"
 
 export type RemoteErrorKind =
     "auth" | "unavailable" | "parse" | "no-environment"
@@ -87,8 +86,11 @@ export type SurveyRemote = {
     /** 可視フラグだけを書き込む。 */
     writeVisibility(env: SurveyEnv, id: string, visible: boolean): Promise<void>
     listReleaseBranches(): Promise<{ name: string; committedAt: string }[]>
-    startDeploy(ref: string): Promise<void>
+    startDeploy(ref: string): Promise<DeployStartResult>
 }
+
+export type DeployStartResult =
+    { route: "token"; status: 204 } | { route: "gh" }
 
 export type SurveyRemoteOptions = {
     run?: RunCommand
@@ -97,6 +99,7 @@ export type SurveyRemoteOptions = {
     bucketTemplatePath?: string
     accountId?: string
     env?: NodeJS.ProcessEnv
+    deployToken?: string
     fetch?: typeof fetch
 }
 
@@ -267,7 +270,7 @@ export const createSurveyRemote = (
 ): SurveyRemote => {
     const envSnapshot = { ...(options.env ?? process.env) }
     const accountId = options.accountId ?? envSnapshot.CLOUDFLARE_ACCOUNT_ID
-    const deployToken = envSnapshot[DEPLOY_TOKEN_NAME]
+    const deployToken = options.deployToken
     const fetcher = options.fetch ?? fetch
     delete envSnapshot.SURVEY_DEPLOY_TOKEN
     const run: RunCommand = (command, args, input, runOptions) => {
@@ -598,7 +601,7 @@ export const createSurveyRemote = (
                     throw new RemoteError("unavailable")
                 }
                 classifyGithubResponse(response, 204)
-                return
+                return { route: "token", status: 204 }
             }
             const result = run("gh", [
                 "workflow",
@@ -612,6 +615,7 @@ export const createSurveyRemote = (
                 resolveRepo(),
             ])
             if (result.status !== 0) throw remoteErrorFor(result)
+            return { route: "gh" }
         },
     }
     return remote

@@ -563,6 +563,7 @@ export const run = async (
                 repo: parsed.repo,
                 accountId: resolvedAccount.id,
                 env,
+                deployToken: env.SURVEY_DEPLOY_TOKEN,
             })
         const config = await readConfig(remote, parsed.command.env)
         if (isFailure(config)) return config
