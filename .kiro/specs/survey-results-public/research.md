@@ -119,6 +119,15 @@
 
 - **制定日の廃止（利用者の指示、2026-11-14）**: 制定日のパラメータを、表示内容と環境変数から削除した。ポリシーの最後は「最終改定日: {日付}」だけを示す。`PUBLIC_PRIVACY_ENACTED_AT` を、設定の型・検査（`siteEnv.ts`）・`siteConfig.ts`・`render-deploy-config.mjs`・CI（`preview.yaml`・`deploy.yaml`）・雛形（`config/*.example.json`）・手順書（`docs/DEVELOP.md`）・リポジトリ外の設定（`config/*.json`、生成物の `wrangler.jsonc`）・GitHub の Variables から削除した。`help-privacy` の brief の記述も合わせた。
 
+### 結果ページへのリンクの置き場の変更（2026-11-29。利用者の決定）
+
+- **決定**: login の本文の文中の小リンク（`LoginIntro`・`page.login.surveyResults`）を廃止し、ログイン画面と設定画面の本体の、プライバシーポリシーのリンクの直下に共通の部品 `SurveyResultsLink` を置く。表示条件は変えない（公開済みが 1 件以上のときだけ）。2026-11-12 の「文中の小リンク」の合意を置き換える（brief の追補）。
+- **確認した事実（コードと設定）**:
+  - 設定ページの出力先は `dist/client/settings/index.html`。`astro.config.mjs` が `trailingSlash: "always"` のため、login と同じ形になる（実ビルドでの確認は実装時）。
+  - 既存のプライバシーポリシーのリンクの枠は 2 つの画面で違う。login は `margin: 1rem` で `ui.text` が無い。settings は `margin-bottom: 1rem` で `ui.text` がある。
+  - 依存の向き: `lib` は `components`・`pages` を import できない（`scripts/architecture/rules.ts` の layer 規則）。部品（`components`）が `lib/survey` を import するのは許される。
+- **決定**: 部品が `wrapperStyle`・`linkClass` を受け取り、各画面が自分のプライバシーポリシーのリンクと同じ値を渡す（`design.md` の「見た目の揃え方（決定）」）。
+
 ## References
 
 - `.kiro/specs/survey-results-public/brief.md` — 合意した画面と PoC の結果。
