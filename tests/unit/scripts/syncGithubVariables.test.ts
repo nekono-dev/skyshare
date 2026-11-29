@@ -3,6 +3,9 @@
  */
 import { describe, expect, it } from "vitest"
 import {
+    GITHUB_SECRET_NAMES,
+    MANAGED_ELSEWHERE,
+    WORKER_SECRET_NAMES,
     invalidVariables,
     isAdminOutput,
     pickSecrets,
@@ -78,6 +81,12 @@ describe("planVariables", () => {
             unmanaged: ["OLD_ONE"],
         })
     })
+
+    it("does not warn about a deploy token from local vars", () => {
+        const devVars = parseDotenv("SURVEY_DEPLOY_TOKEN=placeholder\n")
+        const plan = planVariables({}, devVars)
+        expect(plan.unmanaged).not.toContain("SURVEY_DEPLOY_TOKEN")
+    })
 })
 
 describe("repositoryFromRemote", () => {
@@ -107,6 +116,38 @@ describe("pickSecrets", () => {
         expect(pickSecrets({ A: "x", B: "", C: "z" }, ["A", "B", "D"])).toEqual(
             { A: "x" },
         )
+    })
+
+    it("keeps the deploy token outside both secret allowlists", () => {
+        expect(MANAGED_ELSEWHERE).toContain("SURVEY_DEPLOY_TOKEN")
+        expect(GITHUB_SECRET_NAMES).not.toContain("SURVEY_DEPLOY_TOKEN")
+        expect(WORKER_SECRET_NAMES).not.toContain("SURVEY_DEPLOY_TOKEN")
+    })
+
+    it.each([
+        ["GitHub", GITHUB_SECRET_NAMES],
+        ["Worker", WORKER_SECRET_NAMES],
+    ])("selects only allowed names from local vars for %s", (_label, names) => {
+        const devVars = {
+            SURVEY_DEPLOY_TOKEN: "placeholder",
+            CLOUDFLARE_API_TOKEN: "api-placeholder",
+            CLOUDFLARE_ACCOUNT_ID: "account-placeholder",
+        }
+        expect(pickSecrets(devVars, names)).not.toHaveProperty(
+            "SURVEY_DEPLOY_TOKEN",
+        )
+        if (names === GITHUB_SECRET_NAMES) {
+            expect(pickSecrets(devVars, names)).toHaveProperty(
+                "CLOUDFLARE_API_TOKEN",
+                "api-placeholder",
+            )
+            expect(pickSecrets(devVars, names)).toHaveProperty(
+                "CLOUDFLARE_ACCOUNT_ID",
+                "account-placeholder",
+            )
+        } else {
+            expect(pickSecrets(devVars, names)).toEqual({})
+        }
     })
 })
 

@@ -17,7 +17,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const CONFIG_NAME = "production"
 
 /** この仕組みで登録・警告の対象にしない変数（別のコマンドが管理する） */
-export const MANAGED_ELSEWHERE = ["SURVEY_CONFIG"]
+export const MANAGED_ELSEWHERE = ["SURVEY_CONFIG", "SURVEY_DEPLOY_TOKEN"]
 /** .dev.vars から GitHub の Secrets へ登録する名前（CI が使う） */
 export const GITHUB_SECRET_NAMES = [
   "CLOUDFLARE_API_TOKEN",

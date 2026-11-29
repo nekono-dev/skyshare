@@ -299,7 +299,7 @@
   - _Requirements: 11.6, 13.5, 13.6, 13.7, 13.16, 13.18, 13.19, 13.20, 13.21_
   - _Estimate: 2h_
 
-- [ ] 7.7 (P) sync-github-variables の除外とテスト
+- [x] 7.7 (P) sync-github-variables の除外とテスト
   - `MANAGED_ELSEWHERE` と `pickSecrets` の契約が守られるテストを先に書く
   - `SURVEY_DEPLOY_TOKEN` を `MANAGED_ELSEWHERE` だけに追加し、GitHub/Worker secret 名には加えない
   - 完了の状態: `syncGithubVariables.test.ts` で未管理 warning がなく、pickSecrets の対象外を確認する
