@@ -330,8 +330,9 @@ describe("R2 operations", () => {
         expect(calls.map(call => call.args[2])).toEqual(["get", "put"])
     })
 
-    it("strips the deploy token from gh and git calls while preserving existing auth variables", async () => {
+    it("strips the deploy token from gh calls and keeps it for REST dispatch", async () => {
         const calls: { command: string; env?: NodeJS.ProcessEnv }[] = []
+        const requests: string[] = []
         const remote = createSurveyRemote({
             repo: "owner/repo",
             env: {
@@ -343,10 +344,17 @@ describe("R2 operations", () => {
                 calls.push({ command, env: options?.env })
                 return { status: 0, stdout: "", stderr: "" }
             },
+            fetch: (async input => {
+                requests.push(String(input))
+                return new Response(null, { status: 204 })
+            }) as typeof fetch,
         })
         await remote.deleteConfigValue("develop")
         await remote.startDeploy("release/example")
-        expect(calls.map(call => call.command)).toEqual(["gh", "gh"])
+        expect(calls.map(call => call.command)).toEqual(["gh"])
+        expect(requests).toEqual([
+            "https://api.github.com/repos/owner/repo/actions/workflows/deploy.yaml/dispatches",
+        ])
         for (const call of calls) {
             expect(call.env).not.toHaveProperty("SURVEY_DEPLOY_TOKEN")
             expect(call.env).toMatchObject({
@@ -657,6 +665,180 @@ describe("R2 operations", () => {
 })
 
 describe("deployment and release branch operations", () => {
+    it("dispatches with the dedicated token using the fixed GitHub API contract", async () => {
+        const requests: { url: string; init?: RequestInit }[] = []
+        const remote = createSurveyRemote({
+            repo: "owner/repo",
+            env: { SURVEY_DEPLOY_TOKEN: "deploy-secret" },
+            run: () => {
+                throw new Error("gh must not run")
+            },
+            fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
+                requests.push({ url: String(input), init })
+                return new Response(null, { status: 204 })
+            }) as typeof fetch,
+        })
+
+        await expect(
+            remote.startDeploy("release/2026-11"),
+        ).resolves.toBeUndefined()
+        expect(requests).toHaveLength(1)
+        expect(requests[0]!.url).toBe(
+            "https://api.github.com/repos/owner/repo/actions/workflows/deploy.yaml/dispatches",
+        )
+        expect(requests[0]!.init).toMatchObject({
+            method: "POST",
+            redirect: "manual",
+            headers: {
+                Authorization: "Bearer deploy-secret",
+                Accept: "application/vnd.github+json",
+                "X-GitHub-Api-Version": expect.any(String),
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                ref: "release/2026-11",
+                inputs: { dry_run: "false" },
+            }),
+        })
+        expect(requests[0]!.init?.signal).toBeInstanceOf(AbortSignal)
+    })
+
+    it.each([401, 403, 404] as const)(
+        "classifies token dispatch HTTP %s as auth without exposing response details",
+        async status => {
+            const secret = "deploy-secret"
+            const remote = createSurveyRemote({
+                repo: "owner/repo",
+                env: { SURVEY_DEPLOY_TOKEN: secret },
+                fetch: (async () =>
+                    new Response("BODY-SECRET", {
+                        status,
+                        headers: { "X-Secret": "HEADER-SECRET" },
+                    })) as typeof fetch,
+                run: () => {
+                    throw new Error("gh fallback")
+                },
+            })
+
+            const error = await remote
+                .startDeploy("develop")
+                .catch(value => value)
+            expect(error).toMatchObject({ kind: "auth" })
+            expect(String(error)).not.toMatch(
+                /deploy-secret|BODY-SECRET|HEADER-SECRET|fallback/,
+            )
+        },
+    )
+
+    it.each([302, 422, 429, 500, 503] as const)(
+        "classifies token dispatch HTTP %s as unavailable",
+        async status => {
+            const remote = createSurveyRemote({
+                repo: "owner/repo",
+                env: { SURVEY_DEPLOY_TOKEN: "deploy-secret" },
+                fetch: (async () =>
+                    new Response("BODY-SECRET", { status })) as typeof fetch,
+                run: () => {
+                    throw new Error("gh fallback")
+                },
+            })
+            const error = await remote
+                .startDeploy("develop")
+                .catch(value => value)
+            expect(error).toMatchObject({ kind: "unavailable" })
+            expect(String(error)).not.toMatch(
+                /deploy-secret|BODY-SECRET|fallback/,
+            )
+        },
+    )
+
+    it.each([200, 202] as const)(
+        "classifies token dispatch HTTP %s as parse because only 204 succeeds",
+        async status => {
+            const remote = createSurveyRemote({
+                repo: "owner/repo",
+                env: { SURVEY_DEPLOY_TOKEN: "deploy-secret" },
+                fetch: (async () =>
+                    new Response(null, { status })) as typeof fetch,
+                run: () => {
+                    throw new Error("gh fallback")
+                },
+            })
+            await expect(remote.startDeploy("develop")).rejects.toMatchObject({
+                kind: "parse",
+            })
+        },
+    )
+
+    it.each(["network failure", "timeout"] as const)(
+        "classifies a token dispatch %s as unavailable",
+        async failure => {
+            const remote = createSurveyRemote({
+                repo: "owner/repo",
+                env: { SURVEY_DEPLOY_TOKEN: "deploy-secret" },
+                fetch: (async () => {
+                    if (failure === "timeout") {
+                        throw new DOMException(
+                            "timeout deploy-secret",
+                            "AbortError",
+                        )
+                    }
+                    throw new Error("network failure deploy-secret")
+                }) as typeof fetch,
+                run: () => {
+                    throw new Error("gh fallback")
+                },
+            })
+            const error = await remote
+                .startDeploy("develop")
+                .catch(value => value)
+            expect(error).toMatchObject({ kind: "unavailable" })
+            expect(String(error)).not.toMatch(
+                /deploy-secret|network failure|timeout|fallback/,
+            )
+        },
+    )
+
+    it("treats an explicitly empty token as auth and does not fetch or fall back to gh", async () => {
+        const calls: string[] = []
+        const remote = createSurveyRemote({
+            repo: "owner/repo",
+            env: { SURVEY_DEPLOY_TOKEN: "" },
+            fetch: (async () => {
+                calls.push("fetch")
+                return new Response(null, { status: 204 })
+            }) as typeof fetch,
+            run: command => {
+                calls.push(command)
+                return { status: 0, stdout: "", stderr: "" }
+            },
+        })
+        await expect(remote.startDeploy("develop")).rejects.toMatchObject({
+            kind: "auth",
+        })
+        expect(calls).toEqual([])
+    })
+
+    it("does not fall back to gh when a configured token dispatch fails", async () => {
+        const calls: string[] = []
+        const remote = createSurveyRemote({
+            repo: "owner/repo",
+            env: { SURVEY_DEPLOY_TOKEN: "deploy-secret" },
+            fetch: (async () => {
+                calls.push("fetch")
+                throw new Error("dispatch failure")
+            }) as typeof fetch,
+            run: command => {
+                calls.push(command)
+                return { status: 0, stdout: "", stderr: "" }
+            },
+        })
+        await expect(remote.startDeploy("develop")).rejects.toMatchObject({
+            kind: "unavailable",
+        })
+        expect(calls).toEqual(["fetch"])
+    })
+
     it.each([
         ["option repo", { repo: "owner/repo" }, false],
         ["resolved repo", {}, true],
@@ -674,7 +856,11 @@ describe("deployment and release branch operations", () => {
                     stderr: "",
                 }
             }
-            const remote = createSurveyRemote({ ...options, run: runner })
+            const remote = createSurveyRemote({
+                ...options,
+                env: {},
+                run: runner,
+            })
             await remote.startDeploy("release/2026-11")
             expect(calls).toEqual(
                 resolvesRepo

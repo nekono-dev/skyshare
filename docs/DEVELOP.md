@@ -135,6 +135,12 @@ Git 管理外のファイル（`node_modules`・`src/client/`・`wrangler.jsonc`
 
 - `release/**`・`develop`・`dev/**` のビルドには、それぞれ対象の GitHub Environment の `SURVEY_CONFIG` を渡す（検証と E2E のジョブには渡さない）。
 - アンケートの登録・状態確認・公開切り替え・除去は専用 CLI だけで行う。例: `npm run survey -- add --file <一時ファイル> --env develop [--dry-run]`、`npm run survey -- status --env production`、`npm run survey -- publish <ID> --env production [--no-deploy] [--dry-run]`、`npm run survey -- unpublish <ID> --env develop [--no-deploy] [--dry-run]`、`npm run survey -- prune --env production [--dry-run]`、`npm run survey -- remove <ID> --env develop [--dry-run]`。状態確認は指定環境の設定と目録を合わせた表全体で、設定だけ・目録だけにある記録も表示する。それ以外は固定の 1 行を返す。
+- 公開切り替え後の再配備には専用変数 `SURVEY_DEPLOY_TOKEN` を使える。対象リポジトリだけに制限した fine-grained PAT を使い、権限は `Actions: Read and write` と `Contents: Read` に限る。非公開リポジトリでも使える。未設定時だけ `gh` で起動し、変数を設定した状態で認証に失敗しても `gh` へ切り替えない。設定の読み書き・削除には別途 `gh` の認証が必要である。`GITHUB_TOKEN`・`GH_TOKEN` は代用せず、作業ブランチの作成・切り替え・push も不要。配備の完了は運用者が GitHub Actions で確認する。
+
+  ```sh
+  SURVEY_DEPLOY_TOKEN=TOKEN_PLACEHOLDER npm run survey -- publish ID_PLACEHOLDER --env production
+  ```
+
 - CLI は外部コマンドのエラー本文を出さない。`wrangler` のログイン先に Cloudflare アカウントが複数あると、アカウントを選べず `error: unavailable: 外部サービスを利用できません` になる。その場合は、シェルの環境変数 `CLOUDFLARE_ACCOUNT_ID`（Cloudflare ダッシュボードのアカウント ID。秘密ではないが、ファイルや履歴には残さない）に skyshare のアカウントを指定して実行する。例: `CLOUDFLARE_ACCOUNT_ID=<アカウントID> npm run survey -- status --env develop`。
 - 新規登録の識別子は UUID として CLI が自動発行するため、下書きに手入力しない。アンケート全体の題・説明はなく、質問の題・選択肢と締切日だけを登録する。締切日は実在する `YYYY-MM-DD` で指定し、日本時間 0 時を表す。
 - 次の新規登録は、指定環境の設定にあるすべての ID が同じ環境の目録に記録されるまで拒否する。開始前のアンケートも対象で、設定に残る集計済みの過去分は対象外。拒否時は `error: refused: この環境に未集計のアンケートがあります。集計を待つか、開始前なら remove、開催中なら締切を前倒しして配備し、集計を待ってください。` の 1 行だけを返す。未集計の環境へ設定を配備し、日次集計を待ってから同じ環境の `status` で確認する。目録の取得失敗は認証・接続・形式の問題を直して再実行する。
@@ -223,6 +229,14 @@ gh variable list -R <owner>/<repo> # 登録できたか確認する
 - `release/**` と `develop` への push で `.github/workflows/deploy.yaml` が起動し、テスト・型検査・E2E を通った場合だけ配備する。手動実行（Actions → deploy → Run workflow）は既定で `dry_run`（ビルドと `wrangler deploy --dry-run` のみ）になる。
 - `release/**` の配備は `production`、`develop` ブランチの配備は `develop` の環境の設定を使う。
 - `publish`・`unpublish` は可視フラグを切り替えた後に画面へ反映するため、再配備を起動する。手動起動は `gh workflow run deploy.yaml --ref <ブランチ> -f dry_run=false`。本番は最新の `release/**` ブランチ、develop は `develop` を指定する。CLI は配備の完了を確認しないため、運用者が完了を確認する。
+- CLI では環境変数 `SURVEY_DEPLOY_TOKEN` に専用トークンを設定して再配備を起動できる。対象リポジトリに限定した fine-grained PAT に `Actions: Read and write` と `Contents: Read` だけを許可する。非公開リポジトリでも利用できる。設定例は次のとおり。
+
+  ```sh
+  SURVEY_DEPLOY_TOKEN=TOKEN_PLACEHOLDER
+  ```
+
+  この変数が未設定のときだけ `gh` を使い、設定時の認証失敗では切り替えない。設定操作には別途 `gh` の認証が必要である。`GITHUB_TOKEN`・`GH_TOKEN` は代用しない。作業ブランチの作成・切り替え・push は不要で、配備の完了は運用者が GitHub Actions で確認する。
+
 - `dev/**` への push で `.github/workflows/preview.yaml` が develop 用の Worker の Preview を作る（`wrangler preview`。ブランチ名は 54 文字以内で、XXXX は 50 文字以内。develop が一度配備済みであること）。同じブランチへ再 push しても URL は変わらない。
 - `dev/**` のプレビューは `develop` の環境の設定を使う。
 - ブランチと配備先の Worker・ドメインの対応の正本は `.branch-release-workflow.json` の `deploy.targets` と `preview`（5.3）。この表はその写しで、変えるときは宣言を先に直す。

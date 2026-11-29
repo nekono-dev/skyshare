@@ -70,6 +70,12 @@ npm run survey -- status --env develop
 
 CLI が示すのは再配備の起動までで、配備の完了や画面への反映は確認しない。運用者が GitHub Actions で完了を確認する。
 
+再配備の起動には専用環境変数 `SURVEY_DEPLOY_TOKEN` を使える。対象リポジトリだけに制限した fine-grained PAT を用意し、権限は `Actions: Read and write` と `Contents: Read` に限る。非公開リポジトリでも使える。変数が未設定のときだけ CLI は `gh` を使い、変数を設定した状態で認証に失敗しても `gh` へ切り替えない。設定の読み書き・削除には別途 `gh` の認証が必要である。`GITHUB_TOKEN`・`GH_TOKEN` は代用しない。作業ブランチの作成・切り替え・push は不要で、配備の完了は運用者が GitHub Actions で確認する。
+
+```sh
+SURVEY_DEPLOY_TOKEN=TOKEN_PLACEHOLDER npm run survey -- publish ID_PLACEHOLDER --env production
+```
+
 ## 設定からの除去
 
 個別の除去には `remove <ID>`、終了済みアンケートの一括除去には `prune` を使う。どちらも指定環境の目録を読み直す。開始前の `remove` は除去できる。開催中は拒否され、終了済みは指定環境の目録に記録がある場合だけ除去できる。まず dry-run の結果を確認する。

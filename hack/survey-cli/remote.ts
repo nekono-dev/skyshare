@@ -36,6 +36,10 @@ const DATABASE_CONFIG = path.join(ROOT, "config", "wrangler.template.jsonc")
 const SURVEY_RESULTS_BINDING = "SURVEY_RESULTS"
 /** R2 のキー不存在応答を判定する文言。 */
 const R2_KEY_MISSING_PHRASE = "The specified key does not exist"
+const GITHUB_API_BASE = "https://api.github.com"
+const GITHUB_API_VERSION = "2022-11-28"
+const GITHUB_API_TIMEOUT_MS = 15_000
+const DEPLOY_TOKEN_NAME = "SURVEY_DEPLOY_TOKEN"
 
 export type RemoteErrorKind =
     "auth" | "unavailable" | "parse" | "no-environment"
@@ -93,6 +97,65 @@ export type SurveyRemoteOptions = {
     bucketTemplatePath?: string
     accountId?: string
     env?: NodeJS.ProcessEnv
+    fetch?: typeof fetch
+}
+
+const validateRepository = (repo: string): string => {
+    if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) {
+        throw new RemoteError("parse")
+    }
+    return repo
+}
+
+const buildGithubApiUrl = (repo: string, endpoint: string): string =>
+    `${GITHUB_API_BASE}/repos/${validateRepository(repo)}/${endpoint}`
+
+const githubAuthHeaders = (token: string, post = false): HeadersInit => ({
+    Authorization: `Bearer ${token}`,
+    Accept: "application/vnd.github+json",
+    "X-GitHub-Api-Version": GITHUB_API_VERSION,
+    ...(post ? { "Content-Type": "application/json" } : {}),
+})
+
+const githubRequestOptions = (
+    token: string,
+    method: "GET" | "POST",
+): RequestInit => ({
+    method,
+    headers: githubAuthHeaders(token, method === "POST"),
+    redirect: "manual",
+    signal: AbortSignal.timeout(GITHUB_API_TIMEOUT_MS),
+})
+
+const classifyGithubResponse = (
+    response: Response,
+    success: number | "any-2xx",
+): void => {
+    if (
+        response.status === 401 ||
+        response.status === 403 ||
+        response.status === 404
+    ) {
+        throw new RemoteError("auth")
+    }
+    if (!response.ok) throw new RemoteError("unavailable")
+    if (success === "any-2xx" || response.status === success) return
+    if (response.status >= 200 && response.status < 300) {
+        throw new RemoteError("parse")
+    }
+    throw new RemoteError("unavailable")
+}
+
+const requestGithub = async (
+    fetcher: typeof fetch,
+    url: string,
+    init: RequestInit,
+): Promise<Response> => {
+    try {
+        return await fetcher(url, init)
+    } catch {
+        throw new RemoteError("unavailable")
+    }
 }
 
 export const runLocal: RunCommand = (command, args, input, options) => {
@@ -190,6 +253,8 @@ export const createSurveyRemote = (
 ): SurveyRemote => {
     const envSnapshot = { ...(options.env ?? process.env) }
     const accountId = options.accountId ?? envSnapshot.CLOUDFLARE_ACCOUNT_ID
+    const deployToken = envSnapshot[DEPLOY_TOKEN_NAME]
+    const fetcher = options.fetch ?? fetch
     delete envSnapshot.SURVEY_DEPLOY_TOKEN
     const run: RunCommand = (command, args, input, runOptions) => {
         const childEnv = { ...(runOptions?.env ?? envSnapshot) }
@@ -455,6 +520,28 @@ export const createSurveyRemote = (
                 /[\s\u0000-\u001f\u007f]/.test(ref)
             ) {
                 throw new RemoteError("parse")
+            }
+            if (deployToken !== undefined) {
+                if (deployToken.length === 0) throw new RemoteError("auth")
+                const repository = validateRepository(resolveRepo())
+                const url = buildGithubApiUrl(
+                    repository,
+                    "actions/workflows/deploy.yaml/dispatches",
+                )
+                const request = githubRequestOptions(deployToken, "POST")
+                request.body = JSON.stringify({
+                    ref,
+                    inputs: { dry_run: "false" },
+                })
+                let response: Response
+                try {
+                    response = await requestGithub(fetcher, url, request)
+                } catch (error) {
+                    if (error instanceof RemoteError) throw error
+                    throw new RemoteError("unavailable")
+                }
+                classifyGithubResponse(response, 204)
+                return
             }
             const result = run("gh", [
                 "workflow",
