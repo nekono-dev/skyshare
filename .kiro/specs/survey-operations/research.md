@@ -129,3 +129,10 @@
 - トークンは `remote.ts` と `runLocal` の二重で子プロセス環境から除去する。
 - storage を read/write に分けた。
 - 配備失敗の旧文言を完全一致で検査する既存テストを新しい文言へ更新する。
+
+## 2026-11-29 再配備トークン保存の設計追補
+
+- 現行 `account.ts` には `.dev.vars` の snapshot、競合検出、`O_NOFOLLOW`、atomic replace が既にあるため、これを key と値 validator を受け取る共有行 IO に一般化する。現在の行抽出は空値を `undefined` にしているため、未設定と存在する空行を区別する必要がある。
+- 現行実装は既存 mode を一時ファイルに rename 前に適用している。秘密を含む temp が存在中ずっと 0600 になるようにし、既存 mode は replace 後に held handle 経由で適用する。
+- 現行 `remote.ts` は `SURVEY_DEPLOY_TOKEN` を環境から読み取る。CLI が取得元と保存条件を決められるよう `deployToken` を注入し、dispatch の route/status を返す契約に変える。remote と `runLocal` は子プロセス環境から token を引き続き除去する。
+- `MANAGED_ELSEWHERE` は現在 `SURVEY_CONFIG` だけを含む。`SURVEY_DEPLOY_TOKEN` をそこだけへ追加し、GitHub/Worker secret allowlist には入れない。

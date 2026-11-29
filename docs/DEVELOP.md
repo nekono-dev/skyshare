@@ -135,9 +135,17 @@ Git 管理外のファイル（`node_modules`・`src/client/`・`wrangler.jsonc`
 
 - `release/**`・`develop`・`dev/**` のビルドには、それぞれ対象の GitHub Environment の `SURVEY_CONFIG` を渡す（検証と E2E のジョブには渡さない）。
 - アンケートの登録・状態確認・公開切り替え・除去は専用 CLI だけで行う。例: `npm run survey -- add --file <一時ファイル> --env develop [--dry-run]`、`npm run survey -- status --env production`、`npm run survey -- publish <ID> --env production [--no-deploy] [--dry-run]`、`npm run survey -- unpublish <ID> --env develop [--no-deploy] [--dry-run]`、`npm run survey -- prune --env production [--dry-run]`、`npm run survey -- remove <ID> --env develop [--dry-run]`。状態確認は指定環境の設定と目録を合わせた表全体で、設定だけ・目録だけにある記録も表示する。それ以外は固定の 1 行を返す。
-- 公開切り替え後の再配備には専用変数 `SURVEY_DEPLOY_TOKEN` を使える。対象リポジトリだけに制限した fine-grained PAT を使い、権限は `Actions: Read and write` と `Contents: Read` に限る。非公開リポジトリでも使える。未設定時だけ `gh` で起動し、変数を設定した状態で認証に失敗しても `gh` へ切り替えない。設定の読み書き・削除には別途 `gh` の認証が必要である。`GITHUB_TOKEN`・`GH_TOKEN` は代用せず、作業ブランチの作成・切り替え・push も不要。配備の完了は運用者が GitHub Actions で確認する。
+- 公開切り替え後の再配備には専用変数 `SURVEY_DEPLOY_TOKEN` を使える。対象リポジトリだけに制限した fine-grained PAT を使い、権限は `Actions: Read and write` と `Contents: Read` に限る。非公開リポジトリでも使える。環境変数が未設定で `.dev.vars` にも非空のトークンがないときだけ `gh` で起動し、トークンを選んだ状態で認証に失敗しても `gh` へ切り替えない。設定の読み書き・削除には別途 `gh` の認証が必要である。`GITHUB_TOKEN`・`GH_TOKEN` は代用せず、作業ブランチの作成・切り替え・push も不要。配備の完了は運用者が GitHub Actions で確認する。
 
-  `Contents: Read` は本番の配備先を選ぶためのブランチ参照とコミット日時の取得に必要である。`Actions: Read and write` は特定の workflow だけに権限を制限することを保証しない。トークンを出力・会話・下書き・`.dev.vars` に残さない。
+  `Contents: Read` は本番の配備先を選ぶためのブランチ参照とコミット日時の取得に必要である。`Actions: Read and write` は特定の workflow だけに権限を制限することを保証しない。非公開リポジトリでも使える。値は出力・エラー・会話・下書き・結果に含めず、`.dev.vars` を見せるよう求めない。例には `TOKEN_PLACEHOLDER` だけを使う。
+
+  認証元は環境変数 `SURVEY_DEPLOY_TOKEN`、この作業ツリー直下の `.dev.vars` の同名行、未設定（`gh`）の順。空の環境変数は設定済みとして扱い、トークン認証が必要な場合は認証失敗となり、ファイルや `gh` に切り替えない。環境変数の有無にかかわらずファイル行を検証する。ファイルの空行・行なし・ファイルなしはトークン未設定だが、空行は存在する行なので自動保存で上書きしない。重複行や不正な引用符・値は、値を含まない固定の `error: invalid` で変更前に失敗する。
+
+  環境変数由来のトークンを保存するのは、対象行がなく、実際の token route で起動要求が HTTP 204 で受理された場合だけ。`--dry-run`・`--no-deploy`・`gh` route・拒否や失敗では保存しない。ブランチ一覧の取得成功、保存可否の事前確認、配備完了は保存条件ではない。既存行は同じ値・異なる値・空値のいずれでも自動変更しない。保存先は実行した作業ツリーの gitignore 対象 `.dev.vars` のみで、作業ツリー間では共有しない。PAT の平文保存リスクを受け入れる方式である。新規ファイルは `0600`、既存ファイルの権限は広げず、ほかの行は変更しない。保存を止めるには行を削除し、差し替えるには行を編集する（環境変数が設定されていればそちらが優先）。行を消しても PAT は失効しない。ローテーションは GitHub で旧 PAT を失効して再発行し、行または環境変数を更新する。
+
+  保存成功時は stderr に `再配備トークンを .dev.vars に記録しました。` とだけ表示する。操作と起動要求の成功後に保存だけ失敗した場合、操作は完了済みなので再実行せず、権限と対象行を確認して手動設定する。失敗通知は値を含まない固定の `error: unavailable: 操作と再配備の起動要求は完了しましたが、再配備トークンを .dev.vars に記録できません。書き込み権限と対象行を確認し、必要なら SURVEY_DEPLOY_TOKEN を手動で設定してください。保存のための再配備は不要です。`。
+
+  `npm run sync:github` はこのトークンを GitHub Variables・Secrets や Worker secrets に登録せず、未管理として警告もしない。これは同期対象になる Cloudflare アカウント ID とは異なる。設定操作には引き続き `gh` 認証が必要。
 
   ```sh
   SURVEY_DEPLOY_TOKEN=TOKEN_PLACEHOLDER npm run survey -- publish ID_PLACEHOLDER --env production
@@ -241,9 +249,9 @@ gh variable list -R <owner>/<repo> # 登録できたか確認する
   SURVEY_DEPLOY_TOKEN=TOKEN_PLACEHOLDER
   ```
 
-  この変数が未設定のときだけ `gh` を使い、設定時の認証失敗では切り替えない。設定操作には別途 `gh` の認証が必要である。`GITHUB_TOKEN`・`GH_TOKEN` は代用しない。作業ブランチの作成・切り替え・push は不要で、配備の完了は運用者が GitHub Actions で確認する。
+  環境変数が未設定で `.dev.vars` にも非空のトークンがないときだけ `gh` を使い、トークンを選んだ状態での認証失敗では切り替えない。設定操作には別途 `gh` の認証が必要である。`GITHUB_TOKEN`・`GH_TOKEN` は代用しない。作業ブランチの作成・切り替え・push は不要で、配備の完了は運用者が GitHub Actions で確認する。
 
-  `Contents: Read` は本番の配備先を選ぶ参照とコミット日時の取得に必要である。Actions 権限は特定の workflow だけに権限を制限することを保証しない。トークンを出力・会話・下書き・`.dev.vars` に残さない。アカウント ID 自体は秘密ではないが、併せて扱う認証情報を表示しない。
+  `Contents: Read` は本番の配備先を選ぶ参照とコミット日時の取得に必要である。Actions 権限は特定の workflow だけに権限を制限することを保証しない。トークンの保存・優先順位・rotation と出力の扱いは 3.2 の規則に従う。アカウント ID 自体は秘密ではないが、併せて扱う認証情報を表示しない。
 
 - `dev/**` への push で `.github/workflows/preview.yaml` が develop 用の Worker の Preview を作る（`wrangler preview`。ブランチ名は 54 文字以内で、XXXX は 50 文字以内。develop が一度配備済みであること）。同じブランチへ再 push しても URL は変わらない。
 - `dev/**` のプレビューは `develop` の環境の設定を使う。
@@ -335,6 +343,8 @@ $EDITOR config/production.json
 | `PUBLIC_PRIVACY_REVISED_AT`      | 必須 | 最終改定日（`YYYY-MM-DD`）。本文を改定したら更新する                                    |
 | `PUBLIC_GA_MEASUREMENT_ID`       | 任意 | Google アナリティクスの測定 ID（`G-XXXX`）。未登録ならタグを出さない                    |
 | `SURVEY_CONFIG`                  | 任意 | GitHub Environments の `production`・`develop` に個別に置き、専用 CLI で管理する（3.2） |
+
+再配備用の `SURVEY_DEPLOY_TOKEN` は GitHub Variables・Secrets や Worker secrets に登録しない。`npm run sync:github` はこの値を同期せず、未管理変数として警告もしない。`.dev.vars` に保存する場合の優先順位・条件・平文保存リスクは 3.2 のとおり。アカウント ID は同期対象であり、トークンとは異なる。
 
 Worker・D1・R2 の名前は固定（6.5）。D1 は `database_id` をリポジトリに書かず名前で解決する（develop の配備は、生成する設定に名前から引いた ID を入れる。D1 を作り直しても、古い ID を引き継がない）。プライバシーポリシーの本文（`src/lib/i18n/messages/*/privacy.ts`）は実装に合わせて書いてあるため、実装を変えたら本文も見直す。lexicon の NSID（`dev.nekono.skyshare.*`）は、運用者が違っても Entry を相互に読めるよう変えない。
 

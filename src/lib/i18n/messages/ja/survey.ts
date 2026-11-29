@@ -12,5 +12,6 @@ export const survey = {
     "survey.submitFailed":
         "回答を送信できませんでした。もう一度送信してください。",
     "surveyResults.heading": "アンケートの結果",
+    "surveyResults.link": "利用者アンケートの結果",
     "surveyResults.period": "{start} 〜 {end}",
 } as const

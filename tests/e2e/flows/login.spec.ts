@@ -10,6 +10,15 @@ test.describe("login flow", () => {
     }) => {
         await page.goto("/login/")
         await expect(page.locator('a[href="/surveys/"]')).toHaveCount(0)
+        await expect(
+            page.getByText("ログイン時のアンケートの結果は"),
+        ).toHaveCount(0)
+        await expect(
+            page.getByText("Results of the login survey are published"),
+        ).toHaveCount(0)
+
+        await page.goto("/settings/")
+        await expect(page.locator('a[href="/surveys/"]')).toHaveCount(0)
 
         const response = await page.goto("/surveys/")
         expect(response?.status()).toBe(404)

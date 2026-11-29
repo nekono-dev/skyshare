@@ -61,6 +61,8 @@
   - _Requirements: 1.2, 1.4_
 
 - [x] 2.4 (P) 結果ページとログイン画面の文言を日本語・英語で足す
+
+  > 2026-11-29 追補: 文中の小リンクは大項目 6 が置き換える。
   - ページの見出し・ページの題・実施時期の区切り・ログイン画面の文中のリンクの文とリンク文字を、日本語を正本、英語を型で追随させて足す
   - 完了の状態: 型検査が通り、日本語・英語の両方に同じキーがある
   - _Boundary: 辞書（survey・page・nav）_
@@ -102,6 +104,8 @@
   - _Requirements: 3.4, 4.1, 4.3, 5.7, 5.8_
 
 - [x] 3.2 ログイン画面に文中の小リンクを出し分ける
+
+  > 2026-11-29 追補: 文中の小リンクは大項目 6 が置き換える。
   - ログイン画面が取り込みの入口から件数を決め、案内のカードへ渡す。1 件以上のときだけ、既存のリンクと同じ見た目の文中のリンクを含む 1 文を出し、0 件・無効のときは文ごと出さない
   - ダッシュボードなどほかの画面には置かない
   - E2E に、認証情報のない環境ではログイン画面にリンクが無く `/surveys/` が見つからないことを足す
@@ -152,3 +156,51 @@
   - _Depends: 5.1_
   - _Boundary: 予約（store・executor・runner・API・UI・辞書）。`survey-results-public` の境界の外で、ポリシーの簡潔化のために利用者が決定した_
   - _Requirements: 9.6_
+
+- [ ] 6. 追補（2026-11-29、利用者の指示）: 結果ページのリンクをプライバシーポリシーの直下へ移す
+- [x] 6.1 辞書に結果ページへのリンクの文言を足す
+  - 先にテストを書く: 型検査で、`surveyResults.link` が日本語（「利用者アンケートの結果」）と英語（「Survey results」）の両方にあり、英語が日本語の型に合うことを確かめる
+  - 旧キー `page.login.surveyResults`・`page.login.surveyResultsLink` は、まだ LoginIntro が使っているため、この task では消さない。6.3 で LoginIntro の変更と同じ変更に含めて消す（途中で型検査を壊さないため）
+  - 完了の状態: `npm run test:type` が通り、`surveyResults.link` が日英の両方にあり、旧キーは 6.3 まで残っている
+  - _Depends: 2.4_
+  - _Boundary: 辞書（survey）_
+  - _Requirements: 7.5_
+
+- [x] 6.2 結果ページへのリンクの部品 SurveyResultsLink を作る
+  - 先にテストを書く: render 層の `tests/render/components/SurveyResultsLink.test.ts` で、`getPublishedSurveys` を `vi.mock` で差し替え、言語を `AstroContainer` の locals で渡して、件数 0 では何も出ないこと、件数 1 以上では `/surveys/` へのリンクが出ることを確かめる
+  - 部品は引数の `wrapperStyle`（枠の `style`）と `linkClass`（リンクの `class`、省略可）を受け取り、それぞれ枠とリンクに反映する。リンクには `data-i18n="surveyResults.link"` を付け、文言は日本語と英語で切り替わる。件数 0 のときは枠も空の要素も作らない
+  - 完了の状態: 件数 0 で何も出ず、件数 1 以上で `/surveys/` のリンク・枠・属性・`data-i18n` が出て、`wrapperStyle`・`linkClass` の指定が反映されることが render テストで確かめられている。ページの存在は 6.4・6.5 で確かめる
+  - _Depends: 6.1_
+  - _Boundary: SurveyResultsLink_
+  - _Requirements: 1.2, 4.2, 7.1, 7.2, 7.4, 7.5_
+
+- [x] 6.3 login と settings の、プライバシーポリシーのリンクの直下に部品を置き、LoginIntro の案内文を消す
+  - 先にテストを書く: LoginIntro の部品テスト（`tests/component/account/LoginIntro.test.tsx`）を、結果ページの文・`/surveys/` へのリンクが無いことを確かめる形に書き換える。旧 UI・ゲスト・v2 の案内が従来どおり出ることも残す。実装の前に、書き換えたテストが失敗することを確かめる
+  - `login.astro` と `settings.astro` の、プライバシーポリシーのリンクの枠の直下に `SurveyResultsLink` を置く。login は `wrapperStyle="margin: 1rem;"`、settings は `wrapperStyle="margin-bottom: 1rem;" linkClass={ui.text}` とする。login は件数を求めず、`login.astro` から `showSurveyResults` の算出（`getPublishedSurveys` の呼び出し）と、使わなくなった import を消し、`LoginIntro` へ `showSurveyResults` を渡さない
+  - `LoginIntro` から `showSurveyResults` の prop と、結果ページの文・リンクを消す。ダッシュボードなどほかの画面と、単独ページ共通のフッターは変えない
+  - 6.1 で残した旧キー `page.login.surveyResults`・`page.login.surveyResultsLink`（日英）を、この変更と同じ変更で消す
+  - 完了の状態: login と settings の両方で、公開済みが 1 件以上のときだけ、プライバシーポリシーのリンクの直下に同じ見た目の結果ページへのリンクが出る。LoginIntro の部品テストで文・リンクが無いことが確かめられ、`login.astro` に `showSurveyResults` と未使用の import が残らず、旧キーが辞書のどこにも無く、`npm run test:type` が通る
+  - _Depends: 6.2, 3.2_
+  - _Boundary: LoginIntro, login page, settings page, 辞書（page）_
+  - _Requirements: 4.2, 7.1, 7.3, 7.4, 7.6_
+
+- [x] 6.4 checkSurveyResultsLinks を login・settings の 2 ページに広げる
+  - 先にテストを書く: 単体テスト（`tests/unit/scripts/checkSurveyResultsLinks.test.ts`）で、login と settings のそれぞれについて、リンクとページが揃う場合（両方ある・両方無い）と、片方だけの場合（リンクだけ・ページだけ）を確かめる
+  - 検査の入力を、login と settings の出力（`href="/surveys/"` の有無）と結果ページの有無に変え、不一致を `page` と `kind` で返す。`build:v2` の `astro build` の後の呼び出しが両方のページを検査するように直す。結果の本文は出力しない
+  - 完了の状態: 2 ページのそれぞれで、一致 2 通りと不一致 2 通りが単体テストで確かめられ、ビルドの後に両方のページを検査する呼び出しが入っている。実際のビルドで `dist/client/settings/index.html` が読めて検査が走ることを 1 回確かめる
+  - _Depends: 3.3, 6.3_
+  - _Boundary: checkSurveyResultsLinks_
+  - _Requirements: 1.2, 4.4_
+
+- [ ] 6.5 認証情報なしの E2E と全層の確認で、リンクの移動と旧文言の削除を確かめる
+  - 先に E2E を書く: `tests/e2e/flows/login.spec.ts` に、認証情報のない環境でログイン画面と設定画面にリンクが無いこと、ログイン画面の本文に結果の案内文（日英）が無いこと、`/surveys/` が「見つからない」を返すことを足す
+  - 全層を実行する: `npm run test:type`・`test:unit`・`test:component`・`test:render`・`test:route`・`test:imports` と、`npx prettier --check`。旧キー `page.login.surveyResults`・`page.login.surveyResultsLink` と `showSurveyResults` が、ソースと辞書に残っていないことを検索で確かめる
+  - 運用者の確認が必要（operator confirmation required）: develop のバケットに公開済みのアンケートを置いた develop のビルドで、リンクがログイン画面と設定画面のプライバシーポリシーの直下に出ること、非公開に戻して再ビルドすると消えることを、実機で確かめる。この項目はこの task で自動的に完了にせず、運用者が結果を記録するまで未完了のまま残す
+  - 完了の状態: 認証情報なしの E2E と上記の全層の実行が成功し、旧キーと `showSurveyResults` の検索が 0 件である。運用者の確認は未完了のまま残す
+  - _Depends: 6.1, 6.2, 6.3, 6.4_
+  - _Boundary: E2E, 全層の確認_
+  - _Requirements: 1.2, 4.2, 4.4, 7.1, 7.3, 7.4, 7.6_
+
+## Implementation Notes
+
+- 6.5 の自動の部分（2026-11-29）: 認証情報なしの E2E（login・settings にリンクなし、login に旧案内文なし、`/surveys/` が 404）と、型検査・単体（1463 件）・部品（38 件）・render（5 件）・route（269 件）・import 検査・lexicon・整形が通った。旧キーと `showSurveyResults` の検索は 0 件。運用者の実機確認（develop の公開済み結果で、login・設定のプライバシーポリシーの直下にリンクが出ること、非公開に戻して再ビルドすると消えること）は未実施のため、6.5 は完了にしない。

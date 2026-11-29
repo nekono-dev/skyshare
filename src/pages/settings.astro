@@ -4,6 +4,7 @@
  *
  * 責務と処理概要:
  * - `Settings` コンポーネントを表示し、投稿フォーム関連のトグル設定を一覧・変更する。
+ * - プライバシーポリシーのリンクの直下に、公開済みの結果がある場合だけ結果ページへのリンクを表示する。
  * - 設定値はすべて localStorage に保存されアカウント非依存のため、静的配信可能。
  *   prerender を有効化する。
  */
@@ -12,6 +13,7 @@ import Settings from "@/components/settings/Settings"
 import Baselayout from "@/components/layout/Baselayout/index.astro"
 import FooterNav from "@/components/layout/FooterNav/index.astro"
 import Sidebar from "@/components/layout/Sidebar/index.astro"
+import SurveyResultsLink from "@/components/survey/SurveyResultsLink/index.astro"
 import { createTranslator } from "@/lib/i18n/translate"
 import ui from "@/styles/ui.module.css"
 import { slide } from "astro:transitions"
@@ -29,6 +31,7 @@ const robots = ["noindex", "nofollow", "noarchive", "noimageindex"]
                 <div style="margin-bottom: 1rem;">
                     <a href="/privacy/" class={ui.text} data-i18n="privacy.link">{t("privacy.link")}</a>
                 </div>
+                <SurveyResultsLink wrapperStyle="margin-bottom: 1rem;" linkClass={ui.text} />
                 <div style="margin-bottom: 1rem;">
                     <a href="/help/" class={ui.text} data-i18n="settings.helpLink">{t("settings.helpLink")}</a>
                 </div>

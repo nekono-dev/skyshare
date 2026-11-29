@@ -1,5 +1,5 @@
 /**
- * ビルド後のログインリンクとアンケート結果ページの整合を検査する。
+ * ビルド後の各ページのリンクとアンケート結果ページの整合を検査する。
  *
  * - 出力先から HTML を読み、内容は表示しない。
  */
@@ -9,25 +9,51 @@ import { fileURLToPath } from "node:url"
 
 const ROOT = resolve(fileURLToPath(new URL("../..", import.meta.url)))
 
-export const findLinkMismatch = ({ loginHtml, surveysPageExists }) => {
-  const hasSurveyLink = loginHtml.includes('href="/surveys/"')
+export const findLinkMismatch = ({ pages, surveysPageExists }) => {
+  for (const page of pages) {
+    const hasSurveyLink = page.html.includes('href="/surveys/"')
 
-  if (hasSurveyLink && !surveysPageExists) return "link-without-page"
-  if (!hasSurveyLink && surveysPageExists) return "page-without-link"
+    if (hasSurveyLink && !surveysPageExists) {
+      return { page: page.name, kind: "link-without-page" }
+    }
+    if (!hasSurveyLink && surveysPageExists) {
+      return { page: page.name, kind: "page-without-link" }
+    }
+  }
   return undefined
 }
 
 const run = () => {
-  const loginPath = resolve(ROOT, "dist/client/login/index.html")
+  const pagePaths = [
+    { name: "login", path: resolve(ROOT, "dist/client/login/index.html") },
+    {
+      name: "settings",
+      path: resolve(ROOT, "dist/client/settings/index.html"),
+    },
+  ]
   const surveysPath = resolve(ROOT, "dist/client/surveys/index.html")
-  const loginHtml = readFileSync(loginPath, "utf8")
+  for (const page of pagePaths) {
+    if (!existsSync(page.path)) {
+      process.stderr.write(
+        `Survey results link check: missing output ${page.name}\n`,
+      )
+      process.exitCode = 1
+      return
+    }
+  }
+
   const mismatch = findLinkMismatch({
-    loginHtml,
+    pages: pagePaths.map(({ name, path }) => ({
+      name,
+      html: readFileSync(path, "utf8"),
+    })),
     surveysPageExists: existsSync(surveysPath),
   })
 
   if (mismatch) {
-    process.stderr.write(`Survey results link mismatch: ${mismatch}\n`)
+    process.stderr.write(
+      `Survey results link mismatch: ${mismatch.page} ${mismatch.kind}\n`,
+    )
     process.exitCode = 1
   }
 }

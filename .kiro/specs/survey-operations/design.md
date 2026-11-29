@@ -3,7 +3,7 @@
 ## Overview
 
 **Purpose**: アンケートの運用 CLI（`npm run survey`）を、登録・状態確認・公開の切り替え・除去の平坦な体系に作り直し、公開の切り替えで再配備を起動し、設定からの除去を「集計済みだけ」に置き換える。
-**Users**: アンケートを運用する人と、手順を案内する `survey-run` skill。設定の操作には手元で認証済みの `gh`、R2 の操作には手元で認証済みの `wrangler` を使う。再配備とその起動先の取得は、`SURVEY_DEPLOY_TOKEN` があればそのトークン、無ければ認証済みの `gh` を使う。
+**Users**: アンケートを運用する人と、手順を案内する `survey-run` skill。設定の操作には手元で認証済みの `gh`、R2 の操作には手元で認証済みの `wrangler` を使う。再配備トークンは CLI が環境変数・`.dev.vars` から解決して remote へ注入し、未設定時は認証済みの `gh` を使う。
 **Impact**: 現行の CLI が依存している保持期限の判定（`retentionExpired`）と、回答の保存先（D1）の行の確認をなくす。段階を 6 つにし、結果の保管先（R2）の目録と可視フラグを読み書きする。アンケート全体の題・説明が設定の形式から消えるため、下書きと聞き取りの形式を直す。
 
 ### Goals
@@ -33,8 +33,8 @@
 - CLI のコマンド体系・引数・結果の形式（`add`・`status`・`publish`・`unpublish`・`prune`・`remove`）。
 - 段階の定義と判定、`prune`・`remove` の除去の規則、最新のリリースブランチの決め方。
 - 結果の保管先の可視フラグの書き込み（唯一の書き手。不正な可視フラグを上書きで直せる唯一の手段でもある）と、目録・結果・可視フラグの読み出し（検証は `survey-results-aggregation` のスキーマを使う）。
-- 配備の起動。`SURVEY_DEPLOY_TOKEN` があれば GitHub REST API、無ければ `gh workflow run` で `deploy.yaml` を起動する。トークン経路で失敗しても `gh` に切り替えない。
-- 六つのコマンドに共通する Cloudflare アカウントの決定と、対話で選んだ ID の作業ツリー直下の `.dev.vars` への記録。扱う設定行は `CLOUDFLARE_ACCOUNT_ID=` だけとする。
+- 配備の起動。CLI が解決した token route なら GitHub REST API、gh route なら `gh workflow run` で `deploy.yaml` を起動する。トークン経路で失敗しても `gh` に切り替えない。
+- 六つのコマンドに共通する Cloudflare アカウントの決定と、再配備トークンの読み書き。作業ツリー直下の `.dev.vars` では `CLOUDFLARE_ACCOUNT_ID` と `SURVEY_DEPLOY_TOKEN` の対象行だけを扱い、ほかのバイト列は保持する。
 - `deploy.yaml` のファイル名、`workflow_dispatch`、入力 `dry_run` と値 `"false"`、起動先のブランチ規則を呼び出し側の契約として守る。ビルドは引き続き GitHub Actions が担当し、静的な `/surveys` を生成する。
 - 下書きの形式の固定データ（`tests/fixtures/survey-operation/drafts/`）と CLI のテスト。
 - `survey-run` skill と `docs/DEVELOP.md` の運用の手順。
@@ -90,11 +90,13 @@ flowchart LR
   Entry --> Config[config.ts 設定の変換]
   Entry --> Life[lifecycle.ts 純粋な判定]
   Entry --> Remote[remote.ts 外部の操作]
-  Entry --> Account[account.ts アカウントの決定と記録]
+  Entry --> Account[account.ts アカウント決定と共有行 IO]
+  Entry --> Token[deploy-token.ts トークン解決と保存]
   Account --> Prompt[prompt.ts 端末での選択]
   Account --> Whoami[wrangler whoami]
-  Account --> Vars[作業ツリーのアカウント設定行]
-  Remote --> GH[gh 変数・トークン未設定時の配備とブランチ]
+  Account --> Vars[作業ツリーの共有設定行]
+  Token --> Account
+  Remote --> GH[gh 設定操作・gh route の配備とブランチ]
   Remote --> API[GitHub REST API 配備とブランチ]
   Remote --> WR[wrangler R2 の読み書き]
   Remote --> Schema[results/schema.ts 検証]
@@ -103,7 +105,7 @@ flowchart LR
 
 - Selected pattern: 現行の「流れ（cli）・純粋な変換（config・lifecycle）・外部の操作（remote）」の分離を保つ。
 - 設定・R2・配備の操作は `SurveyRemote`、アカウントの決定と記録は `SurveyAccountService` の背後に置く。流れのテストは両方の偽の実装を使う。
-- `remote.ts` は偽の `RunCommand` と `fetch`、`account.ts` は偽の実行・設定行の読み書き・選択、`prompt.ts` は偽の端末判定・入出力で検証する。
+- `remote.ts` は偽の `RunCommand` と `fetch`、`account.ts` は偽の実行・共有行 IO・選択、`deploy-token.ts` は偽の環境・行 IO・stderr、`prompt.ts` は偽の端末判定・入出力で検証する。
 - Steering compliance: R2 バケットは用途ごとに分ける（`r2-buckets.md`）。この CLI は `skyshare-survey-results` を読み書きするだけで、バケットを増やさない。
 
 ### Technology Stack
@@ -124,7 +126,8 @@ flowchart LR
 hack/survey-cli/
 ├── cli.ts         # 入口。引数の解析結果から流れを組み立て、結果の行を返す
 ├── args.ts        # 引数の解析。要件 11・12 による変更は不要
-├── account.ts     # アカウントの決定と .dev.vars の対象行だけの読み書き
+├── account.ts     # アカウント決定と共有 .dev.vars 行 IO（snapshot・安全な置換）
+├── deploy-token.ts # 再配備トークンの取得元決定・検証・条件付き保存
 ├── prompt.ts      # TTY の判定、stderr への候補表示、一度だけの選択
 ├── config.ts      # 設定の変換（add・remove・prune の変更）。下書きの形式
 ├── lifecycle.ts   # 段階・除去・最新のリリースブランチの純粋な判定
@@ -134,7 +137,8 @@ tests/unit/hack/survey-cli/
 ├── lifecycle.test.ts
 ├── config.test.ts
 ├── cli.test.ts    # 偽の remote・account で順序、結果、失敗時の未記録を検証
-├── account.test.ts # 優先順位、対象行だけの読み書き、権限、作業ツリーの分離
+├── account.test.ts # 優先順位、共有行 IO、権限、競合、作業ツリーの分離
+├── deploy-token.test.ts # 取得元、値検証、事前確認、保存条件と固定通知
 ├── prompt.test.ts # TTY の組み合わせ、stderr、Ctrl-C・EOF・不正入力
 └── remote.test.ts # 偽の RunCommand で外部コマンドの引数・失敗の分類・秘密の非表示
 tests/fixtures/survey-operation/drafts/
@@ -148,8 +152,9 @@ tests/fixtures/survey-operation/drafts/
 - `hack/survey-cli/cli.ts` — 6 コマンドの流れ、結果の形式（`status` の表は複数行）、新しい失敗の種類。D1 の確認を削除。アカウント決定をすべての変更より前に置き、記録を外部操作の成功後に置く。配備の認証失敗と保存済み状態を同じ結果行で示す。出力先（成功は stdout、失敗は stderr）は変えない。
 - `hack/survey-cli/config.ts` — `canonicalSurvey` と `DraftSurvey` から `title`・`description` を外す。`removeSurveys` は流用。
 - `hack/survey-cli/lifecycle.ts` — `retentionExpired` の import と `RowPresence`・旧 `decidePrune` を削除し、新しい判定に置き換える。
-- `hack/survey-cli/remote.ts` — R2 の子プロセス環境へ決定済みのアカウント ID を渡す。配備とブランチの取得をトークンの有無で分岐する。HTTP の固定分類と応答の検証を担当する。
-- `hack/survey-cli/account.ts` — 新規。環境変数 → 作業ツリー直下の設定行 → 単一候補 → 対話の順に決定し、成功後に対話で選んだ ID だけを記録する。
+- `hack/survey-cli/remote.ts` — R2 の子プロセス環境へ決定済みのアカウント ID を渡す。CLI 注入の `deployToken` に応じて token/gh route で配備とブランチを取得し、dispatch result を返す。HTTP の固定分類と応答の検証を担当する。
+- `hack/survey-cli/account.ts` — アカウント処理に加え、キーと値検証器を引数に取る `.dev.vars` の共有行 IO（`readEnvLine`・`checkEnvLineWritable`・`writeEnvLine`）を提供する。アカウント用のキーと値検証器の定数もここに置く。旧い行 IO の名前（`readAccountLine`・`writeAccountLine`）の互換 wrapper は作らない（v2 は未公開のため、命名を統一する）。
+- `hack/survey-cli/deploy-token.ts` — 新規。取得元・値の検証、必要時の書き込み事前確認、HTTP 204 後の環境変数由来トークン保存を担当する。
 - `hack/survey-cli/prompt.ts` — 新規。端末の判定、候補の表示、番号の入力、中止を担当し、外部サービスやファイルを操作しない。
 - `hack/survey-cli/args.ts` — 要件 11・12 では変更しない。既存の六つのコマンドと指定を使う。
 - import は同じディレクトリ内を `./account`・`./prompt` のように拡張子なしとし、`src/` の参照は `@/` を使う。`remote.ts` は `account.ts` を参照せず、循環を作らない。新規・更新モジュールとテストは、import より前に日本語の `/** … */` で目的を書く。コメントに要件番号・変更履歴を書かない。
@@ -161,15 +166,17 @@ tests/fixtures/survey-operation/drafts/
 
 ### 要件 9.18 の手順書への反映内容
 
-`docs/DEVELOP.md` の 3.2・5.1 と `.claude/skills/survey-run/SKILL.md` の公開・非公開および認証の説明に、次を追加する。アカウントの説明は 1.1 の作業ツリーの扱いを参照する。
+`docs/DEVELOP.md` の 3.2・5.1・6.x と `.claude/skills/survey-run/SKILL.md` およびバイト一致の `.agents/skills/survey-run/SKILL.md` に、再配備トークンの保存運用を加える。
 
-- 再配備用の環境変数は `SURVEY_DEPLOY_TOKEN`。値を手順の出力・会話・下書き・`.dev.vars` に残さず、運用者がプロセス環境へ渡す。文書の例は変数名と値のプレースホルダーだけにする。
+- 取得元の優先順位は環境変数 `SURVEY_DEPLOY_TOKEN`、作業ツリー直下 `.dev.vars` の対象行、未設定（`gh`）。環境変数の空文字は環境変数由来のままで、認証が必要な時点で失敗し、ファイルや `gh` へ切り替えない。ファイルの空行・対象行なし・ファイルなしは未設定。
 - 対象リポジトリに限定した fine-grained PAT の権限は `Actions: Read and write` と `Contents: Read`。後者は本番の起動先を選ぶ参照・コミット日時の取得に必要である。`docs/DEVELOP.md` と `deploy.yaml` からリポジトリの公開設定は確認できなかったため、非公開でも動く権限を前提とする。Actions の権限は特定の workflow だけへの限定を保証するものではない。
-- 未設定時は従来の `gh`。トークンが設定されている場合の認証・権限の失敗では `gh` に切り替えない。設定の操作には別途 `gh` の認証が必要である。`GITHUB_TOKEN`・`GH_TOKEN` を再配備用の変数の代わりに使わない。
+- 環境変数から来たトークンは、対象行が無い状態で token route の起動要求が HTTP 204 で受理された後だけ `.dev.vars` に保存する。dry-run・`--no-deploy`・gh route・拒否・失敗では保存せず、対象行が既にあれば値を問わず変更しない。
+- 保存行の削除だけでは PAT は失効しない。ローテーションには GitHub 側で旧 PAT を失効し、新しく発行する必要がある。
+- 既存のトークン行は、同じ値・異なる値・空のいずれの場合も自動では更新されない。環境変数の値と行の値が違っても、CLI は行を書き換えない。
 - 作業ブランチの作成・切り替え・push は不要。起動先・`--repo`・`--no-deploy`・`--dry-run` は従来どおりで、配備の完了は GitHub Actions で確認する。
 - アカウントは `CLOUDFLARE_ACCOUNT_ID` の環境変数、実行した作業ツリー直下の `.dev.vars`、単一候補、端末での選択の順に決める。対話で選んだ ID は操作成功後にその作業ツリーだけへ記録する。
 - `error: unavailable` の原因には、複数のアカウントがあり非対話で選べない場合がある。環境変数または `.dev.vars` の対象行で指定する。`--dry-run` は質問を行うが記録しない。
-- `.dev.vars` は存在しなければ `0600` で作り、既存権限は広げない。ほかの行を変更しない。ID 自体は秘密ではないが、同じファイルの認証情報を表示しない。
+- `.dev.vars` は Git 管理対象外で、PAT の平文保存には漏えいリスクがある。新規作成は 0600、既存権限は維持し、ほかのバイト列は変えない。行の編集・削除は運用者が行い、ローテーションは GitHub で旧 PAT を失効して再発行し、環境変数または対象行を更新する。`npm run sync:github` はこの値を同期せず、未管理警告にも出さない。保存失敗は操作・起動要求完了後のローカル保存失敗であり、操作を再実行する必要はない。例は値のプレースホルダーだけにする。
 - `npm run sync:github`（`scripts/secrets/sync-github-variables.mjs`）は `.dev.vars` の `CLOUDFLARE_ACCOUNT_ID` を CI 用の GitHub Secrets へ登録するため、CLI が記録した ID も次の同期で CI の配備先アカウントになる（CLI 自身は GitHub へ登録しない。要件 12 の範囲外）。
 
 権限の根拠は [workflow dispatch](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event)、[matching refs](https://docs.github.com/en/rest/git/refs#list-matching-references)、[コミット取得](https://docs.github.com/en/rest/commits/commits#get-a-commit) とする。
@@ -178,13 +185,14 @@ tests/fixtures/survey-operation/drafts/
 
 ### 共通のアカウント決定と再配備
 
-六つのコマンドすべてで、引数の検証後、設定や可視フラグ、`.dev.vars` を変更する前にアカウントを決める。`--repo` は GitHub の対象だけを変え、ローカルの記録先は実行した作業ツリーから変えない。
+六つのコマンドすべてで、引数の検証後、設定や可視フラグ、`.dev.vars` を変更する前にアカウントを決める。配備する（`--no-deploy` でない）publish/unpublish は続けてトークンを解決する。dry-run でも、本番の配備先の一覧取得に同じ経路を使うため解決する（書き込み可否の確認と保存は dry-run では行わない）。`--repo` は GitHub の対象だけを変え、ローカルの記録先は実行した作業ツリーから変えない。
 
 ```mermaid
 sequenceDiagram
   participant User as 運用者
   participant CLI as cli.ts
   participant Account as account.ts
+  participant Token as deploy-token.ts
   participant Remote as remote.ts
   participant GitHub as GitHub Actions
   CLI->>Account: アカウントを決定
@@ -196,7 +204,11 @@ sequenceDiagram
     end
   end
   Account-->>CLI: ID と記録待ちの選択
-  CLI->>Remote: ID を渡して設定・対象 R2 を読み検証
+  opt publish/unpublish で配備する（--no-deploy ではない）
+    CLI->>Token: トークンを解決する。書き込み可否確認は dry-run 以外だけ
+    Token-->>CLI: token / gh route と保存待ち状態
+  end
+  CLI->>Remote: ID と注入済み deployToken を渡して設定・対象 R2 を読み検証
   opt 本番で配備する
     CLI->>Remote: release の参照とコミット日時を取得
   end
@@ -206,10 +218,14 @@ sequenceDiagram
     CLI->>Remote: 必要なら可視フラグを書き換え
     opt 配備する
       CLI->>Remote: startDeploy(ref)
-      Remote->>GitHub: トークンなら REST POST、無ければ gh
-      GitHub-->>Remote: REST は 204、gh は終了コード 0
+      Remote->>GitHub: token route は REST POST、gh route は gh
+      GitHub-->>Remote: token route は 204、gh route は終了コード 0
     end
-    CLI->>Account: 外部操作成功後に選択を記録
+    CLI->>Account: 成功後、選択された ID を先に記録
+    opt account 保存が成功し dispatch result が token/204
+      CLI->>Token: pendingSave のトークンを追記
+      Token-->>User: 成功通知は stderr
+    end
     Account-->>User: 記録した場合だけ stderr へ通知
     CLI-->>User: 結果の 1 行（成功は stdout、失敗は stderr。従来どおり）
   end
@@ -218,7 +234,7 @@ sequenceDiagram
 - 図の配備部分は `publish`・`unpublish` に限る。ほかのコマンドも、必要な読み取り・検証と操作が成功してから選択を記録する。`status` は設定・R2 を変更しないが、対話で選んだ ID の記録が失敗した場合は表を返さず固定の 1 行で失敗する（記録失敗の固定行を使う）。
 - アカウントの取得・選択、指定 ID での事前読み取り、設定や結果の検証、必要な配備先の取得のいずれかに失敗したら、設定・可視フラグ・`.dev.vars` を変更しない。
 - `.dev.vars` の記録は、対象コマンドの外部操作がすべて成功するまで保留する。R2 の書き込みや配備に失敗した場合も記録しない。配備失敗前に可視フラグが保存済みなら、既存の再実行による回復を使う。
-- `--dry-run` も同じ優先順位と質問を使うが、設定・可視フラグ・アカウント ID を書かず、配備を起動しない。`--no-deploy` はブランチ取得と配備だけを省き、アカウントの決定は省かない。
+- `--dry-run` はトークン保存用の書き込み事前確認も保存もしない。`--no-deploy` もトークンの書き込み事前確認と保存をしない。
 - 外部操作とローカル記録を一つのトランザクションにはしない。事前読み取り後にサービスや権限が変わり、外部の書き込みが失敗する可能性は残る。その場合も `.dev.vars` は未記録とし、既に完了した変更を隠さない。
 
 ### 登録と更新（add）
@@ -324,151 +340,177 @@ flowchart TD
 
 ## Requirements Traceability
 
-| Requirement | Summary                                                     | Components                   | Interfaces                                                      | Flows                        |
-| ----------- | ----------------------------------------------------------- | ---------------------------- | --------------------------------------------------------------- | ---------------------------- |
-| 1.1         | 6 コマンドだけ                                              | args                         | `parseArgs`                                                     | -                            |
-| 1.2         | 不正な指定は変更せず使い方                                  | args, cli                    | `parseArgs`                                                     | -                            |
-| 1.3         | status 以外は 1 行                                          | cli                          | `SurveyCliResult`                                               | -                            |
-| 1.4         | 失敗は `error:`・終了コード                                 | cli                          | `SurveyCliResult`                                               | -                            |
-| 1.5         | 秘密を出さない                                              | cli, remote                  | `RemoteError`, 結果の組み立て                                   | -                            |
-| 1.6         | `--dry-run`                                                 | args, cli                    | `Command`                                                       | 公開の切り替え               |
-| 1.7         | `--repo`                                                    | args, remote                 | `SurveyRemoteOptions`                                           | -                            |
-| 1.8         | 手元の認証と再配備用トークン。CI の書き込み権限は増やさない | remote                       | `SurveyRemoteOptions`, `RunCommand`, `fetch`                    | 共通のアカウント決定と再配備 |
-| 1.9         | 認証と利用不可の区別                                        | remote, cli                  | `RemoteError`                                                   | -                            |
-| 2.1         | 環境の必須                                                  | args                         | `Command`                                                       | -                            |
-| 2.2         | 不正な環境は何も読み書きしない                              | args                         | `parseArgs`                                                     | -                            |
-| 2.3         | prune・remove は両環境                                      | cli, lifecycle               | `decidePrune`, `decideRemove`                                   | 除去                         |
-| 2.4         | add は環境なし                                              | args                         | `parseArgs`                                                     | -                            |
-| 2.5         | 受け付けない `--env` は使い方                               | args                         | `parseArgs`                                                     | -                            |
-| 3.1         | 設定と目録を合わせた表                                      | cli, lifecycle               | `buildStatusRows`                                               | -                            |
-| 3.2         | 行の内容                                                    | lifecycle, cli               | `StatusRow`                                                     | -                            |
-| 3.3         | upcoming                                                    | lifecycle                    | `surveyStage`                                                   | 段階                         |
-| 3.4         | active                                                      | lifecycle                    | `surveyStage`                                                   | 段階                         |
-| 3.5         | closed                                                      | lifecycle                    | `surveyStage`                                                   | 段階                         |
-| 3.6         | empty                                                       | lifecycle                    | `surveyStage`                                                   | 段階                         |
-| 3.7         | hidden（不正も含む。判定は `isVisible`）                    | lifecycle, remote            | `surveyStage`, `readVisibility`                                 | 段階                         |
-| 3.8         | published                                                   | lifecycle, remote            | `surveyStage`, `readVisibility`                                 | 段階                         |
-| 3.9         | 設定から除去済みも含める                                    | lifecycle                    | `buildStatusRows`                                               | -                            |
-| 3.10        | 題を持たない                                                | lifecycle                    | `StatusRow`                                                     | -                            |
-| 3.11        | 変数の使用量                                                | cli, config                  | `byteLength`                                                    | -                            |
-| 3.12        | アンケートが無い                                            | cli                          | -                                                               | -                            |
-| 3.13        | 目録が読めない                                              | remote, cli                  | `readIndex`                                                     | -                            |
-| 3.14        | 書き換えない                                                | cli                          | -                                                               | -                            |
-| 3.15        | 不正な可視フラグは hidden に警告の印                        | lifecycle, remote, cli       | `readVisibility`, `StatusRow.invalidVisibility`                 | 段階                         |
-| 4.1         | publish                                                     | cli, remote                  | `writeVisibility`                                               | 公開の切り替え               |
-| 4.2         | unpublish                                                   | cli, remote                  | `writeVisibility`                                               | 公開の切り替え               |
-| 4.3         | 集計前は拒否                                                | cli, lifecycle               | `surveyStage`                                                   | 公開の切り替え               |
-| 4.4         | empty は拒否                                                | cli, lifecycle               | `surveyStage`                                                   | 公開の切り替え               |
-| 4.5         | 識別子が無い                                                | cli                          | -                                                               | 公開の切り替え               |
-| 4.6         | 結果の検証失敗・目録との不一致は公開しない                  | cli, remote                  | `readResult`, `resultMatchesIndexEntry`                         | 公開の切り替え               |
-| 4.7         | unpublish は壊れた結果でも可                                | cli                          | -                                                               | 公開の切り替え               |
-| 4.8         | 既に望む状態                                                | cli                          | -                                                               | 公開の切り替え               |
-| 4.9         | 本体・目録・他の環境に触れない                              | remote                       | `writeVisibility`                                               | -                            |
-| 4.10        | 設定に無くても切り替えられる                                | cli, lifecycle               | `buildStatusRows`                                               | 公開の切り替え               |
-| 4.11        | 不正な可視フラグでも進めて上書き                            | cli, remote                  | `readVisibility`, `writeVisibility`                             | 公開の切り替え               |
-| 5.1         | dry_run を偽で起動                                          | remote                       | `startDeploy`                                                   | 公開の切り替え               |
-| 5.2         | develop は develop ブランチ                                 | cli                          | `deployRef`                                                     | 公開の切り替え               |
-| 5.3         | production は最新のリリース                                 | lifecycle, remote            | `latestReleaseBranch`, `listReleaseBranches`                    | 公開の切り替え               |
-| 5.4         | 決まらなければ書かない                                      | cli                          | `deployRef`                                                     | 公開の切り替え               |
-| 5.5         | 起動の失敗は保存済みと再実行を示す                          | cli                          | -                                                               | 公開の切り替え               |
-| 5.6         | 既に望む状態でも配備                                        | cli                          | -                                                               | 公開の切り替え               |
-| 5.7         | `--no-deploy`                                               | args, cli                    | `Command`                                                       | 公開の切り替え               |
-| 5.8         | dry-run は起動先を示す                                      | cli                          | -                                                               | 公開の切り替え               |
-| 5.9         | 手元の認証はトークンを含む。起動だけを確認する              | cli, remote                  | `startDeploy`                                                   | 共通のアカウント決定と再配備 |
-| 6.1         | 両環境で集計済みだけ除去                                    | lifecycle, cli               | `decidePrune`                                                   | 除去                         |
-| 6.2         | D1 を使わない                                               | remote                       | -                                                               | -                            |
-| 6.3         | 公開・非公開に関わらず除去                                  | lifecycle                    | `decidePrune`                                                   | 除去                         |
-| 6.4         | 未集計は残して環境を示す                                    | lifecycle                    | `PruneKept`                                                     | 除去                         |
-| 6.5         | 目録が読めなければ何も除去しない                            | cli                          | `readIndex`                                                     | 除去                         |
-| 6.6         | 開始前・開催中は除去しない                                  | lifecycle                    | `decidePrune`                                                   | 除去                         |
-| 6.7         | 残らなければ変数を削除                                      | cli, remote                  | `deleteConfigValue`                                             | 除去                         |
-| 6.8         | 対象が無い                                                  | cli                          | -                                                               | 除去                         |
-| 6.9         | 除去・残した理由を示し、手順書への案内を添える              | cli                          | -                                                               | 除去                         |
-| 7.1         | 開始前は除去                                                | lifecycle                    | `decideRemove`                                                  | 除去                         |
-| 7.2         | 開催中は拒否                                                | lifecycle                    | `decideRemove`                                                  | 除去                         |
-| 7.3         | 終了済みは両方集計済みで除去                                | lifecycle                    | `decideRemove`                                                  | 除去                         |
-| 7.4         | 未集計は拒否                                                | lifecycle                    | `decideRemove`                                                  | 除去                         |
-| 7.5         | 設定に無い                                                  | cli                          | -                                                               | 除去                         |
-| 7.6         | 強制の指定なし                                              | args                         | `parseArgs`                                                     | -                            |
-| 7.7         | 残らなければ変数を削除                                      | cli                          | `deleteConfigValue`                                             | 除去                         |
-| 7.8         | 目録が読めなければ変更しない                                | cli                          | `readIndex`                                                     | 除去                         |
-| 8.1         | add の検証と反映                                            | cli, config                  | `addSurvey`                                                     | -                            |
-| 8.2         | 下書きに全体の題・説明なし                                  | config                       | `DraftSurvey`                                                   | -                            |
-| 8.3         | 旧形式は拒否                                                | config                       | `parseSurveyConfig`                                             | -                            |
-| 8.4         | 開始日時を補う                                              | config                       | `addSurvey`                                                     | -                            |
-| 8.5         | 更新は開始日時を保つ                                        | config                       | `addSurvey`                                                     | -                            |
-| 8.6         | 検証・容量の失敗                                            | config, cli                  | `AddOutcome`                                                    | -                            |
-| 8.7         | 変更が無い                                                  | config, cli                  | `AddOutcome`                                                    | -                            |
-| 8.8         | 本文を出さない                                              | cli                          | -                                                               | -                            |
-| 8.9         | 新規 ID は UUID v4 とし idSchema で検証                     | config                       | `createId`, `idSchema`                                          | 登録                         |
-| 8.10        | ID の有無で新規・更新を分ける                               | config                       | `addSurvey`                                                     | 登録                         |
-| 8.11        | 不正な ID は invalid、設定に無い ID は not-found            | config, cli                  | `addSurvey`                                                     | 登録                         |
-| 8.12        | 全設定 ID が両目録にある場合だけ新規可                      | cli                          | `readIndex`                                                     | 登録                         |
-| 8.13        | 目録取得の扱いは dry-run でも同じ                           | cli, remote                  | `readIndex`                                                     | 登録                         |
-| 8.14        | 新規拒否は固定の 1 行                                       | cli                          | `SurveyCliResult`                                               | 登録                         |
-| 8.15        | 締切日付を検証し日本時間 0 時に変換                         | config                       | `DraftSurvey`, `addSurvey`                                      | 登録                         |
-| 8.16        | 締切境界・再開・集計済み変更を拒否                          | config, cli                  | `addSurvey`                                                     | 登録                         |
-| 8.17        | 指定した締切日での前倒し判定                                | config                       | `addSurvey`                                                     | 登録                         |
-| 8.18        | 検証・登録可否の後に ID を発行                              | config                       | `createId`                                                      | 登録                         |
-| 9.1         | skill が新体系                                              | survey-run skill             | -                                                               | -                            |
-| 9.2         | 聞き取りから題・説明を外す                                  | survey-run skill             | -                                                               | -                            |
-| 9.3         | 運用の規則を保つ                                            | survey-run skill             | -                                                               | -                            |
-| 9.4         | 段階と再配備の説明                                          | survey-run skill             | -                                                               | -                            |
-| 9.5         | 開催中の取り下げの手順                                      | survey-run skill             | -                                                               | -                            |
-| 9.6         | DEVELOP.md 5.4                                              | DEVELOP.md                   | -                                                               | -                            |
-| 9.7         | DEVELOP.md 3.2                                              | DEVELOP.md                   | -                                                               | -                            |
-| 9.8         | 直接書き換えない                                            | survey-run skill, DEVELOP.md | -                                                               | -                            |
-| 9.9         | develop 未集計の抜け道                                      | survey-run skill, DEVELOP.md | -                                                               | 除去                         |
-| 9.10        | 集計済みの終了日時を延ばさない                              | survey-run skill             | -                                                               | -                            |
-| 9.11        | DEVELOP.md の直す項を限る                                   | DEVELOP.md                   | -                                                               | -                            |
-| 9.12        | skill は status 全体表・他は固定 1 行を報告                 | survey-run skill             | -                                                               | -                            |
-| 9.13        | 手順書に UUID・日付・開始前の登録制限を書く                 | survey-run skill, DEVELOP.md | -                                                               | -                            |
-| 9.14        | 固定拒否文と次の手順を案内                                  | survey-run skill, DEVELOP.md | -                                                               | 登録                         |
-| 9.15        | 開催中の取り下げの順序を案内                                | survey-run skill, DEVELOP.md | -                                                               | 除去                         |
-| 9.16        | --env の使い分けを手順書に示す                              | survey-run skill, DEVELOP.md | -                                                               | -                            |
-| 9.17        | 集計失敗時の R2 復旧手順                                    | DEVELOP.md                   | -                                                               | -                            |
-| 9.18        | トークンの渡し方・権限、アカウントの決定、選択不能時の案内  | survey-run skill, DEVELOP.md | 要件 9.18 の手順書への反映内容                                  | 共通のアカウント決定と再配備 |
-| 10.1        | 保持期限を使わない                                          | lifecycle                    | `surveyStage`                                                   | -                            |
-| 10.2        | D1 に触れない                                               | remote                       | `SurveyRemote`                                                  | -                            |
-| 10.3        | 時刻・期間・目録だけで判定                                  | lifecycle                    | `surveyStage`                                                   | 段階                         |
-| 10.4        | 共有のスキーマと判定で検証                                  | remote, cli                  | `parseSurveyIndex`, `resultMatchesIndexEntry`, `isVisible` ほか | -                            |
-| 11.1        | トークンで対象ブランチの配備を起動                          | remote                       | `startDeploy`, `fetch`                                          | 公開の切り替え               |
-| 11.2        | 未設定時は従来の gh                                         | remote                       | `SurveyRemoteOptions`, `RunCommand`                             | 公開の切り替え               |
-| 11.3        | トークンの認証失敗は gh に切り替えず保存済みも示す          | remote, cli                  | `RemoteError`, `startDeploy`                                    | 公開の切り替え               |
-| 11.4        | トークンも gh 認証も無い場合の順序と固定文                  | remote, cli                  | `listReleaseBranches`, `startDeploy`                            | 公開の切り替え               |
-| 11.5        | 起動先と各指定の動作を維持                                  | cli, remote, lifecycle       | `latestReleaseBranch`, `SurveyRemoteOptions`                    | 公開の切り替え               |
-| 11.6        | トークンを出力・例外・ファイルに残さない                    | remote, cli                  | `fetch`, `RemoteError`, `SurveyCliResult`                       | 共通のアカウント決定と再配備 |
-| 11.7        | トークンは配備と必要な起動先取得だけ                        | remote                       | `listReleaseBranches`, `startDeploy`, `RunCommand`              | 公開の切り替え               |
-| 11.8        | 作業ブランチの作成・切り替え・push が不要                   | remote                       | `resolveRepo`, `startDeploy`                                    | 共通のアカウント決定と再配備 |
-| 12.1        | add を含む六つのコマンドで変更前にアカウントを決定          | cli, account                 | `resolveAccount`, `createRemote`                                | 共通のアカウント決定と再配備 |
-| 12.2        | 環境変数を最優先                                            | account                      | `resolveAccount`                                                | 共通のアカウント決定と再配備 |
-| 12.3        | 作業ツリー直下の対象行を次に使用                            | account                      | `readAccountLine`                                               | 共通のアカウント決定と再配備 |
-| 12.4        | 対象行だけを解釈し、ほかの行を使用・表示しない              | account                      | `readAccountLine`, `writeAccountLine`                           | 共通のアカウント決定と再配備 |
-| 12.5        | 単一候補を自動使用                                          | account                      | `resolveAccount`                                                | 共通のアカウント決定と再配備 |
-| 12.6        | 複数候補を TTY で名前・ID から選択                          | account, prompt              | `chooseAccount`, `PromptDependencies`                           | 共通のアカウント決定と再配備 |
-| 12.7        | 選択した ID の行だけを成功後に記録し通知                    | account, cli                 | `persistAccount`, `writeAccountLine`                            | 共通のアカウント決定と再配備 |
-| 12.8        | 非 TTY は変更せず指定を求める固定行                         | account, prompt, cli         | `AccountError`, `SurveyCliResult`                               | 共通のアカウント決定と再配備 |
-| 12.9        | 中止・一覧取得失敗は変更せず固定文                          | account, prompt, cli         | `AccountError`, `RemoteError`                                   | 共通のアカウント決定と再配備 |
-| 12.10       | 質問と一覧は stderr、結果の 1 行は従来の出力先              | prompt, cli                  | `PromptDependencies`, `SurveyCliResult`                         | 共通のアカウント決定と再配備 |
-| 12.11       | 指定 ID で利用不能なら記録せず固定文                        | cli, remote, account         | `readIndex`, `persistAccount`, `RemoteError`                    | 共通のアカウント決定と再配備 |
-| 12.12       | dry-run も質問するが記録しない                              | cli, account, prompt         | `resolveAccount`, `persistAccount`                              | 共通のアカウント決定と再配備 |
+| Requirement | Summary                                                         | Components                   | Interfaces                                                      | Flows                        |
+| ----------- | --------------------------------------------------------------- | ---------------------------- | --------------------------------------------------------------- | ---------------------------- |
+| 1.1         | 6 コマンドだけ                                                  | args                         | `parseArgs`                                                     | -                            |
+| 1.2         | 不正な指定は変更せず使い方                                      | args, cli                    | `parseArgs`                                                     | -                            |
+| 1.3         | status 以外は 1 行                                              | cli                          | `SurveyCliResult`                                               | -                            |
+| 1.4         | 失敗は `error:`・終了コード                                     | cli                          | `SurveyCliResult`                                               | -                            |
+| 1.5         | 秘密を出さない                                                  | cli, remote                  | `RemoteError`, 結果の組み立て                                   | -                            |
+| 1.6         | `--dry-run`                                                     | args, cli                    | `Command`                                                       | 公開の切り替え               |
+| 1.7         | `--repo`                                                        | args, remote                 | `SurveyRemoteOptions`                                           | -                            |
+| 1.8         | 手元の認証と注入トークン。CI の書き込み権限は増やさない         | remote, cli                  | `SurveyRemoteOptions.deployToken`, `fetch`                      | 共通のアカウント決定と再配備 |
+| 1.9         | 認証と利用不可の区別                                            | remote, cli                  | `RemoteError`                                                   | -                            |
+| 2.1         | 環境の必須                                                      | args                         | `Command`                                                       | -                            |
+| 2.2         | 不正な環境は何も読み書きしない                                  | args                         | `parseArgs`                                                     | -                            |
+| 2.3         | prune・remove は両環境                                          | cli, lifecycle               | `decidePrune`, `decideRemove`                                   | 除去                         |
+| 2.4         | add は環境なし                                                  | args                         | `parseArgs`                                                     | -                            |
+| 2.5         | 受け付けない `--env` は使い方                                   | args                         | `parseArgs`                                                     | -                            |
+| 3.1         | 設定と目録を合わせた表                                          | cli, lifecycle               | `buildStatusRows`                                               | -                            |
+| 3.2         | 行の内容                                                        | lifecycle, cli               | `StatusRow`                                                     | -                            |
+| 3.3         | upcoming                                                        | lifecycle                    | `surveyStage`                                                   | 段階                         |
+| 3.4         | active                                                          | lifecycle                    | `surveyStage`                                                   | 段階                         |
+| 3.5         | closed                                                          | lifecycle                    | `surveyStage`                                                   | 段階                         |
+| 3.6         | empty                                                           | lifecycle                    | `surveyStage`                                                   | 段階                         |
+| 3.7         | hidden（不正も含む。判定は `isVisible`）                        | lifecycle, remote            | `surveyStage`, `readVisibility`                                 | 段階                         |
+| 3.8         | published                                                       | lifecycle, remote            | `surveyStage`, `readVisibility`                                 | 段階                         |
+| 3.9         | 設定から除去済みも含める                                        | lifecycle                    | `buildStatusRows`                                               | -                            |
+| 3.10        | 題を持たない                                                    | lifecycle                    | `StatusRow`                                                     | -                            |
+| 3.11        | 変数の使用量                                                    | cli, config                  | `byteLength`                                                    | -                            |
+| 3.12        | アンケートが無い                                                | cli                          | -                                                               | -                            |
+| 3.13        | 目録が読めない                                                  | remote, cli                  | `readIndex`                                                     | -                            |
+| 3.14        | 書き換えない                                                    | cli                          | -                                                               | -                            |
+| 3.15        | 不正な可視フラグは hidden に警告の印                            | lifecycle, remote, cli       | `readVisibility`, `StatusRow.invalidVisibility`                 | 段階                         |
+| 4.1         | publish                                                         | cli, remote                  | `writeVisibility`                                               | 公開の切り替え               |
+| 4.2         | unpublish                                                       | cli, remote                  | `writeVisibility`                                               | 公開の切り替え               |
+| 4.3         | 集計前は拒否                                                    | cli, lifecycle               | `surveyStage`                                                   | 公開の切り替え               |
+| 4.4         | empty は拒否                                                    | cli, lifecycle               | `surveyStage`                                                   | 公開の切り替え               |
+| 4.5         | 識別子が無い                                                    | cli                          | -                                                               | 公開の切り替え               |
+| 4.6         | 結果の検証失敗・目録との不一致は公開しない                      | cli, remote                  | `readResult`, `resultMatchesIndexEntry`                         | 公開の切り替え               |
+| 4.7         | unpublish は壊れた結果でも可                                    | cli                          | -                                                               | 公開の切り替え               |
+| 4.8         | 既に望む状態                                                    | cli                          | -                                                               | 公開の切り替え               |
+| 4.9         | 本体・目録・他の環境に触れない                                  | remote                       | `writeVisibility`                                               | -                            |
+| 4.10        | 設定に無くても切り替えられる                                    | cli, lifecycle               | `buildStatusRows`                                               | 公開の切り替え               |
+| 4.11        | 不正な可視フラグでも進めて上書き                                | cli, remote                  | `readVisibility`, `writeVisibility`                             | 公開の切り替え               |
+| 5.1         | dry_run を偽で起動                                              | remote                       | `startDeploy`                                                   | 公開の切り替え               |
+| 5.2         | develop は develop ブランチ                                     | cli                          | `deployRef`                                                     | 公開の切り替え               |
+| 5.3         | production は最新のリリース                                     | lifecycle, remote            | `latestReleaseBranch`, `listReleaseBranches`                    | 公開の切り替え               |
+| 5.4         | 決まらなければ書かない                                          | cli                          | `deployRef`                                                     | 公開の切り替え               |
+| 5.5         | 起動の失敗は保存済みと再実行を示す                              | cli                          | -                                                               | 公開の切り替え               |
+| 5.6         | 既に望む状態でも配備                                            | cli                          | -                                                               | 公開の切り替え               |
+| 5.7         | `--no-deploy`                                                   | args, cli                    | `Command`                                                       | 公開の切り替え               |
+| 5.8         | dry-run は起動先を示す                                          | cli                          | -                                                               | 公開の切り替え               |
+| 5.9         | 手元の認証は解決済みトークンを含む。起動だけを確認する          | cli, remote                  | `DeployStartResult`, `startDeploy`                              | 共通のアカウント決定と再配備 |
+| 6.1         | 両環境で集計済みだけ除去                                        | lifecycle, cli               | `decidePrune`                                                   | 除去                         |
+| 6.2         | D1 を使わない                                                   | remote                       | -                                                               | -                            |
+| 6.3         | 公開・非公開に関わらず除去                                      | lifecycle                    | `decidePrune`                                                   | 除去                         |
+| 6.4         | 未集計は残して環境を示す                                        | lifecycle                    | `PruneKept`                                                     | 除去                         |
+| 6.5         | 目録が読めなければ何も除去しない                                | cli                          | `readIndex`                                                     | 除去                         |
+| 6.6         | 開始前・開催中は除去しない                                      | lifecycle                    | `decidePrune`                                                   | 除去                         |
+| 6.7         | 残らなければ変数を削除                                          | cli, remote                  | `deleteConfigValue`                                             | 除去                         |
+| 6.8         | 対象が無い                                                      | cli                          | -                                                               | 除去                         |
+| 6.9         | 除去・残した理由を示し、手順書への案内を添える                  | cli                          | -                                                               | 除去                         |
+| 7.1         | 開始前は除去                                                    | lifecycle                    | `decideRemove`                                                  | 除去                         |
+| 7.2         | 開催中は拒否                                                    | lifecycle                    | `decideRemove`                                                  | 除去                         |
+| 7.3         | 終了済みは両方集計済みで除去                                    | lifecycle                    | `decideRemove`                                                  | 除去                         |
+| 7.4         | 未集計は拒否                                                    | lifecycle                    | `decideRemove`                                                  | 除去                         |
+| 7.5         | 設定に無い                                                      | cli                          | -                                                               | 除去                         |
+| 7.6         | 強制の指定なし                                                  | args                         | `parseArgs`                                                     | -                            |
+| 7.7         | 残らなければ変数を削除                                          | cli                          | `deleteConfigValue`                                             | 除去                         |
+| 7.8         | 目録が読めなければ変更しない                                    | cli                          | `readIndex`                                                     | 除去                         |
+| 8.1         | add の検証と反映                                                | cli, config                  | `addSurvey`                                                     | -                            |
+| 8.2         | 下書きに全体の題・説明なし                                      | config                       | `DraftSurvey`                                                   | -                            |
+| 8.3         | 旧形式は拒否                                                    | config                       | `parseSurveyConfig`                                             | -                            |
+| 8.4         | 開始日時を補う                                                  | config                       | `addSurvey`                                                     | -                            |
+| 8.5         | 更新は開始日時を保つ                                            | config                       | `addSurvey`                                                     | -                            |
+| 8.6         | 検証・容量の失敗                                                | config, cli                  | `AddOutcome`                                                    | -                            |
+| 8.7         | 変更が無い                                                      | config, cli                  | `AddOutcome`                                                    | -                            |
+| 8.8         | 本文を出さない                                                  | cli                          | -                                                               | -                            |
+| 8.9         | 新規 ID は UUID v4 とし idSchema で検証                         | config                       | `createId`, `idSchema`                                          | 登録                         |
+| 8.10        | ID の有無で新規・更新を分ける                                   | config                       | `addSurvey`                                                     | 登録                         |
+| 8.11        | 不正な ID は invalid、設定に無い ID は not-found                | config, cli                  | `addSurvey`                                                     | 登録                         |
+| 8.12        | 全設定 ID が両目録にある場合だけ新規可                          | cli                          | `readIndex`                                                     | 登録                         |
+| 8.13        | 目録取得の扱いは dry-run でも同じ                               | cli, remote                  | `readIndex`                                                     | 登録                         |
+| 8.14        | 新規拒否は固定の 1 行                                           | cli                          | `SurveyCliResult`                                               | 登録                         |
+| 8.15        | 締切日付を検証し日本時間 0 時に変換                             | config                       | `DraftSurvey`, `addSurvey`                                      | 登録                         |
+| 8.16        | 締切境界・再開・集計済み変更を拒否                              | config, cli                  | `addSurvey`                                                     | 登録                         |
+| 8.17        | 指定した締切日での前倒し判定                                    | config                       | `addSurvey`                                                     | 登録                         |
+| 8.18        | 検証・登録可否の後に ID を発行                                  | config                       | `createId`                                                      | 登録                         |
+| 9.1         | skill が新体系                                                  | survey-run skill             | -                                                               | -                            |
+| 9.2         | 聞き取りから題・説明を外す                                      | survey-run skill             | -                                                               | -                            |
+| 9.3         | 運用の規則を保つ                                                | survey-run skill             | -                                                               | -                            |
+| 9.4         | 段階と再配備の説明                                              | survey-run skill             | -                                                               | -                            |
+| 9.5         | 開催中の取り下げの手順                                          | survey-run skill             | -                                                               | -                            |
+| 9.6         | DEVELOP.md 5.4                                                  | DEVELOP.md                   | -                                                               | -                            |
+| 9.7         | DEVELOP.md 3.2                                                  | DEVELOP.md                   | -                                                               | -                            |
+| 9.8         | 直接書き換えない                                                | survey-run skill, DEVELOP.md | -                                                               | -                            |
+| 9.9         | develop 未集計の抜け道                                          | survey-run skill, DEVELOP.md | -                                                               | 除去                         |
+| 9.10        | 集計済みの終了日時を延ばさない                                  | survey-run skill             | -                                                               | -                            |
+| 9.11        | DEVELOP.md の既存範囲に token 運用を追記し範囲外を保つ          | DEVELOP.md                   | -                                                               | -                            |
+| 9.12        | skill は status 全体表・他は固定 1 行を報告                     | survey-run skill             | -                                                               | -                            |
+| 9.13        | 手順書に UUID・日付・開始前の登録制限を書く                     | survey-run skill, DEVELOP.md | -                                                               | -                            |
+| 9.14        | 固定拒否文と次の手順を案内                                      | survey-run skill, DEVELOP.md | -                                                               | 登録                         |
+| 9.15        | 開催中の取り下げの順序を案内                                    | survey-run skill, DEVELOP.md | -                                                               | 除去                         |
+| 9.16        | --env の使い分けを手順書に示す                                  | survey-run skill, DEVELOP.md | -                                                               | -                            |
+| 9.17        | 集計失敗時の R2 復旧手順                                        | DEVELOP.md                   | -                                                               | -                            |
+| 9.18        | token source/保存・権限/失敗/rotation と account 選択不能の手順 | survey-run skill, DEVELOP.md | 要件 9.18 の手順書への反映内容                                  | 共通のアカウント決定と再配備 |
+| 10.1        | 保持期限を使わない                                              | lifecycle                    | `surveyStage`                                                   | -                            |
+| 10.2        | D1 に触れない                                                   | remote                       | `SurveyRemote`                                                  | -                            |
+| 10.3        | 時刻・期間・目録だけで判定                                      | lifecycle                    | `surveyStage`                                                   | 段階                         |
+| 10.4        | 共有のスキーマと判定で検証                                      | remote, cli                  | `parseSurveyIndex`, `resultMatchesIndexEntry`, `isVisible` ほか | -                            |
+| 11.1        | CLI 注入 token で対象ブランチの配備を起動                       | remote, cli                  | `startDeploy`, `fetch`                                          | 公開の切り替え               |
+| 11.2        | 未設定時は従来の gh                                             | remote, cli                  | `DeployStartResult`, `RunCommand`                               | 公開の切り替え               |
+| 11.3        | トークンの認証失敗は gh に切り替えず保存済みも示す              | remote, cli                  | `RemoteError`, `startDeploy`                                    | 公開の切り替え               |
+| 11.4        | トークンも gh 認証も無い場合の順序と固定文                      | remote, cli                  | `listReleaseBranches`, `startDeploy`                            | 公開の切り替え               |
+| 11.5        | 起動先と各指定の動作を維持                                      | cli, remote, lifecycle       | `latestReleaseBranch`, `SurveyRemoteOptions`                    | 公開の切り替え               |
+| 11.6        | トークンを出力等に漏らさず許可された単一行だけ保存可能          | remote, cli, deploy-token    | `fetch`, `DeployTokenError`, `.dev.vars` target line            | 共通のアカウント決定と再配備 |
+| 11.7        | トークンは配備と必要な起動先取得だけ                            | remote                       | `listReleaseBranches`, `startDeploy`, `RunCommand`              | 公開の切り替え               |
+| 11.8        | 作業ブランチの作成・切り替え・push が不要                       | remote                       | `resolveRepo`, `startDeploy`                                    | 共通のアカウント決定と再配備 |
+| 12.1        | add を含む六つのコマンドで変更前にアカウントを決定              | cli, account                 | `resolveAccount`, `createRemote`                                | 共通のアカウント決定と再配備 |
+| 12.2        | 環境変数を最優先                                                | account                      | `resolveAccount`                                                | 共通のアカウント決定と再配備 |
+| 12.3        | 作業ツリー直下の対象行を次に使用                                | account                      | `readEnvLine`                                                   | 共通のアカウント決定と再配備 |
+| 12.4        | 指定した account/token 行だけを解釈し他行は不透明に保持         | account, deploy-token        | `readEnvLine`, `writeEnvLine`                                   | 共通のアカウント決定と再配備 |
+| 12.5        | 単一候補を自動使用                                              | account                      | `resolveAccount`                                                | 共通のアカウント決定と再配備 |
+| 12.6        | 複数候補を TTY で名前・ID から選択                              | account, prompt              | `chooseAccount`, `PromptDependencies`                           | 共通のアカウント決定と再配備 |
+| 12.7        | 選択した ID の行だけを成功後に記録し通知                        | account, cli                 | `persistAccount`, `writeEnvLine`                                | 共通のアカウント決定と再配備 |
+| 12.8        | 非 TTY は変更せず指定を求める固定行                             | account, prompt, cli         | `AccountError`, `SurveyCliResult`                               | 共通のアカウント決定と再配備 |
+| 12.9        | 中止・一覧取得失敗は変更せず固定文                              | account, prompt, cli         | `AccountError`, `RemoteError`                                   | 共通のアカウント決定と再配備 |
+| 12.10       | 質問と一覧は stderr、結果の 1 行は従来の出力先                  | prompt, cli                  | `PromptDependencies`, `SurveyCliResult`                         | 共通のアカウント決定と再配備 |
+| 12.11       | 指定 ID で利用不能なら記録せず固定文                            | cli, remote, account         | `readIndex`, `persistAccount`, `RemoteError`                    | 共通のアカウント決定と再配備 |
+| 12.12       | dry-run も質問するが記録しない                                  | cli, account, prompt         | `resolveAccount`, `persistAccount`                              | 共通のアカウント決定と再配備 |
+| 13.1        | env → `.dev.vars` → gh の取得元優先順位                         | deploy-token, cli            | `resolveToken`                                                  | 共通のアカウント決定と再配備 |
+| 13.2        | 空の環境変数はファイル・gh へ切り替えない                       | deploy-token, remote         | `ResolvedDeployToken`, `startDeploy`                            | 共通のアカウント決定と再配備 |
+| 13.3        | ファイルなし・行なし・空行を未設定とする                        | deploy-token, account        | `readEnvLine`, `resolveToken`                                   | 共通のアカウント決定と再配備 |
+| 13.4        | 外側空白と引用符だけを除き展開しない                            | account, deploy-token        | `readEnvLine`, token validator                                  | 共通のアカウント決定と再配備 |
+| 13.5        | ファイル行・値の不正を変更前に固定 invalid で拒否               | deploy-token, cli            | `DeployTokenError`                                              | 共通のアカウント決定と再配備 |
+| 13.6        | env token の不正を変更前に拒否                                  | deploy-token, cli            | `resolveToken`                                                  | 共通のアカウント決定と再配備 |
+| 13.7        | 安全に読めない場合は storage-read                               | account, deploy-token, cli   | `readEnvLine`                                                   | 共通のアカウント決定と再配備 |
+| 13.8        | env token + 行なし + HTTP 204 だけ保存                          | deploy-token, cli            | `persistToken`, `DeployStartResult`                             | 共通のアカウント決定と再配備 |
+| 13.9        | 既存行は値を問わず変更しない                                    | account, deploy-token        | `writeEnvLine`                                                  | 共通のアカウント決定と再配備 |
+| 13.10       | dry-run/no-deploy/gh/失敗では保存しない                         | cli, deploy-token, remote    | `DeployStartResult`, `persistToken`                             | 共通のアカウント決定と再配備 |
+| 13.11       | dry-run/no-deploy は保存用の書き込み確認をしない                | cli, deploy-token            | `resolveToken({checkWritable})`                                 | 共通のアカウント決定と再配備 |
+| 13.12       | 追記は既存バイト列を保持し必要な改行だけ加える                  | account                      | `writeEnvLine`                                                  | 共通のアカウント決定と再配備 |
+| 13.13       | 新規ファイルは 0600                                             | account                      | `writeEnvLine`                                                  | 共通のアカウント決定と再配備 |
+| 13.14       | 既存 mode を広げない                                            | account                      | `writeEnvLine`                                                  | 共通のアカウント決定と再配備 |
+| 13.15       | symlink をたどらない                                            | account                      | `readEnvLine`, `writeEnvLine`                                   | 共通のアカウント決定と再配備 |
+| 13.16       | 保存候補あり・行なしなら変更前に writability を確認             | deploy-token, cli            | `checkEnvLineWritable`                                          | 共通のアカウント決定と再配備 |
+| 13.17       | snapshot 競合検出と 0600 一時ファイル                           | account                      | `writeEnvLine`                                                  | 共通のアカウント決定と再配備 |
+| 13.18       | 保存成功を値なし stderr 通知                                    | deploy-token                 | `persistToken`                                                  | 共通のアカウント決定と再配備 |
+| 13.19       | 操作後の保存失敗を固定 unavailable と終了 1 で示す              | cli                          | `DeployTokenError`, `SurveyCliResult`                           | 共通のアカウント決定と再配備 |
+| 13.20       | 保存失敗後に操作を戻さず再配備しない                            | cli                          | dispatch result と post-operation error handling                | 共通のアカウント決定と再配備 |
+| 13.21       | account → token の記録順・共有 snapshot                         | account, deploy-token, cli   | shared per-path expected snapshot                               | 共通のアカウント決定と再配備 |
+| 13.22       | sync:github は登録も未管理警告もしない                          | sync script                  | `MANAGED_ELSEWHERE`, `pickSecrets`                              | 共通のアカウント決定と再配備 |
 
 > 2026-11-18 追補: survey-env-config が置き換え。追跡表の共有設定・両環境を前提とする登録・除去の各行は、6 コマンドの `--env` 必須と指定環境だけの判断に読み替える。
 
 ## Components and Interfaces
 
-| Component | Domain/Layer | Intent                               | Req Coverage                                                                                                                     | Key Dependencies (P0/P1)                     | Contracts |
-| --------- | ------------ | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | --------- |
-| args      | 入口         | 引数の解析と使い方の検証             | 1.1, 1.2, 1.6, 1.7, 2.1, 2.2, 2.4, 2.5, 5.7, 7.6                                                                                 | なし                                         | Service   |
-| cli       | 入口         | 流れと結果の組み立て                 | 1.3, 1.4, 1.5, 1.9, 2.3, 3.1, 3.11–3.15, 4.1–4.11, 5.2, 5.4–5.6, 5.8, 5.9, 6.5, 6.7–6.9, 7.5, 7.7, 7.8, 8.6–8.8, 8.11–8.14, 8.16 | args, config, lifecycle, remote (P0)         | Service   |
-| config    | 変換         | 設定の追加・更新・除去、下書きの形式 | 8.1–8.7, 8.9, 8.10, 8.11, 8.15–8.18                                                                                              | `definition.ts`, `idSchema` (P0)             | Service   |
-| lifecycle | 純粋な判定   | 段階・除去・リリースブランチ・表の行 | 2.3, 3.1–3.10, 4.3, 4.4, 4.10, 5.3, 6.1, 6.3, 6.4, 6.6, 7.1–7.4, 10.1, 10.3, 11.5                                                | なし                                         | Service   |
-| remote    | 外部         | 変数・R2・配備・ブランチと失敗の分類 | 1.5, 1.7–1.9, 3.7, 3.8, 3.13, 4.1, 4.2, 4.6, 4.9, 5.1, 5.3, 5.9, 6.2, 6.7, 10.2, 10.4, 11.1–11.8, 12.9, 12.11                    | `gh`・`wrangler`・`fetch`・共有スキーマ (P0) | Service   |
-| account   | 外部         | アカウントの決定と対象行の記録       | 12.1–12.9, 12.11, 12.12                                                                                                          | RunCommand・prompt・ファイル操作 (P0)        | Service   |
-| prompt    | 端末         | TTY の判定と一度だけの選択           | 12.6, 12.8–12.10, 12.12                                                                                                          | `node:readline/promises` (P0)                | Service   |
-| 手順書    | 文書         | skill と DEVELOP.md                  | 9.1–9.18                                                                                                                         | 上の CLI (P0)                                | -         |
+| Component    | Domain/Layer | Intent                                                       | Req Coverage                                                                                                                     | Key Dependencies (P0/P1)                                    | Contracts |
+| ------------ | ------------ | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | --------- |
+| args         | 入口         | 引数の解析と使い方の検証                                     | 1.1, 1.2, 1.6, 1.7, 2.1, 2.2, 2.4, 2.5, 5.7, 7.6                                                                                 | なし                                                        | Service   |
+| cli          | 入口         | account/token 解決・remote・操作・保存の順序と結果の組み立て | 1.3, 1.4, 1.5, 1.9, 2.3, 3.1, 3.11–3.15, 4.1–4.11, 5.2, 5.4–5.6, 5.8, 5.9, 6.5, 6.7–6.9, 7.5, 7.7, 7.8, 8.6–8.8, 8.11–8.14, 8.16 | args, config, lifecycle, account, deploy-token, remote (P0) | Service   |
+| config       | 変換         | 設定の追加・更新・除去、下書きの形式                         | 8.1–8.7, 8.9, 8.10, 8.11, 8.15–8.18                                                                                              | `definition.ts`, `idSchema` (P0)                            | Service   |
+| lifecycle    | 純粋な判定   | 段階・除去・リリースブランチ・表の行                         | 2.3, 3.1–3.10, 4.3, 4.4, 4.10, 5.3, 6.1, 6.3, 6.4, 6.6, 7.1–7.4, 10.1, 10.3, 11.5                                                | なし                                                        | Service   |
+| remote       | 外部         | 変数・R2・配備・ブランチと失敗の分類                         | 1.5, 1.7–1.9, 3.7, 3.8, 3.13, 4.1, 4.2, 4.6, 4.9, 5.1, 5.3, 5.9, 6.2, 6.7, 10.2, 10.4, 11.1–11.8, 12.9, 12.11, 13.2, 13.8, 13.10 | `gh`・`wrangler`・`fetch`・共有スキーマ (P0)                | Service   |
+| deploy-token | 外部         | 再配備トークンの解決・検証・条件付き保存                     | 11.6, 13.1–13.11, 13.18–13.20                                                                                                    | account shared line IO (P0)                                 | Service   |
+| account      | 外部         | アカウント決定と共有 `.dev.vars` 行 IO                       | 12.1–12.9, 12.11, 12.12, 12.4, 13.3–13.5, 13.7, 13.9, 13.12–13.17, 13.21                                                         | RunCommand・prompt・ファイル操作 (P0)                       | Service   |
+| prompt       | 端末         | TTY の判定と一度だけの選択                                   | 12.6, 12.8–12.10, 12.12                                                                                                          | `node:readline/promises` (P0)                               | Service   |
+| 手順書       | 文書         | skill と DEVELOP.md                                          | 9.1–9.18                                                                                                                         | 上の CLI (P0)                                               | -         |
 
-`cli` の担当には、上表に加えて 11.3–11.6、12.1、12.7–12.12 の順序・失敗・出力の制御を含める。
+`cli` の担当には、上表に加えて 11.3–11.6、12.1、12.7–12.12、13.1–13.21 の順序・失敗・出力の制御を含める。
+
+- `run` は引数検証 → `resolveAccount({checkWritable: not dry-run})` → 配備する（`--no-deploy` でない）publish/unpublish の場合だけ `resolveToken({checkWritable: not dry-run})` → `createRemote({repo, accountId, deployToken, env})` → read/validate → operation の順に進む。配備する publish/unpublish は dry-run でも `resolveToken` を呼び、解決した値を `createRemote` へ渡す。本番の dry-run は `listReleaseBranches()` を行うため、通常の実行と同じトークン経路で一覧を取得する（develop の dry-run は一覧を読まないため、解決を省いてよい）。dry-run では token の writable precheck と `persistToken` を行わず、環境変数のトークンが不正なら固定の invalid 行で失敗する。`status`・`add`・`prune`・`remove`・`--no-deploy` はトークンを解決しない。remote 注入時も同じ前後処理を通す。
+- operation の dispatch result は内部で保持し、公開する `SurveyCliResult` shape は変えない。既存条件で account を先に persist し、その成功後に result が `{route:"token", status:204}` の場合だけ token persist する。gh route は保存しない。account persist failure は既存の固定行で終了して token persist を試さない。token persist failure は指定の post-operation 固定行で code 1 にし、rollback・追加 dispatch・deploy-failure mapping を行わない。
 
 ### 入口
 
@@ -526,11 +568,13 @@ export type SurveyCliDependencies = {
   now?: () => Date
   readFile?: (filePath: string) => string
   account?: SurveyAccountService
+  deployToken?: SurveyDeployTokenService
   createRemote?: (options: SurveyRemoteOptions) => SurveyRemote
   env?: NodeJS.ProcessEnv
 }
 
 // account の既定は `account.ts` の `createSurveyAccountService({ root, env, run })`（root の既定は実行した作業ツリーのリポジトリ直下）。
+// deployToken の既定は `createSurveyDeployTokenService`。
 // createRemote の既定は `createSurveyRemote`。
 
 /** status は複数行（先頭が見出し、続きが表の行）。ほかは 1 行 */
@@ -693,8 +737,11 @@ export type SurveyRemote = {
     visible: boolean,
   ): Promise<void>
   listReleaseBranches(): Promise<{ name: string; committedAt: string }[]>
-  startDeploy(ref: string): Promise<void>
+  startDeploy(ref: string): Promise<DeployStartResult>
 }
+
+export type DeployStartResult =
+  { route: "token"; status: 204 } | { route: "gh" }
 ```
 
 > 2026-11-18 追補: survey-env-config が置き換え。設定の `readConfigValue`・`writeConfigValue`・`deleteConfigValue` は環境を必須引数として受け、指定した GitHub Environment の `SURVEY_CONFIG` だけを読み書き・削除する。
@@ -702,7 +749,7 @@ export type SurveyRemote = {
 - `RemoteError` の種類は現行の `auth`・`unavailable`・`parse` のまま。バケット名は `config/wrangler.template.jsonc` の `SURVEY_RESULTS` の `bucket_name` から読み、`develop` は `-develop` を付ける（`scripts/config/render-wrangler.mjs` と同じ規則）。宣言が無ければ `parse`。
 - R2 の読み取り: `wrangler r2 object get <バケット>/<キー> --remote --file <一時ファイル>`。一時ディレクトリを作って読み、成功・失敗のどちらでも消す。「キーが無い」と判定できる標準エラーのときだけ `undefined`。ほかの失敗は `auth` または `unavailable`。
 - R2 の書き込み: 可視フラグの本体を `parseSurveyVisibility` で検証してから、`wrangler r2 object put <バケット>/visibility/<id>.json --remote --file <一時ファイル> --content-type application/json`。キーは `visibilityKey` で作り、ほかのキーを組み立てない。
-- 配備の起動: `SURVEY_DEPLOY_TOKEN` が存在すれば標準 `fetch` で `POST https://api.github.com/repos/<owner>/<repo>/actions/workflows/deploy.yaml/dispatches` を送る。本文は `{ref, inputs:{dry_run:"false"}}`。`204` だけを成功とし、本文を読まない。未設定時だけ `gh workflow run deploy.yaml --ref <ref> -f dry_run=false -R <repo>` を使う。設定済みで空文字の場合も `auth` とし、`gh` へ切り替えない。
+- 配備の起動: `SurveyRemoteOptions.deployToken` が `undefined` でなければ標準 `fetch` で `POST https://api.github.com/repos/<owner>/<repo>/actions/workflows/deploy.yaml/dispatches` を送る。本文は `{ref, inputs:{dry_run:"false"}}`。`204` だけを成功とし、本文を読まない。gh route では `gh workflow run deploy.yaml --ref <ref> -f dry_run=false -R <repo>` を使う。注入値が空文字の場合も `auth` とし、`gh` へ切り替えない。
 - ブランチ: トークンがあれば `GET /repos/<owner>/<repo>/git/matching-refs/heads/release/` と、返った SHA ごとの `GET /repos/<owner>/<repo>/commits/<sha>` を同じトークンで呼ぶ。未設定時は従来の `gh api` で同じ情報を得る。`develop`、`--no-deploy`、公開切り替え以外のコマンドでは取得しない。
 - 両経路で `refs/heads/release/` の接頭辞、SHA、`commit.committer.date` の ISO 日時を検証し、既存の `{name, committedAt}[]` を返す。取得日時や author の日時は使わない。空配列は有効で、`latestReleaseBranch` が未選択を返す。検証失敗・一部取得失敗時は部分的な一覧を採用せず失敗する。
 - 最新の判定は既存どおり、先頭コミットの committer 日時、同時刻は名前の降順とする。参照更新時刻を取得する設計には変えない。取得後の参照削除などによる dispatch の失敗は保存済みの失敗として扱う。
@@ -712,7 +759,7 @@ export type SurveyRemote = {
 
 #### remote.ts の追加契約
 
-`SurveyRemote` のメソッドと戻り値は変更しない。`listReleaseBranches()` と `startDeploy(ref)` の内部経路、R2 呼び出しの子プロセス環境だけを変更する。
+`SurveyRemote` に `deployToken?: string` を注入し、`startDeploy(ref)` は token/204 または gh route を返す。`remote.ts` は token を環境から読み取らず、R2 呼び出しの子プロセス環境からは引き続き除去する。
 
 `SurveyRemoteOptions` は既存の項目に次を追加する。
 
@@ -723,18 +770,52 @@ export type SurveyRemoteOptions = {
   bucketTemplatePath?: string
   accountId?: string
   env?: NodeJS.ProcessEnv
+  deployToken?: string
   fetch?: typeof globalThis.fetch
 }
 ```
 
-- `env` の既定値は `process.env` のスナップショット、`fetch` の既定値は Node 22 の標準実装。トークンはそのスナップショットの `SURVEY_DEPLOY_TOKEN` だけから取得する。
-- `remote.ts` は任意の `run` 呼び出しへ渡す子プロセス環境をスナップショットから組み立てる際、`SURVEY_DEPLOY_TOKEN` を除去する。偽の `RunCommand` に渡る `options.env` にもトークンを含めない。
-- CLI はアカウントの決定後に `createSurveyRemote({repo, accountId, env})` を呼ぶ。テストでは `createRemote` を差し込み、渡した ID と順序を検査する。既存の `remote` 注入も維持し、その場合もアカウントの前処理と記録の制御を省かない。
+- `deployToken` は CLI が解決して注入する。`remote.ts` は環境からトークンを読まない。`env` の既定値は `process.env` のスナップショット、`fetch` は Node 22 の標準実装。
+- `remote.ts` は任意の `run` 呼び出しへ渡す子プロセス環境から `SURVEY_DEPLOY_TOKEN` を除去する。偽の `RunCommand` に渡る `options.env` にも含めない。
+- CLI はアカウントの決定後に `createSurveyRemote({repo, accountId, deployToken, env})` を呼ぶ。テストでは `createRemote` を差し込み、渡した ID と順序を検査する。既存の `remote` 注入も維持し、その場合もアカウントの前処理と記録の制御を省かない。
 - `RunCommand` と `CommandRunOptions` は変更しない。既存の第 4 引数 `options.env` を利用し、R2 の get・put の両方へ `{...env, CLOUDFLARE_ACCOUNT_ID: accountId}` を渡す。`runLocal` は指定環境で置き換えるため、ID だけの環境を渡さない。
 - `runLocal` を名前付きで公開し、`account.ts` の既定の実行にも使う。`remote.ts` から `account.ts` への依存は作らない。
-- `runLocal` は `options.env` が無い場合にも、子プロセス環境から `SURVEY_DEPLOY_TOKEN` をもう一度除去する。これにより `gh`・`git`・wrangler R2 呼び出し・`account.ts` の `wrangler whoami` のいずれもトークンを継承しない。
+- `runLocal` と account の実行環境は `SURVEY_DEPLOY_TOKEN` を子プロセスへ継承しない。
 - `GITHUB_TOKEN`・`GH_TOKEN` の既存の扱いは維持するが、それらを専用トークンの代用として検出しない。
 - `RemoteErrorKind` は現在の実装の `auth | unavailable | parse | no-environment` を維持する。HTTP のための種類は増やさず、既存の `no-environment` も削除しない。
+
+#### deploy-token.ts
+
+| Field        | Detail                                                                     |
+| ------------ | -------------------------------------------------------------------------- |
+| Intent       | 再配備トークンの取得元選択・検証と、条件を満たした後の安全な保存を担当する |
+| Requirements | 11.6, 13.1–13.21                                                           |
+
+```typescript
+export type ResolvedDeployToken = {
+  token: string
+  source: "env" | "file"
+  pendingSave: boolean
+}
+export type DeployTokenErrorKind = "invalid-token" | "storage-read" | "storage-write"
+export class DeployTokenError extends Error { readonly kind: DeployTokenErrorKind }
+export type SurveyDeployTokenService = {
+  resolveToken(options: { checkWritable: boolean }): Promise<ResolvedDeployToken | undefined>
+  persistToken(token: ResolvedDeployToken | undefined): Promise<void>
+}
+export const createSurveyDeployTokenService = (options: {
+  root?: string; env?: NodeJS.ProcessEnv; readEnvLine?: typeof readEnvLine;
+  checkEnvLineWritable?: typeof checkEnvLineWritable; writeEnvLine?: typeof writeEnvLine;
+  writeStderr?: (text: string) => void
+}): SurveyDeployTokenService
+```
+
+- 環境変数が `undefined` でなければ env source を選ぶ。未設定時だけ非空ファイル値を使い、無い・空なら undefined（gh route）とする。env の空文字は env source のままとする。
+- `.dev.vars` の対象行は常に読み検証する。無効・重複・安全に読めない状態は、env がある場合も含めて先に失敗する。
+- token validator は外側空白と対応する引用符一組を除いた値で引用符、改行（CR/LF/U+2028/U+2029）、C0・DEL・C1 を拒否する。env 値自体は trim しない。
+- `pendingSave` は resolve 時点で env が非空かつ対象行が無い場合だけ固定する。`checkWritable` かつ pendingSave の場合に限り書き込み可否を事前確認する。
+- `persistToken` は env source かつ pendingSave の場合だけ append-if-absent を行う。成功時だけ `再配備トークンを .dev.vars に記録しました。\n` を stderr に書く。失敗時は通知せず storage-write とする。
+- `account.ts` の行 IO のみを依存として使う。`account.ts` はこの module を import せず、`remote.ts` はどちらも import しない。
 
 #### account.ts
 
@@ -779,15 +860,17 @@ export class AccountError extends Error {
 - 指定が無ければ `wrangler whoami --json` を捕捉して実行する。`loggedIn` が真で、`accounts` が ID と名前を持つ配列であることを確認する。ID・名前以外のアカウント属性や `authType` は使わない。`loggedIn: false`（未ログイン）は `RemoteError("auth")`、一覧取得の非ゼロ終了・不正 JSON・候補なし・不正なアカウント情報など他の失敗は `RemoteError("unavailable")` とする。未ログインは要件 1.9 に従い認証と利用不能を区別する。
 - 候補が一つなら自動使用し、複数なら端末で選ぶ。自動使用だけではファイルに記録しない。対話で選んだ場合は `source: "prompt"` として記録待ちにし、返す前に記録先の書き込み可否を確認する。既存ファイルならファイルの `W_OK` に加えて親ディレクトリの `W_OK|X_OK`（一時ファイルを作って置換するため）、未作成なら親ディレクトリの `W_OK|X_OK` を確認し、失敗時は `AccountError("storage-write")` として何も変更しない。この確認は `resolveAccount({ checkWritable })` の指定で行い、CLI は dry-run のときだけ `checkWritable: false` を渡す（dry-run は記録しないため、書けない環境でも dry-run は通す。要件 12.12）。
 - `persistAccount` は `source: "prompt"` だけを書き、環境変数・既存行・単一候補の使用では何もしない。呼ぶかどうかと呼ぶ時点は CLI が制御し、dry-run・拒否・外部操作失敗では呼ばない。
-- 依存として実行関数、環境変数、作業ツリーのルート、`readAccountLine`・`writeAccountLine`、選択関数を差し込める。既定のルートは実行モジュールが属する作業ツリーのリポジトリ直下とする。共通の Git 管理ディレクトリや別の作業ツリーを探さない。
+- 依存として実行関数、環境変数、作業ツリーのルート、`readEnvLine`・`checkEnvLineWritable`・`writeEnvLine`、選択関数を差し込める。アカウント用のキーと値検証器は account.ts の定数を既定とする。既定のルートは実行モジュールが属する作業ツリーのリポジトリ直下とする。共通の Git 管理ディレクトリや別の作業ツリーを探さない。
 
 ##### 対象行の読み書き
 
+共有 `.dev.vars` 行 IO は `readEnvLine(rule, root?)`（行なしは `undefined`、空値は `""`）、`checkEnvLineWritable(root?)`、`writeEnvLine(rule, value, {mode:"upsert"|"append-if-absent", root?})`（`"written"|"present"`）を公開する。rule は `CLOUDFLARE_ACCOUNT_ID` または `SURVEY_DEPLOY_TOKEN` と値検証器を持つ。旧い名前（`readAccountLine`・`writeAccountLine`）の wrapper は作らない。snapshot・競合検出・`O_NOFOLLOW`・atomic replace を共有し、所有する書き込みの後は CLI がコミットした内容と identity から期待 snapshot を更新する。opaque な他行・バイト列を保持する。temp は存在中ずっと 0600 とし、既存 mode は held handle 経由で replace 後に適用する。
+
 - ID の形式は空白・改行を含まない 32 桁の十六進数として検証する。対象行は `CLOUDFLARE_ACCOUNT_ID=` の代入だけとし、値の外側の空白と対応する引用符は除けるが、変数展開やコード実行は行わない。空の代入は未指定として扱い、重複した代入は拒否する。
-- `.dev.vars` 全体を文字列化して dotenv・JSON・シェルで解析しない。`readAccountLine` は対象キーの行だけを抽出・解釈する。行を探すための走査と、更新時にほかのバイト列をそのまま保持する処理を、ほかの設定値の読み取り・利用から分離する。
+- `.dev.vars` 全体を文字列化して dotenv・JSON・シェルで解析しない。`readEnvLine` は対象キーの行だけを抽出・解釈する。行を探すための走査と、更新時にほかのバイト列をそのまま保持する処理を、ほかの設定値の読み取り・利用から分離する。
 - 書き込む行は `CLOUDFLARE_ACCOUNT_ID='<id>'` とし、`config/.dev.vars.template` の `KEY='値'` 規約に合わせる。読み取り側は引用符付き・引用符なしの値を受け付ける。
-- `writeAccountLine` は対象の代入行だけを置換し、無ければ一行追加する。ほかの行の内容・順序・改行を保持する。ID を記録した通知は `Cloudflare アカウント ID を .dev.vars に記録しました。` の固定文で stderr に出す。
-- 新規ファイルは排他的に `0600` で作成する。既存ファイルは置換前に `fs.access W_OK` で書き込み可能か確認し、親ディレクトリも `W_OK|X_OK` を確認する。不可なら `storage-write` で失敗する（chmod も rename もしない）。置換ファイルは既存ファイルと同じ mode（決して広げない）とし、可能なら同じ owner とする。シンボリックリンクはたどらない。
+- `writeEnvLine` は対象の代入行だけを置換し、無ければ一行追加する。ほかの行の内容・順序・改行を保持する。ID を記録した通知は `Cloudflare アカウント ID を .dev.vars に記録しました。` の固定文で stderr に出す。
+- 新規ファイルは排他的に `0600` で作成する。既存ファイルは置換前に `fs.access W_OK` で書き込み可能か確認し、親ディレクトリも `W_OK|X_OK` を確認する。不可なら `storage-write` で失敗する（chmod も rename もしない）。一時ファイルは存在中ずっと 0600 とする。rename 後、保持した file handle から既存 mode（決して広げない）を適用し、可能なら同じ owner を保つ。シンボリックリンクはたどらない。
 - 更新は同じディレクトリの制限された一時ファイルを使い、成功時に置換する。失敗時は一時ファイルを除去する。
 - 同じ作業ツリーでのコマンドと `.dev.vars` の編集は直列実行を前提とする。記録直前に読み直して対象行と元ファイルの変更を確認し、選択中に変更されていたら上書きせず `storage-write` とする。外部操作後の記録失敗も `storage-write` とし、その操作が完了したことを固定文で示す。
 
@@ -827,23 +910,23 @@ export const chooseAccount: (
 
 ## Data Models
 
-読むのは `survey-results-aggregation` の `SurveyIndex`・`SurveyResult`・`SurveyVisibility`、書くのは `SurveyVisibility`（`{ schemaVersion, visible }`）と `SurveyConfig` だけである。下書きは `id` が任意で、アンケート全体の題・説明と `opensAt` を持たず、`closesAt` は `YYYY-MM-DD`。`id` が無ければ新規、あれば既存設定の更新である。日付は実在性を検証して日本時間 0 時の ISO 8601 に直す。
+読むのは `survey-results-aggregation` の `SurveyIndex`・`SurveyResult`・`SurveyVisibility`、書くのは `SurveyVisibility`（`{ schemaVersion, visible }`）・`SurveyConfig` と、要件 13 の単一 `.dev.vars` token 行だけである。下書きは `id` が任意で、アンケート全体の題・説明と `opensAt` を持たず、`closesAt` は `YYYY-MM-DD`。`id` が無ければ新規、あれば既存設定の更新である。日付は実在性を検証して日本時間 0 時の ISO 8601 に直す。
 
 ## Error Handling
 
 ### Error Strategy
 
-- 引数の誤りは、ファイル・端末・外部サービスへアクセスする前に失敗させる。以後は、アカウントの決定 → 設定と対象 R2 の読み取り・検証 → 操作可否と必要な起動先の決定 → 変更 → 配備 → アカウントの記録の順に進める。
+- 引数の誤りは、ファイル・端末・外部サービスへアクセスする前に失敗させる。以後は、アカウントの決定 → 配備する publish/unpublish ならトークン解決（保存可否確認は dry-run 以外だけ） → remote 作成 → 設定と対象 R2 の読み取り・検証 → 操作可否と必要な起動先の決定 → 変更 → 配備 → アカウント記録 → 条件を満たすトークン記録の順に進める。
 - 指定 ID の有効性は `whoami` の一覧だけで判断せず、その ID を子プロセス環境へ渡した対象 R2 の読み取りで確認する。既存のキー不存在だけは空の目録として扱い、アカウント・バケット・権限の失敗をキー不存在に変換しない。
 - 記録待ちの ID は外部操作がすべて成功するまで保存しない。`add` の設定書き込みも、この前処理を通過してから行う。
 - `publish`・`unpublish` は配備先を可視フラグの書き換え前に決める。本番の一覧取得失敗・リリースなしでは何も変更しない。フラグ保存後の配備失敗では `auth` とほかの分類を保ち、保存済みで再実行できる旨を同じ一行に含める。
-- トークンが無い場合も同じ順序を使う。本番では `gh api` の認証失敗が変更前に起こり、develop ではフラグ保存後の `gh workflow run` で認証失敗が起こりうる。
+- gh route も同じ順序を使う。本番では `gh api` の認証失敗が変更前に起こり、develop ではフラグ保存後の `gh workflow run` で認証失敗が起こりうる。
 
 ### Error Categories and Responses
 
 - 利用者の誤り: `usage`（引数）、`invalid`（下書き・設定）、`not-found`（識別子）、`refused`（段階の規則。結果を失う・公開できる結果が無い）。
-- 外部: `auth`（トークン・gh・wrangler の認証または権限）、`unavailable`（サービス・アカウント一覧・ブランチ一覧の利用不能）、`invalid`（`RemoteError("parse")` の応答検証失敗）、`no-release`（本番の起動先なし）。フラグ保存後は認証失敗を `auth`、ほかの配備失敗を `deploy` とし、保存済みと再実行を示す。既存の `no-environment` は維持する。
-- アカウントの中止・非対話・不正指定・記録失敗は `AccountError` で扱う。`RemoteErrorKind` は増やさない。CLI は既知の種類だけを固定文へ変換し、任意の `error.message` を結果に採用しない。
+- 外部: `auth`（token・gh・wrangler の認証または権限）、`unavailable`（サービス・アカウント一覧・ブランチ一覧・token 設定読取の利用不能）、`invalid`（応答検証または token 指定の不正）、`no-release`（本番の起動先なし）。フラグ保存後は配備起動失敗を既存分類へ写像する。token の invalid-token・storage-read・storage-write はそれぞれ固定 invalid/unavailable 行へ写像し、保存後の storage-write は配備失敗の mapping を通さない。既存の `no-environment` は維持する。
+- アカウントの中止・非対話・不正指定・記録失敗は `AccountError`、token の invalid-token・storage-read・storage-write は `DeployTokenError` で扱う。`RemoteErrorKind` は増やさない。CLI は既知の種類だけを固定文へ変換し、任意の `error.message` を結果に採用しない。
 - すべて終了コード 1 で、先頭が `error:`。成功は 0。
 
 ### 追加・更新する固定の結果行
@@ -867,6 +950,12 @@ export const chooseAccount: (
 
 可視フラグが既に望む状態の場合も、配備失敗の行の「保存済み」は現在の状態が保存されていることを示す。ID 記録失敗で、完了した外部操作を取り消したと誤認させない。
 
+- 再配備トークン固定行（値と reason を含めない）:
+  - invalid: `error: invalid: 再配備トークンの指定が正しくありません。SURVEY_DEPLOY_TOKEN の値と .dev.vars の対象行を確認してください。`
+  - storage-read: `error: unavailable: 再配備トークンの設定を安全に確認できません。.dev.vars の読み取り権限と対象行を確認してください。`
+  - resolve-time storage-write: `error: unavailable: 再配備トークンを .dev.vars に記録できません。書き込み権限と対象行を確認してください。`
+  - post-operation storage-write: `error: unavailable: 操作と再配備の起動要求は完了しましたが、再配備トークンを .dev.vars に記録できません。書き込み権限と対象行を確認し、必要なら SURVEY_DEPLOY_TOKEN を手動で設定してください。保存のための再配備は不要です。`
+
 ### Monitoring
 
 - 追加の記録は持たない。結果の行が運用の記録で、`survey-run` skill がそれを利用者に伝える。
@@ -885,7 +974,7 @@ export const chooseAccount: (
 
 - **config**: 新しい下書きの登録・更新・開始日時の保持・変更なし・容量超過（8.1, 8.4–8.7）、旧形式の下書き（`legacy-title.json`）が `invalid`（8.3）、題・説明を含まない出力（8.2）。
 - **remote**: 偽の `RunCommand` で、`wrangler r2 object` と `gh workflow run`・`gh api` の引数の配列を確かめる（5.1, 4.1, 4.2, 5.3）。可視フラグを書くキーが `visibility/<id>.json` だけであること（4.9）。「キーが無い」と認証の失敗と利用不可の分類、標準エラーと本文が例外に載らないこと（1.5, 1.9）。`develop` のバケット名に `-develop` が付くこと。D1 の呼び出しが無いこと（6.2, 10.2）。形式が不正な目録が `parse` になること（3.13, 10.4）。可視フラグが無い・公開・非公開・不正の 4 通りが `hidden`・`visible`・`hidden`・`invalid` になること（3.7, 3.8, 3.15）。
-- **cli**（偽の `SurveyRemote`）: `status` の表と使用量・アンケートなし・目録の失敗・不正な可視フラグの行に `!invalid-visibility` が付いて段階が `hidden` であること（3.1, 3.11–3.15）、`publish`・`unpublish` の成功・拒否（`upcoming`・`active`・`closed`・`empty`）・識別子なし・結果の検証失敗・目録と一致しない結果での `publish` の `invalid`・壊れた結果での `unpublish`・不正な可視フラグでの `publish`・`unpublish` の上書き・既に望む状態で配備だけ・`--no-deploy`・`--dry-run`・本番のブランチが無いときに何も書かないこと・配備の失敗後の文言（4.1–4.11, 5.1–5.9）、`prune` の除去・残す・両環境・片方の目録の失敗で何も変えない・全除去で変数を削除・`nothing to remove`・`kept` の行の案内（6.1–6.9, 2.3）、`remove` の開始前・開催中・終了済み（集計済みと未集計）・設定に無い・目録の失敗（7.1–7.8）、すべての失敗の行に入力の本文や外部の文言が出ないこと（1.3–1.5, 8.8）。
+- **cli**（偽の `SurveyRemote`）: `status` の表と使用量・アンケートなし・目録の失敗・不正な可視フラグの行に `!invalid-visibility` が付いて段階が `hidden` であること（3.1, 3.11–3.15）、`publish`・`unpublish` の成功・拒否（`upcoming`・`active`・`closed`・`empty`）・識別子なし・結果の検証失敗・目録と一致しない結果での `publish` の `invalid`・壊れた結果での `unpublish`・不正な可視フラグでの `publish`・`unpublish` の上書き・既に望む状態で配備だけ・`--no-deploy`・`--dry-run`・本番のブランチが無いときに何も書かないこと・配備の失敗後の文言（4.1–4.11, 5.1–5.9）、`prune` の除去・残す・両環境・片方の目録の失敗で何も変えない・全除去で変数を削除・`nothing to remove`・`kept` の行の案内（6.1–6.9, 2.3）、`remove` の開始前・開催中・終了済み（集計済みと未集計）・設定に無い・目録の失敗（7.1–7.8）、すべての失敗の行に入力の本文や外部の文言が出ないこと（1.3–1.5, 8.8）。dry-run 本番でもトークン経路の一覧取得を使い、保存しない（配備する publish/unpublish の本番 dry-run は、注入した deployToken で `listReleaseBranches` を呼び、書き込み可否確認と `persistToken` を呼ばないことを確かめる。環境変数のトークンが不正なら固定の invalid 行で失敗する。develop の dry-run は一覧を読まないため、解決の有無を問わない）。
 - **固定データ**: `tests/fixtures/survey-operation/drafts/` の `without-id.json`・`with-id.json` が現行の設定の形式で検証に通り、`legacy-title.json` が通らないこと（8.1–8.3）。
 - **固定文**: `tests/unit/hack/survey-cli/cli.test.ts` の配備失敗旧文言の完全一致を新しい文言へ更新し、認証固定文の完全一致テストを追加する。
 
@@ -893,28 +982,39 @@ export const chooseAccount: (
 
 通常のテストは `tests/unit/hack/survey-cli/` に置き、実ネットワーク・実際の gh・wrangler を一切呼ばない。`RunCommand`・`fetch`・設定行の読み書き・prompt・TTY を差し込み、呼び出し順と未呼び出しも検証する。
 
-| 要件  | 検証内容                                                                                                                                                                                                                                                                                                                                                          |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 11.1  | POST の URL・Authorization・本文・ref を確認し、204 を本文解析なしで成功とする                                                                                                                                                                                                                                                                                    |
-| 11.2  | 未設定時だけ従来の gh workflow run と引数を使う                                                                                                                                                                                                                                                                                                                   |
-| 11.3  | GET・POST の 401/403/404 と空の専用トークンで gh に切り替えない。変更前と保存後の固定行を区別する                                                                                                                                                                                                                                                                 |
-| 11.4  | トークンなし・gh 未認証で、本番の一覧取得前後と develop の dispatch 時の順序を確認する                                                                                                                                                                                                                                                                            |
-| 11.5  | 両経路の develop・最新 release・空一覧・取得失敗・同時刻、repo 指定、no-deploy、dry-run を検証する                                                                                                                                                                                                                                                                |
-| 11.6  | 偽の RunCommand で記録した全 invocation の `options.env`（存在時）にトークンが無いことを確認する。実際の子プロセスで `node -e 'console.log(JSON.stringify(process.env.SURVEY_DEPLOY_TOKEN ?? null))'` を `options.env` あり・なしで実行し、継承されないことを gh・git・wrangler（whoami を含む）で確認する。応答・例外・結果・dry-run・ファイルにも秘密を残さない |
-| 11.7  | トークンで呼ぶのは dispatch・matching-refs・必要なコミット取得だけ。設定操作は引き続き gh である                                                                                                                                                                                                                                                                  |
-| 11.8  | Git の呼び出しを既存の origin 取得だけに限定し、branch・checkout・switch・push が無い                                                                                                                                                                                                                                                                             |
-| 12.1  | 六つのコマンドでアカウント決定が最初の変更より前。add の目録失敗でも設定を書かない                                                                                                                                                                                                                                                                                |
-| 12.2  | 環境変数が設定行・一覧より優先し、ファイル読み取り・whoami・prompt を呼ばない                                                                                                                                                                                                                                                                                     |
-| 12.3  | 設定行が一覧より優先し、実行した作業ツリーのパスを使う。repo 指定でも変わらない                                                                                                                                                                                                                                                                                   |
-| 12.4  | 秘密を含む不透明な行を保持し、対象行以外を設定として解釈・利用・表示しない                                                                                                                                                                                                                                                                                        |
-| 12.5  | 一候補なら質問しない。自動使用だけでは記録しない                                                                                                                                                                                                                                                                                                                  |
-| 12.6  | 複数候補で両方 TTY のとき、名前と ID を表示し選んだ ID を返す                                                                                                                                                                                                                                                                                                     |
-| 12.7  | 選択時に記録先の書き込み可否を確認し、外部操作成功後だけ対象行を更新・追加する。新規 0600、既存権限を拡大せず、ほかのバイト列を保持し stderr に通知する。resolve 時に書き込み不能なら何も変更しない                                                                                                                                                               |
-| 12.8  | stdin/stdout の TTY の四つの組み合わせで、両方真以外は質問・書き込みなしの固定行                                                                                                                                                                                                                                                                                  |
-| 12.9  | Ctrl-C・EOF・空・文字列・範囲外で一度だけ失敗。whoami 未ログインは `auth`、非ゼロ・不正 JSON・候補なし・不正アカウントは `unavailable`。読み取り失敗と書き込み事前確認失敗を別の固定行にし、書き込み不能なら何も変更しない                                                                                                                                        |
-| 12.10 | 質問・一覧・記録通知は stderr に出る。status 以外の結果は従来どおり固定の一行（成功は stdout、失敗は stderr）で、status は既存の表を維持する                                                                                                                                                                                                                      |
-| 12.11 | 全 R2 子プロセスへの ID と既存環境の引き継ぎを検証する。指定 ID での読み取り・書き込み失敗、配備失敗で ID を記録しない                                                                                                                                                                                                                                            |
-| 12.12 | dry-run でも質問と検証を行うが、設定・R2・dev.vars を書かず、POST も gh workflow run も呼ばない                                                                                                                                                                                                                                                                   |
+| 要件  | 検証内容                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 11.1  | POST の URL・Authorization・本文・ref を確認し、204 を本文解析なしで成功とする                                                                                                                                                                                                                                                                                                                                           |
+| 11.2  | 未設定時だけ従来の gh workflow run と引数を使う                                                                                                                                                                                                                                                                                                                                                                          |
+| 11.3  | GET・POST の 401/403/404 と空の専用トークンで gh に切り替えない。変更前と保存後の固定行を区別する                                                                                                                                                                                                                                                                                                                        |
+| 11.4  | トークンなし・gh 未認証で、本番の一覧取得前後と develop の dispatch 時の順序を確認する                                                                                                                                                                                                                                                                                                                                   |
+| 11.5  | 両経路の develop・最新 release・空一覧・取得失敗・同時刻、repo 指定、no-deploy、dry-run を検証する                                                                                                                                                                                                                                                                                                                       |
+| 11.6  | 偽の RunCommand で記録した全 invocation の `options.env`（存在時）にトークンが無いことを確認する。実際の子プロセスで `node -e 'console.log(JSON.stringify(process.env.SURVEY_DEPLOY_TOKEN ?? null))'` を `options.env` あり・なしで実行し、継承されないことを gh・git・wrangler（whoami を含む）で確認する。応答・例外・結果・dry-run・子プロセス環境に秘密を漏らさず、永続保存は許可された `.dev.vars` 対象行だけとする |
+| 11.7  | トークンで呼ぶのは dispatch・matching-refs・必要なコミット取得だけ。設定操作は引き続き gh である                                                                                                                                                                                                                                                                                                                         |
+| 11.8  | Git の呼び出しを既存の origin 取得だけに限定し、branch・checkout・switch・push が無い                                                                                                                                                                                                                                                                                                                                    |
+| 12.1  | 六つのコマンドでアカウント決定が最初の変更より前。add の目録失敗でも設定を書かない                                                                                                                                                                                                                                                                                                                                       |
+| 12.2  | 環境変数が設定行・一覧より優先し、ファイル読み取り・whoami・prompt を呼ばない                                                                                                                                                                                                                                                                                                                                            |
+| 12.3  | 設定行が一覧より優先し、実行した作業ツリーのパスを使う。repo 指定でも変わらない                                                                                                                                                                                                                                                                                                                                          |
+| 12.4  | 秘密を含む不透明な行を保持し、対象行以外を設定として解釈・利用・表示しない                                                                                                                                                                                                                                                                                                                                               |
+| 12.5  | 一候補なら質問しない。自動使用だけでは記録しない                                                                                                                                                                                                                                                                                                                                                                         |
+| 12.6  | 複数候補で両方 TTY のとき、名前と ID を表示し選んだ ID を返す                                                                                                                                                                                                                                                                                                                                                            |
+| 12.7  | 選択時に記録先の書き込み可否を確認し、外部操作成功後だけ対象行を更新・追加する。新規 0600、既存権限を拡大せず、ほかのバイト列を保持し stderr に通知する。resolve 時に書き込み不能なら何も変更しない                                                                                                                                                                                                                      |
+| 12.8  | stdin/stdout の TTY の四つの組み合わせで、両方真以外は質問・書き込みなしの固定行                                                                                                                                                                                                                                                                                                                                         |
+| 12.9  | Ctrl-C・EOF・空・文字列・範囲外で一度だけ失敗。whoami 未ログインは `auth`、非ゼロ・不正 JSON・候補なし・不正アカウントは `unavailable`。読み取り失敗と書き込み事前確認失敗を別の固定行にし、書き込み不能なら何も変更しない                                                                                                                                                                                               |
+| 12.10 | 質問・一覧・記録通知は stderr に出る。status 以外の結果は従来どおり固定の一行（成功は stdout、失敗は stderr）で、status は既存の表を維持する                                                                                                                                                                                                                                                                             |
+| 12.11 | 全 R2 子プロセスへの ID と既存環境の引き継ぎを検証する。指定 ID での読み取り・書き込み失敗、配備失敗で ID を記録しない                                                                                                                                                                                                                                                                                                   |
+| 12.12 | dry-run でも質問と検証を行うが、設定・R2・dev.vars を書かず、POST も gh workflow run も呼ばない                                                                                                                                                                                                                                                                                                                          |
+
+| 13.1 | env → file → gh の source 優先順位、環境変数の空文字の source と未設定時の file/gh 分岐を確認する |
+| 13.2 | 空 env token は認証が必要な時点まで保持し、file/gh へ切り替えない |
+| 13.3 | file 無し・対象行なし・空行を undefined とし、空行は環境変数が未設定なら未設定として扱い gh route になる |
+| 13.4 | 値の外側空白と一組の quote 処理、展開なし、CR/LF/U+2028/U+2029・C0・DEL・C1・引用符を検査する |
+| 13.5–13.7 | duplicate/unsafe/unreadable を設定変更前に固定 invalid/storage-read へ分類し、別 source へ fallback しない |
+| 13.8–13.11 | env 由来・対象行なし・HTTP 204 のみ保存。既存行・gh route・失敗・dry-run・no-deploy では保存も writability check もしない |
+| 13.12–13.17 | byte-preserving append、区切り改行、0600 新規、既存 mode、O_NOFOLLOW、競合検出、一時ファイル権限と除去を確認する |
+| 13.18–13.20 | 成功通知は値なし stderr、post-operation 保存失敗は固定 unavailable/exit 1、rollback/再 dispatch が無い |
+| 13.21 | account → token の保存順、CLI 自身の最初の write 後に snapshot を更新し外部変更だけを競合とする |
+| 13.22 | `MANAGED_ELSEWHERE` が未管理警告を抑止し、`pickSecrets` が `SURVEY_DEPLOY_TOKEN` を選ばない |
 
 - HTTP の通信例外・タイムアウト・リダイレクト・404・422・429・5xx、GET の不正 JSON・形・日時、POST の契約外成功を分類する。トークン経路の `repos/<repo>/…` GET/POST の 401/403/404 は `auth`、その他の非成功と通信エラーは `unavailable`。応答本文と元の例外を結果に含めない。
 - アカウント選択後に対象 ID で R2 が使えない場合、業務上の拒否、リリースなし、設定の gh 書き込み失敗、配備失敗の各場合に `.dev.vars` が未変更であることを確認する。
@@ -940,9 +1040,10 @@ export const chooseAccount: (
 
 ## Security Considerations
 
-- `SURVEY_DEPLOY_TOKEN` はプロセス環境から HTTP の Authorization へだけ渡す。`remote.ts` が全 `run` 呼び出し用環境から除去し、`runLocal` も `options.env` が無い場合に再度除去する。結果・例外・ログ・dry-run・コマンド引数・ファイルにも残さない。HTTP の応答本文や元の例外も出さない（1.5, 11.6）。
+- `SURVEY_DEPLOY_TOKEN` は HTTP Authorization にだけ渡し、結果・例外・ログ・dry-run・コマンド引数・子プロセス環境には出さない。唯一の永続保存先は要件 13 の `.dev.vars` 対象単一行であり、env 由来かつ dispatch 204 受理の場合だけ保存する。response body と元例外は出さない（1.5, 11.6, 13）。
+- `.dev.vars` の PAT は平文であり、ファイルアクセス権を持つ利用者やバックアップ等から読まれるリスクを伴う。新規ファイルを 0600 で作り、既存の権限は広げず、Git 管理対象外を維持する。保存に使う一時ファイルは存在中ずっと 0600 とし、成功・失敗のどちらでも除去する。
 - トークンは対象リポジトリの `Actions: Read and write` と、起動先取得用の `Contents: Read` に限定する。設定変更に使わず、CI の設定・可視状態への書き込み権限は増やさない（1.8）。
-- `.dev.vars` から解釈するのは `CLOUDFLARE_ACCOUNT_ID` の行だけとする。ほかの行を環境へ展開したり、表示・例外に含めたりしない。更新時はほかの行を不透明なバイト列として保持し、置換前に `fs.access W_OK` を確認して既存の mode・可能な限り owner を保つ。同じディレクトリの制限付き一時ファイルを失敗時に除去し、新規ファイルは排他的に `0600` で作成する。
+- `.dev.vars` から解釈するのは `CLOUDFLARE_ACCOUNT_ID` と `SURVEY_DEPLOY_TOKEN` の対象行だけとする。ほかの行を環境へ展開したり、表示・例外に含めたりしない。更新時はほかの行を不透明なバイト列として保持し、置換前に `fs.access W_OK` を確認して既存の mode・可能な限り owner を保つ。同じディレクトリの制限付き一時ファイルを失敗時に除去し、新規ファイルは排他的に `0600` で作成する。
 - アカウント ID と名前は秘密ではなく、選択のため stderr に表示できる。ただし名前の制御文字を除去する。トークン・メールアドレス・whoami の応答全体は表示しない。
 - 記録先は実行した作業ツリーだけとし、別の作業ツリーや Git 共通ディレクトリへ秘密を含むファイルをコピーしない。
 - 結果の行に出すのは、検証済みの識別子・段階・環境・数値・日時・固定の文言だけ。設定の本文、回答、外部コマンドの標準エラーを出さない（1.5）。
@@ -1023,9 +1124,9 @@ export const chooseAccount: (
 - `publish`・`unpublish` は不正な可視フラグを理由に拒否しない。「既に望む状態」とも見なさず、望む状態で上書きする。`unpublish` は不正な可視フラグを直す手段になる（ビルドが失敗しているときの復旧に使える）。
 - 公開かどうかの判定は `isVisible`、結果と目録の一致の判定は `resultMatchesIndexEntry`（どちらも `survey-results-aggregation` の純粋な関数。上流の約束）を使い、独自に書かない。`publish` は結果の形式の検証に加えて、結果が目録の記録（識別子・開始日時・終了日時）と一致することを確かめ、食い違えば `error: invalid` で公開しない。
 
-### Decision 15: 再配備専用の環境変数は `SURVEY_DEPLOY_TOKEN`
+### Decision 15: 再配備用の専用キーは `SURVEY_DEPLOY_TOKEN`
 
-- **Rationale**: `GITHUB_TOKEN`・`GH_TOKEN` は gh 自身も読むため、専用トークンの存在と gh の認証状態を区別しにくい。専用名なら「存在すれば REST、失敗時も gh に切り替えない」を明確に実装・検証できる。設定済みの空文字も認証失敗とする。
+- **Rationale**: `GITHUB_TOKEN`・`GH_TOKEN` は gh 自身も読むため、専用トークンの存在と gh の認証状態を区別しにくい。専用名なら取得元を決めて「token route の失敗時も gh に切り替えない」を明確に実装・検証できる。env の空文字も環境変数由来のまま保持し、認証が必要になった時点で失敗させる。
 - **Trade-off**: 設定操作用の gh と再配備用の認証を別々に準備する。対象リポジトリの fine-grained PAT は `Actions: Read and write`、本番の起動先取得を含めるため `Contents: Read` を必要とする。公開設定はローカル資料から確定できないため、非公開でも動く前提を採る。手順書への記載は要件 9.18 の反映内容に従う。
 
 ### Decision 16: HTTP は Node 22 の標準 `fetch` を差し込む
@@ -1053,3 +1154,28 @@ export const chooseAccount: (
 
 - **Rationale**: `account.ts` は決定と対象行の保存、`prompt.ts` は端末だけを担当する。`remote.ts` は決定済み ID とトークン経路を受け持ち、`cli.ts` が順序を制御する。引数は増えないため `args.ts` は変更しない。
 - **Trade-off**: ファイルと依存注入の項目は増えるが、`SurveyRemote` のメソッドと既存の `RunCommand` を変えず、環境・ファイル・端末・HTTP を独立して検証できる。日本語の目的ヘッダーと既存の import 規則を各モジュールに適用する。
+
+### Decision 21: `.dev.vars` の行 IO を account.ts に集約する
+
+- **Rationale**: アカウント行とトークン行に同じ snapshot・競合検出・symlink 防止・atomic replace を使い、opaque なほかのバイト列を保つ。rule と値検証器を受け取る共通 API（`readEnvLine`・`checkEnvLineWritable`・`writeEnvLine`）だけを設け、旧い名前の wrapper は作らない（v2 は未公開で、命名の統一を優先する）。
+- **Trade-off**: temp は存在期間を通じて 0600 とし、既存 mode は replace 後に held handle から適用する。複数のこの CLI 自身の書き込みは snapshot を更新して連続可能にし、外部変更は競合として検出する。
+
+### Decision 22: token の解決・検証・保存は専用 deploy-token.ts に置く
+
+- **Rationale**: source 選択、空値、不正値、事前確認、HTTP 204 後の保存を remote と分離し、CLI が実行順を制御する。account.ts は汎用 IO だけを提供し、remote.ts は account/deploy-token に依存しない。
+- **Trade-off**: `DeployTokenError` は kind のみを message にし、invalid-token・storage-read・storage-write を固定文へ写像する。token の値と詳細理由は診断に含めない。
+
+### Decision 23: remote は CLI 注入の deployToken と dispatch result を受け取る
+
+- **Rationale**: remote が環境変数を直接読むと、保存対象の出所と dispatch の成否を CLI が結び付けられない。`SurveyRemoteOptions.deployToken` に解決済み値を渡し、`startDeploy` は `{route:"token"; status:204}` または `{route:"gh"}` を返す。
+- **Trade-off**: token が空文字でも token route を選び、認証失敗は使用時に起こす。token route の失敗を gh に fallback しない。remote と runLocal は専用 token を子プロセスから引き続き除去する。
+
+### Decision 24: CLI が事前確認・dispatch・保存の順序を決める
+
+- **Rationale**: 引数 → account resolve → 必要な token resolve → remote 作成 → read/validate → operation → account persist → token persist の順にして、操作前の保存可否確認と操作後だけの保存条件を両立する。
+- **Trade-off**: account persist が失敗したら token persist は行わない。token persist の失敗は完了した操作を戻さず、配備失敗へ写像せず、追加 dispatch もしない。dry-run・`--no-deploy` と gh route は保存確認・保存の対象外。
+
+### Decision 25: sync:github から再配備トークンを除外する
+
+- **Rationale**: `SURVEY_DEPLOY_TOKEN` はローカルの配備起動用 PAT であり、GitHub Variables・Secrets・Worker secrets に複製しない。`MANAGED_ELSEWHERE` にだけ加え、Secrets の許可リストには加えない。
+- **Trade-off**: ローテーションは運用者が旧 PAT を失効し、新 PAT を環境変数または `.dev.vars` 行へ設定する。既存行の自動更新・削除は行わない。

@@ -244,6 +244,88 @@
   - _Depends: 6.1_
   - _Requirements: 5.9, 11.1, 11.5, 11.6, 11.8, 12.2, 12.3, 12.6, 12.7, 12.10, 12.12_
 
+- [ ] 7. 再配備トークンの保存と読み込み（要件 13）
+- [x] 7.1 account.ts の共有行 IO を整える
+  - キー別 rule、空行と未設定の区別、O_NOFOLLOW、atomic replace、snapshot 更新、競合検出、mode 維持、append-if-absent を確認するテストを先に書く
+  - `readEnvLine(rule, root?)`、`checkEnvLineWritable(root?)`、`writeEnvLine(rule, value, {mode, root?})` を実装し、read は `undefined`/`""` を区別、write は `"written"`/`"present"` を返す。旧い名前 `readAccountLine`・`writeAccountLine` は残さず、account.ts の service、account.test.ts、cli のテストが参照する箇所を新しい名前へ更新する（振る舞いは変えない）。`createSurveyAccountService` の差し込み先も `readEnvLine`・`writeEnvLine` に合わせる。temp は存在中ずっと 0600、既存 mode は held handle から replace 後に適用する
+  - 完了の状態: `account.test.ts` で空・不在・重複・symlink・競合・不透明な byte 保持・2 回目の自前 write 成功と外部変更検出・新規/既存権限を検証する
+  - _Boundary: account IO_
+  - _Depends: 5.5, 6.1_
+  - _Requirements: 12.4, 12.7, 13.4, 13.5, 13.7, 13.9, 13.12, 13.13, 13.14, 13.15, 13.17, 13.21_
+  - _Estimate: 2h_
+
+- [x] 7.2 deploy-token.ts の resolveToken
+  - env/file/gh の優先順位、空文字と空行の違い、quote/whitespace/control validation、env を trim しないこと、読み取りエラーと invalid 分類、pendingSave 固定、条件付き writability check のテストを先に書く
+  - `SurveyDeployTokenService`・`ResolvedDeployToken`・`DeployTokenError` と `createSurveyDeployTokenService` を追加し、env が定義済みでも file 行を読み検証する
+  - 完了の状態: `deploy-token.test.ts` が取得元・入力検証・storage-read/write・pendingSave と precheck 条件を検証し、message は error kind のみ
+  - _Boundary: deploy-token resolve_
+  - _Depends: 7.1_
+  - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.9, 13.11, 13.16_
+  - _Estimate: 2h_
+
+- [x] 7.3 deploy-token.ts の persistToken と通知
+  - source/env pending 状態、既存行、append-if-absent、success notice と失敗時 notice 無しのテストを先に書く
+  - env 由来で pendingSave の token だけを保存し、保存成功時に指定の固定通知を stderr へ出す
+  - 完了の状態: 保存対象・対象外が網羅され、保存失敗は storage-write で値・reason・通知を出さない
+  - _Boundary: deploy-token persistence_
+  - _Depends: 7.2_
+  - _Requirements: 11.6, 13.8, 13.9, 13.10, 13.12, 13.13, 13.14, 13.15, 13.17, 13.18_
+  - _Estimate: 1h_
+
+- [x] 7.4 remote.ts へ deployToken 注入と startDeploy result を加え、CLI に最小の配線を入れる
+  - injected token で dispatch・branch listing を行うこと、gh route、empty token auth、child env stripping、route result のテストを先に書く。cli.test.ts と remote.test.ts の偽の remote は、新しい `startDeploy` の戻り値の型に合わせて更新する
+  - `SurveyRemoteOptions.deployToken` を導入し、`startDeploy` が `{route:"token", status:204}` または `{route:"gh"}` を返す。remote は環境から token を読まず、branch listing も注入値を使う。cli.ts には最小の配線だけを入れる。環境変数由来の deployToken を createRemote へ一時的に渡し、型検査と token route の動作を保つ（解決・順序・制御は 7.5 で置き換える）
+  - 完了の状態: remote/既存テストで token route の失敗に fallback が無く、`runLocal` を含む子プロセス環境へ token が漏れない。`npm run test:type` と cli・remote の既存テストが通る
+  - _Boundary: remote deploy transport（cli.ts の最小配線と、cli・remote テストの偽の remote の更新を含む）_
+  - _Depends: 5.2, 5.3_
+  - _Requirements: 1.8, 5.9, 11.1, 11.2, 11.3, 11.6, 11.7, 13.2, 13.8, 13.10_
+  - _Estimate: 2h_
+
+- [x] 7.5 cli.ts の解決・保存の順序と dry-run の扱いを接続する
+  - account resolve、配備時の token resolve（dry-run は checkWritable を偽）、remote 注入、dispatch result、account persist、token persist の順と、未呼び出し条件（dry-run の保存、`--no-deploy`、status/add/prune/remove、gh route、rejected dispatch）を検証するテストを先に書く
+  - 7.4 の一時的な配線を resolveToken による流れに置き換える。配備する publish/unpublish は dry-run でも解決して createRemote へ渡し、本番 dry-run の一覧取得に使う。account persist 成功後かつ token/204 の場合だけ token persist を呼ぶ。account persist が失敗したら token persist を呼ばない
+  - 完了の状態: cli/remote テストで上記の順序と未呼び出し条件を検証し、dry-run で書き込み可否確認と保存が行われないこと、`SurveyCliResult` の形を維持することを確認する
+  - _Boundary: cli orchestration_
+  - _Depends: 7.3, 7.4_
+  - _Requirements: 1.8, 5.9, 11.1, 11.2, 11.5, 11.6, 12.4, 13.1, 13.8, 13.9, 13.10, 13.11, 13.16, 13.20, 13.21_
+  - _Estimate: 3h_
+
+- [x] 7.6 cli の再配備トークンの固定行と保存失敗の写像
+  - invalid・storage-read・解決時の storage-write・操作後の保存失敗の固定行を完全一致で検証するテストを先に書く。DeployTokenError の kind から固定行への写像、account 保存失敗が token 保存より先に止めること、保存失敗で rollback・再 dispatch が無いこと、成功通知が結果行と分けて stderr に出ることも確かめる
+  - DeployTokenError の kind を固定行へ写像し、任意の error.message を結果に採用しない。操作後のトークン保存失敗は配備失敗の写像を通さず、終了コード 1 の固定行にする。成功時の通知は stderr に分ける
+  - 完了の状態: 4 種の固定行が完全一致で検証され、保存失敗の行が配備失敗の行と取り違えられず、可視フラグや配備を戻さないことを確認する
+  - _Boundary: cli fixed token lines_
+  - _Depends: 7.5_
+  - _Requirements: 11.6, 13.5, 13.6, 13.7, 13.16, 13.18, 13.19, 13.20, 13.21_
+  - _Estimate: 2h_
+
+- [x] 7.7 (P) sync-github-variables の除外とテスト
+  - `MANAGED_ELSEWHERE` と `pickSecrets` の契約が守られるテストを先に書く
+  - `SURVEY_DEPLOY_TOKEN` を `MANAGED_ELSEWHERE` だけに追加し、GitHub/Worker secret 名には加えない
+  - 完了の状態: `syncGithubVariables.test.ts` で未管理 warning がなく、pickSecrets の対象外を確認する
+  - _Boundary: sync-github-variables.mjs and its unit test_
+  - _Depends: none_
+  - _Requirements: 13.22_
+  - _Estimate: 1h_
+
+- [x] 7.8 (P) docs の token 運用を更新
+  - 手順書の既存禁止文が置換され、DEVELOP.md の 3.2/5.1/6.x と両 skill copy が一致することを検査する
+  - source 優先順位、空/invalid、保存条件、PAT 平文リスク、0600/既存 mode、gitignore、編集/削除、rotation、sync 除外、保存失敗後に再実行不要、placeholder のみを記載する
+  - 完了の状態: `.claude` と `.agents` の skill が byte-identical で、既存の token instruction と Requirement 9.11 の変更範囲を保つ
+  - _Boundary: docs/DEVELOP.md 3.2/5.1/6.x and both survey-run skills_
+  - _Depends: 7.6, 7.7_
+  - _Requirements: 9.11, 9.18, 11.6, 13.1, 13.2, 13.3, 13.8, 13.9, 13.10, 13.11, 13.13, 13.14, 13.19, 13.20, 13.22_
+  - _Estimate: 2h_
+
+- [x] 7.9 回帰・秘密非漏えい・設計整合性を検証する
+  - format、requirement traceability、no-leak、fixed lines、file mode/snapshot、文書一致の検査手順を先に確定する
+  - 全 unit regression と型・import・format 検証、偽トークンによる出力/例外/child env/file scan、設計・要件・実装・docs の照合を行う。4.2 と 6.2 の実機確認は運用者タスクのままにする
+  - 完了の状態: 全自動検証結果が記録され、実機確認 4.2・6.2 は運用者が確認するまで未完了のままである
+  - _Boundary: full regression and design alignment_
+  - _Depends: 7.5, 7.6, 7.7, 7.8_
+  - _Requirements: 1.8, 5.9, 9.11, 9.18, 11.1, 11.2, 11.3, 11.6, 11.7, 12.4, 12.7, 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.8, 13.9, 13.10, 13.11, 13.12, 13.13, 13.14, 13.15, 13.16, 13.17, 13.18, 13.19, 13.20, 13.21, 13.22_
+  - _Estimate: 2h_
+
 ## Implementation Notes
 
 - 4.1 の確認結果（2026-11-13）: 型検査・単体テスト（980 件）・import 検査・整形がすべて通った。リポジトリの検索（`hack/` と CLI のテスト）で、保持期限の判定・回答の保存先（D1）への問い合わせ・旧い段階の名前（`retained`・`expired`）・旧い除去の判定（`RowPresence`・`surveyPhase`・`pruneCandidates`）が残っていないことを確かめた。`survey-results-aggregation` の保持期限の削除（3.5）は完了済みで、これを妨げる参照は無い。
@@ -255,3 +337,4 @@
 - 4.2 の実機の確認（2026-11-21 JST、完了にはしない）: 試験用アンケートの締切後の日次集計で、`status --env develop` が `hidden` になった（回答 2 件）。`publish --env develop`（dry-run の後に実行）で `published` になり、CLI が起動した develop の再配備が成功した。配備後に `/surveys/` が 200 を返して結果（割合）を表示し、ログイン画面に結果へのリンクが出た。続けて `unpublish --env develop` で `hidden` に戻り、起動された再配備が成功した。配備後は `/surveys/` が 404 になり、ログイン画面のリンクも消えた。`status` の一時的な `error: unavailable` が 1 回あり、再実行で解消した。
   - 未確認: 本番のリリースブランチの選択（`release/**` が実在しないため）。初回のリリースで確かめる。
 - 試験用アンケートの除去（2026-11-22、完了にはしない）: 終了の翌日以降に、develop の D1 で対象の回答と回答済みの集合が 0 件であることを確かめてから、`remove --env develop`（dry-run の後に実行）で除去した。develop の設定変数は削除され、`status --env develop` は集計の記録だけを `r2-only` として表示する。
+- 7.9 の確認結果（2026-11-29）: 型検査・単体テスト（1456 件）・import 検査・整形がすべて通った。要件 13.1〜13.22 の対応する検査を、実サービスと一時 `.dev.vars`・偽の HTTP 応答による結合テスト（アカウント → トークンの保存順、2 回目の読み込み、dry-run・`--no-deploy`・gh 経路で保存しないこと、既存行を上書きしないこと）と、偽トークンの非漏えい検査（`.dev.vars` の 1 行と Authorization ヘッダー以外に出ない）で確認した。実機の確認（4.2・6.2）は運用者の作業で、完了にはしない。追加の実機確認として、トークンを環境変数で渡した develop の `publish` の成功後に `.dev.vars` へ 1 行だけ記録されること、次回は環境変数なしで再配備が起動できることを、運用者が確かめる。
