@@ -166,7 +166,7 @@
   - _Boundary: 辞書（survey）_
   - _Requirements: 7.5_
 
-- [ ] 6.2 結果ページへのリンクの部品 SurveyResultsLink を作る
+- [x] 6.2 結果ページへのリンクの部品 SurveyResultsLink を作る
   - 先にテストを書く: render 層の `tests/render/components/SurveyResultsLink.test.ts` で、`getPublishedSurveys` を `vi.mock` で差し替え、言語を `AstroContainer` の locals で渡して、件数 0 では何も出ないこと、件数 1 以上では `/surveys/` へのリンクが出ることを確かめる
   - 部品は引数の `wrapperStyle`（枠の `style`）と `linkClass`（リンクの `class`、省略可）を受け取り、それぞれ枠とリンクに反映する。リンクには `data-i18n="surveyResults.link"` を付け、文言は日本語と英語で切り替わる。件数 0 のときは枠も空の要素も作らない
   - 完了の状態: 件数 0 で何も出ず、件数 1 以上で `/surveys/` のリンク・枠・属性・`data-i18n` が出て、`wrapperStyle`・`linkClass` の指定が反映されることが render テストで確かめられている。ページの存在は 6.4・6.5 で確かめる
