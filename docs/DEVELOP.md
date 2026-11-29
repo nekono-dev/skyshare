@@ -141,7 +141,8 @@ Git 管理外のファイル（`node_modules`・`src/client/`・`wrangler.jsonc`
   SURVEY_DEPLOY_TOKEN=TOKEN_PLACEHOLDER npm run survey -- publish ID_PLACEHOLDER --env production
   ```
 
-- CLI は外部コマンドのエラー本文を出さない。`wrangler` のログイン先に Cloudflare アカウントが複数あると、アカウントを選べず `error: unavailable: 外部サービスを利用できません` になる。その場合は、シェルの環境変数 `CLOUDFLARE_ACCOUNT_ID`（Cloudflare ダッシュボードのアカウント ID。秘密ではないが、ファイルや履歴には残さない）に skyshare のアカウントを指定して実行する。例: `CLOUDFLARE_ACCOUNT_ID=<アカウントID> npm run survey -- status --env develop`。
+- Cloudflare アカウントは、環境変数 `CLOUDFLARE_ACCOUNT_ID`、実行した作業ツリー直下の `.dev.vars`、`wrangler` の単一候補、対話での選択の順に決まる。複数候補があるのに非対話で選べない場合は `error: unavailable` となるため、環境変数または `.dev.vars` の `CLOUDFLARE_ACCOUNT_ID` で指定する。対話で選んだ ID だけを、操作成功後に実行した作業ツリーの `.dev.vars` へ記録する。`--dry-run` は質問と検証を行うが記録しない。新規ファイルは `0600` で作成し、既存ファイルの権限を広げず、対象行以外は変更しない。`npm run sync:github` は記録した ID を CI 用 GitHub Secrets へ同期する。CLI 自身は GitHub へ登録しない。
+- CLI は外部コマンドのエラー本文を出さない。`wrangler` のログイン先に Cloudflare アカウントが複数あり、非対話で選べない場合は `error: unavailable` になる。シェルの環境変数 `CLOUDFLARE_ACCOUNT_ID`（Cloudflare ダッシュボードのアカウント ID）または実行した作業ツリーの `.dev.vars` で指定する。例: `CLOUDFLARE_ACCOUNT_ID=<アカウントID> npm run survey -- status --env develop`。
 - 新規登録の識別子は UUID として CLI が自動発行するため、下書きに手入力しない。アンケート全体の題・説明はなく、質問の題・選択肢と締切日だけを登録する。締切日は実在する `YYYY-MM-DD` で指定し、日本時間 0 時を表す。
 - 次の新規登録は、指定環境の設定にあるすべての ID が同じ環境の目録に記録されるまで拒否する。開始前のアンケートも対象で、設定に残る集計済みの過去分は対象外。拒否時は `error: refused: この環境に未集計のアンケートがあります。集計を待つか、開始前なら remove、開催中なら締切を前倒しして配備し、集計を待ってください。` の 1 行だけを返す。未集計の環境へ設定を配備し、日次集計を待ってから同じ環境の `status` で確認する。目録の取得失敗は認証・接続・形式の問題を直して再実行する。
 - 既存アンケートは `status --env <環境>` に表示された ID を下書きに入れて更新する。開催中は締切を前倒しし、指定環境へ設定を配備して日次集計を待つ。前倒しできない場合は `error: refused: 前倒しできません。自然な終了と集計を待ってください。` を返す。手順は `.claude/skills/survey-run/SKILL.md`（Codex は `.agents/skills/survey-run/`）。

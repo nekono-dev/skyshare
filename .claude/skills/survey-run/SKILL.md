@@ -76,6 +76,8 @@ CLI が示すのは再配備の起動までで、配備の完了や画面への�
 SURVEY_DEPLOY_TOKEN=TOKEN_PLACEHOLDER npm run survey -- publish ID_PLACEHOLDER --env production
 ```
 
+Cloudflare アカウントは、環境変数 `CLOUDFLARE_ACCOUNT_ID`、実行した作業ツリー直下の `.dev.vars`、`wrangler` の単一候補、対話での選択の順に決まる。複数候補があるのに非対話で選べない場合は `error: unavailable` となるため、環境変数または `.dev.vars` の `CLOUDFLARE_ACCOUNT_ID` で指定する。対話で選んだ ID だけを、操作成功後に実行した作業ツリーの `.dev.vars` へ記録する。`--dry-run` は質問と検証を行うが記録しない。新規ファイルは `0600` で作成し、既存ファイルの権限を広げず、対象行以外は変更しない。`npm run sync:github` は記録した ID を CI 用 GitHub Secrets へ同期する。CLI 自身は GitHub へ登録しない。
+
 ## 設定からの除去
 
 個別の除去には `remove <ID>`、終了済みアンケートの一括除去には `prune` を使う。どちらも指定環境の目録を読み直す。開始前の `remove` は除去できる。開催中は拒否され、終了済みは指定環境の目録に記録がある場合だけ除去できる。まず dry-run の結果を確認する。
@@ -148,4 +150,4 @@ npm run survey -- remove <ID> --env develop
 
 ## コマンド出力と失敗時の扱い
 
-`status` は表全体、それ以外は成功・失敗を問わず固定の 1 行だけを利用者に伝える。設定本文、回答、認証情報、外部コマンドの標準エラーを調べたり貼り付けたりしない。`error: auth` はローカルの `gh` または `wrangler` の認証が必要、`error: invalid` は入力・既存設定・目録形式の確認が必要という意味である。`error: unavailable` は、`gh`・`wrangler` のログイン済みでも、`wrangler` のログイン先に Cloudflare アカウントが複数あるとアカウントを選べず起きる。その場合は利用者に、環境変数 `CLOUDFLARE_ACCOUNT_ID` に skyshare のアカウント ID を指定して同じコマンドを再実行するよう案内する（ID をファイルに残さない）。`error: no-environment` は GitHub の環境作成または権限確認が必要なので、DEVELOP.md 6.2.1 を参照して `gh auth status` を確かめる。エラー時も一時ファイルを削除する。
+`status` は表全体、それ以外は成功・失敗を問わず固定の 1 行だけを利用者に伝える。設定本文、回答、認証情報、外部コマンドの標準エラーを調べたり貼り付けたりしない。`error: auth` はローカルの `gh` または `wrangler` の認証が必要、`error: invalid` は入力・既存設定・目録形式の確認が必要という意味である。`error: unavailable` は、`gh`・`wrangler` のログイン済みでも、複数の Cloudflare アカウントを非対話で選べない場合に起きる。その場合は環境変数または実行した作業ツリーの `.dev.vars` に `CLOUDFLARE_ACCOUNT_ID` を指定する。`error: no-environment` は GitHub の環境作成または権限確認が必要なので、DEVELOP.md 6.2.1 を参照して `gh auth status` を確かめる。エラー時も一時ファイルを削除する。

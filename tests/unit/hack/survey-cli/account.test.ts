@@ -32,6 +32,7 @@ import {
     AccountError,
     readAccountLine,
     writeAccountLine,
+    createSurveyAccountService,
 } from "../../../../hack/survey-cli/account"
 
 vi.mock("node:fs/promises", async importOriginal => {
@@ -53,6 +54,292 @@ vi.mock("node:fs/promises", async importOriginal => {
 })
 
 const validId = "0123456789abcdef0123456789abcdef"
+
+describe("アカウント決定サービス", () => {
+    const secondId = "abcdefabcdefabcdefabcdefabcdefab"
+    const choice = { id: secondId, name: "Other" }
+    const oneAccount = JSON.stringify({
+        loggedIn: true,
+        accounts: [{ id: validId, name: "Skyshare" }],
+    })
+    const twoAccounts = JSON.stringify({
+        loggedIn: true,
+        accounts: [{ id: validId, name: "Skyshare" }, choice],
+    })
+
+    it("環境変数を優先し、下位の読み取りや whoami を呼ばない", async () => {
+        const read = vi.fn(async () => undefined)
+        const run = vi.fn(() => ({ status: 0, stdout: oneAccount, stderr: "" }))
+        const service = createSurveyAccountService({
+            env: { CLOUDFLARE_ACCOUNT_ID: validId },
+            readAccountLine: read,
+            run,
+        })
+        await expect(service.resolveAccount()).resolves.toEqual({
+            id: validId,
+            source: "env",
+        })
+        expect(read).not.toHaveBeenCalled()
+        expect(run).not.toHaveBeenCalled()
+    })
+
+    it("不正な環境変数を下位の値で補わない", async () => {
+        const read = vi.fn(async () => validId)
+        const run = vi.fn(() => ({ status: 0, stdout: oneAccount, stderr: "" }))
+        const service = createSurveyAccountService({
+            env: { CLOUDFLARE_ACCOUNT_ID: "bad" },
+            readAccountLine: read,
+            run,
+        })
+        await expect(service.resolveAccount()).rejects.toMatchObject({
+            kind: "invalid-account",
+            message: "invalid-account",
+        })
+        expect(read).not.toHaveBeenCalled()
+        expect(run).not.toHaveBeenCalled()
+    })
+
+    it("設定行を環境変数より下、whoami より上に使う", async () => {
+        const run = vi.fn(() => ({ status: 0, stdout: oneAccount, stderr: "" }))
+        const service = createSurveyAccountService({
+            env: { CLOUDFLARE_ACCOUNT_ID: "" },
+            readAccountLine: async () => secondId,
+            run,
+        })
+        await expect(service.resolveAccount()).resolves.toEqual({
+            id: secondId,
+            source: "file",
+        })
+        expect(run).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        [
+            "未ログイン",
+            { status: 0, stdout: '{"loggedIn":false}', stderr: "" },
+            "auth",
+        ],
+        [
+            "終了失敗",
+            { status: 1, stdout: oneAccount, stderr: "private" },
+            "unavailable",
+        ],
+        [
+            "不正 JSON",
+            { status: 0, stdout: "not json", stderr: "" },
+            "unavailable",
+        ],
+        [
+            "候補なし",
+            {
+                status: 0,
+                stdout: '{"loggedIn":true,"accounts":[]}',
+                stderr: "",
+            },
+            "unavailable",
+        ],
+        [
+            "不正候補",
+            {
+                status: 0,
+                stdout: '{"loggedIn":true,"accounts":[{"id":"bad","name":"x"}]}',
+                stderr: "",
+            },
+            "unavailable",
+        ],
+    ] as const)("whoami の%sを分類する", async (_label, result, kind) => {
+        const service = createSurveyAccountService({
+            env: {},
+            readAccountLine: async () => undefined,
+            run: () => result,
+        })
+        await expect(service.resolveAccount()).rejects.toMatchObject({ kind })
+    })
+
+    it("単一候補は自動選択し、複数候補の非対話と中止を区別する", async () => {
+        const choose = vi.fn(async () => secondId)
+        const single = createSurveyAccountService({
+            env: {},
+            readAccountLine: async () => undefined,
+            run: () => ({ status: 0, stdout: oneAccount, stderr: "" }),
+            canPrompt: () => false,
+            chooseAccount: choose,
+        })
+        await expect(single.resolveAccount()).resolves.toEqual({
+            id: validId,
+            source: "single",
+        })
+        expect(choose).not.toHaveBeenCalled()
+
+        const result = { status: 0, stdout: twoAccounts, stderr: "" }
+        const nonInteractive = createSurveyAccountService({
+            env: {},
+            readAccountLine: async () => undefined,
+            run: () => result,
+            canPrompt: () => false,
+            chooseAccount: choose,
+        })
+        await expect(nonInteractive.resolveAccount()).rejects.toMatchObject({
+            kind: "non-interactive",
+        })
+        expect(choose).not.toHaveBeenCalled()
+
+        const cancelled = createSurveyAccountService({
+            env: {},
+            readAccountLine: async () => undefined,
+            run: () => result,
+            canPrompt: () => true,
+            chooseAccount: async () => undefined,
+        })
+        await expect(cancelled.resolveAccount()).rejects.toMatchObject({
+            kind: "cancelled",
+        })
+    })
+
+    it("対話選択のみ事前確認し、false のときは省く", async () => {
+        const write = vi.fn(async () => undefined)
+        const root = await mkdtemp(join(tmpdir(), "survey-account-service-"))
+        try {
+            const service = createSurveyAccountService({
+                root,
+                env: {},
+                readAccountLine: async () => undefined,
+                writeAccountLine: write,
+                run: () => ({ status: 0, stdout: twoAccounts, stderr: "" }),
+                canPrompt: () => true,
+                chooseAccount: async () => secondId,
+            })
+            await expect(service.resolveAccount()).resolves.toEqual({
+                id: secondId,
+                source: "prompt",
+            })
+            await expect(
+                service.resolveAccount({ checkWritable: false }),
+            ).resolves.toEqual({ id: secondId, source: "prompt" })
+            expect(write).not.toHaveBeenCalled()
+        } finally {
+            await rm(root, { recursive: true, force: true })
+        }
+    })
+
+    it("書き込み事前確認に失敗したら変更せず storage-write にする", async () => {
+        const root = await mkdtemp(join(tmpdir(), "survey-account-readonly-"))
+        const originalMode = (await stat(root)).mode & 0o777
+        try {
+            await chmod(root, 0o500)
+            const service = createSurveyAccountService({
+                root,
+                env: {},
+                readAccountLine: async () => undefined,
+                run: () => ({ status: 0, stdout: twoAccounts, stderr: "" }),
+                canPrompt: () => true,
+                chooseAccount: async () => secondId,
+            })
+            await expect(service.resolveAccount()).rejects.toMatchObject({
+                kind: "storage-write",
+                message: "storage-write",
+            })
+            expect(await readdir(root)).toEqual([])
+        } finally {
+            await chmod(root, originalMode)
+            await rm(root, { recursive: true, force: true })
+        }
+    })
+
+    it("確認を省略すると書き込み不可のディレクトリでも prompt を返し変更しない", async () => {
+        const root = await mkdtemp(join(tmpdir(), "survey-account-no-check-"))
+        const originalMode = (await stat(root)).mode & 0o777
+        try {
+            await chmod(root, 0o500)
+            const service = createSurveyAccountService({
+                root,
+                env: {},
+                readAccountLine: async () => undefined,
+                run: () => ({ status: 0, stdout: twoAccounts, stderr: "" }),
+                canPrompt: () => true,
+                chooseAccount: async () => secondId,
+            })
+            await expect(
+                service.resolveAccount({ checkWritable: false }),
+            ).resolves.toEqual({ id: secondId, source: "prompt" })
+            expect(await readdir(root)).toEqual([])
+        } finally {
+            await chmod(root, originalMode)
+            await rm(root, { recursive: true, force: true })
+        }
+    })
+
+    it("環境変数・ファイル・単一候補は記録も通知もしない", async () => {
+        const write = vi.fn(async () => undefined)
+        const stderr = vi.fn()
+        const service = createSurveyAccountService({
+            env: { CLOUDFLARE_ACCOUNT_ID: validId },
+            readAccountLine: async () => undefined,
+            writeAccountLine: write,
+            writeStderr: stderr,
+        })
+        await service.persistAccount({ id: validId, source: "env" })
+        await service.persistAccount({ id: validId, source: "file" })
+        await service.persistAccount({ id: validId, source: "single" })
+        expect(write).not.toHaveBeenCalled()
+        expect(stderr).not.toHaveBeenCalled()
+    })
+
+    it("whoami の実行環境から専用トークンを除き、prompt の記録成功時だけ通知する", async () => {
+        const stderr = vi.fn()
+        const run = vi.fn(
+            (
+                _command: string,
+                _args: string[],
+                _input?: string,
+                options?: { env?: NodeJS.ProcessEnv },
+            ) => {
+                expect(options?.env?.SURVEY_DEPLOY_TOKEN).toBeUndefined()
+                return { status: 0, stdout: twoAccounts, stderr: "" }
+            },
+        )
+        const write = vi.fn(async () => undefined)
+        const service = createSurveyAccountService({
+            root: "/tmp/survey-root",
+            env: { SURVEY_DEPLOY_TOKEN: "fake-token" },
+            readAccountLine: async () => undefined,
+            writeAccountLine: write,
+            run,
+            canPrompt: () => true,
+            chooseAccount: async () => secondId,
+            writeStderr: stderr,
+        })
+        const account = await service.resolveAccount({ checkWritable: false })
+        expect(write).not.toHaveBeenCalled()
+        await service.persistAccount(account)
+        expect(write).toHaveBeenCalledWith(secondId, "/tmp/survey-root")
+        expect(stderr).toHaveBeenCalledWith(
+            "Cloudflare アカウント ID を .dev.vars に記録しました。\n",
+        )
+    })
+
+    it("記録失敗は通知せず storage-write にする", async () => {
+        const stderr = vi.fn()
+        const service = createSurveyAccountService({
+            env: {},
+            readAccountLine: async () => undefined,
+            writeAccountLine: async () => {
+                throw new Error("private")
+            },
+            run: () => ({ status: 0, stdout: twoAccounts, stderr: "" }),
+            canPrompt: () => true,
+            chooseAccount: async () => secondId,
+            writeStderr: stderr,
+        })
+        await expect(
+            service.persistAccount({ id: secondId, source: "prompt" }),
+        ).rejects.toMatchObject({
+            kind: "storage-write",
+            message: "storage-write",
+        })
+        expect(stderr).not.toHaveBeenCalled()
+    })
+})
 
 describe(".dev.vars のアカウント行", () => {
     let root: string

@@ -8,6 +8,8 @@ import { constants } from "node:fs"
 import { access, chmod, lstat, link, open, rename, rm } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
+import { canPrompt, chooseAccount, type AccountChoice } from "./prompt"
+import { RemoteError, runLocal, type RunCommand } from "./remote"
 
 export type AccountErrorKind =
     | "non-interactive"
@@ -21,6 +23,31 @@ export class AccountError extends Error {
         super(kind)
         this.name = "AccountError"
     }
+}
+
+export type ResolvedAccount = {
+    id: string
+    source: "env" | "file" | "single" | "prompt"
+}
+
+export type SurveyAccountService = {
+    resolveAccount(options?: {
+        checkWritable?: boolean
+    }): Promise<ResolvedAccount>
+    persistAccount(account: ResolvedAccount): Promise<void>
+}
+
+export type SurveyAccountServiceOptions = {
+    root?: string
+    env?: NodeJS.ProcessEnv
+    run?: RunCommand
+    readAccountLine?: (root?: string) => Promise<string | undefined>
+    writeAccountLine?: (id: string, root?: string) => Promise<void>
+    canPrompt?: () => boolean
+    chooseAccount?: (
+        accounts: readonly AccountChoice[],
+    ) => Promise<string | undefined>
+    writeStderr?: (text: string) => void
 }
 
 type FileSnapshot = {
@@ -255,6 +282,150 @@ const assertWritable = async (
     } catch (error) {
         if (error instanceof AccountError) throw error
         throw new AccountError("storage-write")
+    }
+}
+
+const checkAccountFileWritable = async (root: string): Promise<void> => {
+    const path = filePath(root)
+    const directory = dirname(path)
+    let current: Awaited<ReturnType<typeof lstat>> | undefined
+    try {
+        current = await lstat(path)
+    } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT")
+            throw new AccountError("storage-write")
+    }
+    if (current && (current.isSymbolicLink() || !current.isFile()))
+        throw new AccountError("storage-write")
+    try {
+        const dirInfo = await lstat(directory)
+        if (
+            !dirInfo.isDirectory() ||
+            (dirInfo.mode & 0o222) === 0 ||
+            (dirInfo.mode & 0o111) === 0
+        )
+            throw new AccountError("storage-write")
+        await access(directory, constants.W_OK | constants.X_OK)
+        if (current) {
+            if ((Number(current.mode) & 0o222) === 0)
+                throw new AccountError("storage-write")
+            await access(path, constants.W_OK)
+        }
+    } catch (error) {
+        if (error instanceof AccountError) throw error
+        throw new AccountError("storage-write")
+    }
+}
+
+const validAccountId = (value: unknown): value is string =>
+    typeof value === "string" && /^[0-9a-fA-F]{32}$/.test(value)
+
+const parseWhoamiAccounts = (stdout: string): AccountChoice[] => {
+    let result: unknown
+    try {
+        result = JSON.parse(stdout)
+    } catch {
+        throw new RemoteError("unavailable")
+    }
+    if (!result || typeof result !== "object")
+        throw new RemoteError("unavailable")
+    const response = result as {
+        loggedIn?: unknown
+        accounts?: unknown
+    }
+    if (response.loggedIn === false) throw new RemoteError("auth")
+    if (response.loggedIn !== true || !Array.isArray(response.accounts))
+        throw new RemoteError("unavailable")
+    const accounts: AccountChoice[] = []
+    for (const candidate of response.accounts) {
+        if (
+            !candidate ||
+            typeof candidate !== "object" ||
+            !validAccountId((candidate as { id?: unknown }).id) ||
+            typeof (candidate as { name?: unknown }).name !== "string"
+        ) {
+            throw new RemoteError("unavailable")
+        }
+        accounts.push({
+            id: (candidate as { id: string }).id,
+            name: (candidate as { name: string }).name,
+        })
+    }
+    if (accounts.length === 0) throw new RemoteError("unavailable")
+    return accounts
+}
+
+export const createSurveyAccountService = (
+    options: SurveyAccountServiceOptions = {},
+): SurveyAccountService => {
+    const root = resolve(options.root ?? defaultRoot)
+    const env = { ...(options.env ?? process.env) }
+    const run = options.run ?? runLocal
+    const read = options.readAccountLine ?? readAccountLine
+    const write = options.writeAccountLine ?? writeAccountLine
+    const promptAvailable = options.canPrompt ?? canPrompt
+    const choose = options.chooseAccount ?? chooseAccount
+    const writeStderr =
+        options.writeStderr ?? ((text: string) => process.stderr.write(text))
+
+    return {
+        async resolveAccount(resolveOptions = {}): Promise<ResolvedAccount> {
+            const envId = env.CLOUDFLARE_ACCOUNT_ID
+            if (envId !== undefined && envId !== "") {
+                if (!validAccountId(envId))
+                    throw new AccountError("invalid-account")
+                return { id: envId, source: "env" }
+            }
+
+            let fileId: string | undefined
+            try {
+                fileId = await read(root)
+            } catch (error) {
+                if (error instanceof AccountError) throw error
+                throw new AccountError("storage-read")
+            }
+            if (fileId !== undefined) {
+                if (!validAccountId(fileId))
+                    throw new AccountError("invalid-account")
+                return { id: fileId, source: "file" }
+            }
+
+            const commandEnv = { ...env }
+            delete commandEnv.SURVEY_DEPLOY_TOKEN
+            let commandResult
+            try {
+                commandResult = run(
+                    "npx",
+                    ["wrangler", "whoami", "--json"],
+                    undefined,
+                    { env: commandEnv },
+                )
+            } catch {
+                throw new RemoteError("unavailable")
+            }
+            if (commandResult.status !== 0) throw new RemoteError("unavailable")
+            const accounts = parseWhoamiAccounts(commandResult.stdout)
+            if (accounts.length === 1)
+                return { id: accounts[0].id, source: "single" }
+            if (!promptAvailable()) throw new AccountError("non-interactive")
+            const id = await choose(accounts)
+            if (id === undefined) throw new AccountError("cancelled")
+            if (!validAccountId(id)) throw new AccountError("invalid-account")
+            if (resolveOptions.checkWritable !== false)
+                await checkAccountFileWritable(root)
+            return { id, source: "prompt" }
+        },
+        async persistAccount(account: ResolvedAccount): Promise<void> {
+            if (account.source !== "prompt") return
+            try {
+                await write(account.id, root)
+            } catch {
+                throw new AccountError("storage-write")
+            }
+            writeStderr(
+                "Cloudflare アカウント ID を .dev.vars に記録しました。\n",
+            )
+        },
     }
 }
 
