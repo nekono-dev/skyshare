@@ -308,7 +308,7 @@
   - _Requirements: 13.22_
   - _Estimate: 1h_
 
-- [ ] 7.8 (P) docs の token 運用を更新
+- [x] 7.8 (P) docs の token 運用を更新
   - 手順書の既存禁止文が置換され、DEVELOP.md の 3.2/5.1/6.x と両 skill copy が一致することを検査する
   - source 優先順位、空/invalid、保存条件、PAT 平文リスク、0600/既存 mode、gitignore、編集/削除、rotation、sync 除外、保存失敗後に再実行不要、placeholder のみを記載する
   - 完了の状態: `.claude` と `.agents` の skill が byte-identical で、既存の token instruction と Requirement 9.11 の変更範囲を保つ

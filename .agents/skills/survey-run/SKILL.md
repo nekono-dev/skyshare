@@ -70,11 +70,19 @@ npm run survey -- status --env develop
 
 CLI が示すのは再配備の起動までで、配備の完了や画面への反映は確認しない。運用者が GitHub Actions で完了を確認する。
 
-再配備の起動には専用環境変数 `SURVEY_DEPLOY_TOKEN` を使える。対象リポジトリだけに制限した fine-grained PAT を用意し、権限は `Actions: Read and write` と `Contents: Read` に限る。`Contents: Read` は本番の配備先を選ぶためのブランチ参照とコミット日時の取得に必要である。`Actions: Read and write` は特定の workflow だけに権限を制限することを保証しない。非公開リポジトリでも使える。変数が未設定のときだけ CLI は `gh` を使い、変数を設定した状態で認証に失敗しても `gh` へ切り替えない。設定の読み書き・削除には別途 `gh` の認証が必要である。`GITHUB_TOKEN`・`GH_TOKEN` は代用しない。作業ブランチの作成・切り替え・push は不要で、配備の完了は運用者が GitHub Actions で確認する。トークンを出力・会話・下書き・`.dev.vars` に残さない。
+再配備の起動には専用環境変数 `SURVEY_DEPLOY_TOKEN` を使える。対象リポジトリだけに制限した fine-grained PAT を用意し、権限は `Actions: Read and write` と `Contents: Read` に限る。`Contents: Read` は本番の配備先を選ぶためのブランチ参照とコミット日時の取得に必要である。`Actions: Read and write` は特定の workflow だけに権限を制限することを保証しない。非公開リポジトリでも使える。設定例:
 
 ```sh
 SURVEY_DEPLOY_TOKEN=TOKEN_PLACEHOLDER npm run survey -- publish ID_PLACEHOLDER --env production
 ```
+
+取得元は環境変数 `SURVEY_DEPLOY_TOKEN`、実行した作業ツリー直下 `.dev.vars` の同名行、未設定（`gh`）の順。空の環境変数は設定済みなので、トークン認証が必要な場合は認証失敗となり、ファイルや `gh` へ切り替えない。環境変数の有無にかかわらずファイルの対象行を検証する。ファイルの空行・対象行なし・ファイルなしはトークン未設定だが、空行は存在するため自動保存で上書きしない。重複行、不正な引用符や値は値を含まない固定 `error: invalid` で変更前に失敗する。
+
+環境変数由来のトークンを保存するのは、対象行がなく、token route の起動要求が HTTP 204 で受理された場合だけ。`--dry-run`・`--no-deploy`・`gh` route・拒否・失敗では保存しない。ブランチ一覧取得成功、保存可否の事前確認、配備完了は条件ではない。既存行は値が同じ・異なる・空のいずれでも自動変更しない。PAT は実行した作業ツリーの gitignore 対象 `.dev.vars` に平文で保存するため、そのリスクを受け入れる必要がある。別作業ツリーとは共有せず、新規ファイルは `0600`、既存権限は広げず、ほかの行は変更しない。保存を止めるには対象行を削除し、差し替えは行を編集する（環境変数設定時は環境変数が優先）。行の削除だけでは PAT は失効しない。ローテーションでは GitHub で旧 PAT を失効して再発行し、対象行または環境変数を更新する。
+
+トークン値を出力・エラー・会話・下書き・結果に含めず、`.dev.vars` を見せるよう求めない。例には `TOKEN_PLACEHOLDER` のみを使う。保存成功時は stderr に `再配備トークンを .dev.vars に記録しました。` と表示する。操作と起動要求の成功後に保存だけ失敗したら、操作は完了済みなので再実行しない。権限と対象行を確認し、必要なら手動で設定する。固定の失敗通知は `error: unavailable: 操作と再配備の起動要求は完了しましたが、再配備トークンを .dev.vars に記録できません。書き込み権限と対象行を確認し、必要なら SURVEY_DEPLOY_TOKEN を手動で設定してください。保存のための再配備は不要です。`。
+
+`npm run sync:github` は再配備トークンを GitHub Variables・Secrets や Worker secrets に登録せず、未管理として警告もしない。同期する Cloudflare アカウント ID とは扱いが異なる。設定の読み書き・削除には別途 `gh` 認証が必要で、`GITHUB_TOKEN`・`GH_TOKEN` は代用しない。作業ブランチの作成・切り替え・push は不要。CLI が示すのは起動までで、配備完了は運用者が GitHub Actions で確認する。
 
 Cloudflare アカウントは、環境変数 `CLOUDFLARE_ACCOUNT_ID`、実行した作業ツリー直下の `.dev.vars`、`wrangler` の単一候補、対話での選択の順に決まる。複数候補があるのに非対話で選べない場合は `error: unavailable` となるため、環境変数または `.dev.vars` の `CLOUDFLARE_ACCOUNT_ID` で指定する。対話で選んだ ID だけを、操作成功後に実行した作業ツリーの `.dev.vars` へ記録する。`--dry-run` は質問と検証を行うが記録しない。新規ファイルは `0600` で作成し、既存ファイルの権限を広げず、対象行以外は変更しない。`npm run sync:github` は記録した ID を CI 用 GitHub Secrets へ同期する。CLI 自身は GitHub へ登録しない。アカウント ID 自体は秘密ではないが、同じファイルや出力に含まれる認証情報は表示・共有しない。
 
