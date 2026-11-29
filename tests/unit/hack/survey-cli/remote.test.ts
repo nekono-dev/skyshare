@@ -972,6 +972,395 @@ describe("deployment and release branch operations", () => {
         ])
     })
 
+    it("lists release branches through REST when the deploy token is set", async () => {
+        const runCalls: string[] = []
+        const requests: { url: string; init?: RequestInit }[] = []
+        const shaA = "a".repeat(40)
+        const shaB = "b".repeat(40)
+        const remote = createSurveyRemote({
+            repo: "owner/repo",
+            env: { SURVEY_DEPLOY_TOKEN: "token-secret" },
+            run: command => {
+                runCalls.push(command)
+                return { status: 1, stdout: "", stderr: "unexpected gh" }
+            },
+            fetch: (async (input, init) => {
+                const url = String(input)
+                requests.push({ url, init })
+                if (url.endsWith("matching-refs/heads/release/")) {
+                    return new Response(
+                        JSON.stringify([
+                            {
+                                ref: "refs/heads/release/develop",
+                                object: { sha: shaA },
+                            },
+                            {
+                                ref: "refs/heads/release/2026-11",
+                                object: { sha: shaB },
+                            },
+                        ]),
+                        { status: 200 },
+                    )
+                }
+                const date = url.endsWith(shaA)
+                    ? "2026-11-01T00:00:00Z"
+                    : "2026-11-01T00:00:00Z"
+                return new Response(
+                    JSON.stringify({ commit: { committer: { date } } }),
+                    { status: 200 },
+                )
+            }) as typeof fetch,
+        })
+        await expect(remote.listReleaseBranches()).resolves.toEqual([
+            { name: "release/develop", committedAt: "2026-11-01T00:00:00Z" },
+            { name: "release/2026-11", committedAt: "2026-11-01T00:00:00Z" },
+        ])
+        expect(runCalls).toEqual([])
+        expect(requests.map(request => request.url)).toEqual([
+            "https://api.github.com/repos/owner/repo/git/matching-refs/heads/release/",
+            `https://api.github.com/repos/owner/repo/commits/${shaA}`,
+            `https://api.github.com/repos/owner/repo/commits/${shaB}`,
+        ])
+        for (const request of requests) {
+            expect(request.init).toMatchObject({
+                method: "GET",
+                redirect: "manual",
+            })
+            expect(
+                new Headers(request.init?.headers).get("Authorization"),
+            ).toBe("Bearer token-secret")
+            expect(new Headers(request.init?.headers).get("Accept")).toBe(
+                "application/vnd.github+json",
+            )
+        }
+    })
+
+    it("does not use gh or fetch with an empty deploy token", async () => {
+        let ghCalls = 0
+        let fetchCalls = 0
+        const remote = createSurveyRemote({
+            repo: "owner/repo",
+            env: { SURVEY_DEPLOY_TOKEN: "" },
+            run: () => {
+                ghCalls += 1
+                return { status: 0, stdout: "[]", stderr: "" }
+            },
+            fetch: (async () => {
+                fetchCalls += 1
+                return new Response("[]")
+            }) as typeof fetch,
+        })
+        await expect(remote.listReleaseBranches()).rejects.toMatchObject({
+            kind: "auth",
+        })
+        expect(ghCalls).toBe(0)
+        expect(fetchCalls).toBe(0)
+    })
+
+    it.each([401, 403, 404, 500] as const)(
+        "classifies REST status %i and never falls back to gh",
+        async status => {
+            let ghCalls = 0
+            const remote = createSurveyRemote({
+                repo: "owner/repo",
+                env: { SURVEY_DEPLOY_TOKEN: "token-secret" },
+                run: () => {
+                    ghCalls += 1
+                    return { status: 0, stdout: "[]", stderr: "" }
+                },
+                fetch: (async () =>
+                    new Response("RESPONSE-SECRET", {
+                        status,
+                    })) as typeof fetch,
+            })
+            const failure = await remote
+                .listReleaseBranches()
+                .catch(error => error)
+            expect(failure).toMatchObject({
+                kind:
+                    status === 401 || status === 403 || status === 404
+                        ? "auth"
+                        : "unavailable",
+            })
+            expect(String(failure)).not.toMatch(/SECRET|RESPONSE/)
+            expect(ghCalls).toBe(0)
+        },
+    )
+
+    it("rejects malformed REST refs and partial commit failures without returning a partial list", async () => {
+        let calls = 0
+        const remote = createSurveyRemote({
+            repo: "owner/repo",
+            env: { SURVEY_DEPLOY_TOKEN: "token-secret" },
+            run: () => ({ status: 0, stdout: "[]", stderr: "" }),
+            fetch: (async () => {
+                calls += 1
+                return calls === 1
+                    ? new Response(
+                          JSON.stringify([
+                              {
+                                  ref: "refs/heads/other",
+                                  object: { sha: "a".repeat(40) },
+                              },
+                          ]),
+                          { status: 200 },
+                      )
+                    : new Response("", { status: 503 })
+            }) as typeof fetch,
+        })
+        await expect(remote.listReleaseBranches()).rejects.toMatchObject({
+            kind: "parse",
+        })
+        expect(calls).toBe(1)
+    })
+
+    it("rejects an invalid REST ref SHA before fetching any commit", async () => {
+        let calls = 0
+        const remote = createSurveyRemote({
+            repo: "owner/repo",
+            env: { SURVEY_DEPLOY_TOKEN: "token-secret" },
+            fetch: (async () => {
+                calls += 1
+                return new Response(
+                    JSON.stringify([
+                        {
+                            ref: "refs/heads/release/x",
+                            object: { sha: "invalid-sha" },
+                        },
+                    ]),
+                    { status: 200 },
+                )
+            }) as typeof fetch,
+        })
+
+        await expect(remote.listReleaseBranches()).rejects.toMatchObject({
+            kind: "parse",
+        })
+        expect(calls).toBe(1)
+    })
+
+    it.each([
+        ["refs", "network", new Error("network failure")],
+        [
+            "refs",
+            "timeout",
+            Object.assign(new Error("timeout"), { name: "TimeoutError" }),
+        ],
+        [
+            "refs",
+            "abort",
+            Object.assign(new Error("aborted"), { name: "AbortError" }),
+        ],
+        ["commit", "network", new Error("network failure")],
+        [
+            "commit",
+            "timeout",
+            Object.assign(new Error("timeout"), { name: "TimeoutError" }),
+        ],
+        [
+            "commit",
+            "abort",
+            Object.assign(new Error("aborted"), { name: "AbortError" }),
+        ],
+    ] as const)(
+        "classifies %s %s failure as unavailable without gh fallback",
+        async (stage, _failure, cause) => {
+            let calls = 0
+            let ghCalls = 0
+            const remote = createSurveyRemote({
+                repo: "owner/repo",
+                env: { SURVEY_DEPLOY_TOKEN: "token-secret" },
+                run: () => {
+                    ghCalls += 1
+                    return { status: 0, stdout: "[]", stderr: "" }
+                },
+                fetch: (async () => {
+                    calls += 1
+                    if (stage === "refs" || calls === 2) throw cause
+                    return new Response(
+                        JSON.stringify([
+                            {
+                                ref: "refs/heads/release/x",
+                                object: { sha: "a".repeat(40) },
+                            },
+                        ]),
+                        { status: 200 },
+                    )
+                }) as typeof fetch,
+            })
+
+            await expect(remote.listReleaseBranches()).rejects.toMatchObject({
+                kind: "unavailable",
+            })
+            expect(calls).toBe(stage === "refs" ? 1 : 2)
+            expect(ghCalls).toBe(0)
+        },
+    )
+
+    it.each(["refs", "commit"] as const)(
+        "classifies %s response body-read failure as unavailable",
+        async stage => {
+            let calls = 0
+            let ghCalls = 0
+            const remote = createSurveyRemote({
+                repo: "owner/repo",
+                env: { SURVEY_DEPLOY_TOKEN: "token-secret" },
+                run: () => {
+                    ghCalls += 1
+                    return { status: 0, stdout: "[]", stderr: "" }
+                },
+                fetch: (async () => {
+                    calls += 1
+                    const response = new Response(
+                        calls === 1
+                            ? JSON.stringify([
+                                  {
+                                      ref: "refs/heads/release/x",
+                                      object: { sha: "a".repeat(40) },
+                                  },
+                              ])
+                            : JSON.stringify({
+                                  commit: {
+                                      committer: {
+                                          date: "2026-11-01T00:00:00Z",
+                                      },
+                                  },
+                              }),
+                        { status: 200 },
+                    )
+                    if ((stage === "refs" && calls === 1) || calls === 2) {
+                        response.text = async () => {
+                            throw new Error("body read failed")
+                        }
+                        response.json = async () => {
+                            throw new Error("body read failed")
+                        }
+                    }
+                    return response
+                }) as typeof fetch,
+            })
+
+            await expect(remote.listReleaseBranches()).rejects.toMatchObject({
+                kind: "unavailable",
+            })
+            expect(calls).toBe(stage === "refs" ? 1 : 2)
+            expect(ghCalls).toBe(0)
+        },
+    )
+
+    it.each(["refs", "commit"] as const)(
+        "classifies malformed %s JSON body as parse",
+        async stage => {
+            let calls = 0
+            const remote = createSurveyRemote({
+                repo: "owner/repo",
+                env: { SURVEY_DEPLOY_TOKEN: "token-secret" },
+                fetch: (async () => {
+                    calls += 1
+                    return new Response(
+                        calls === 1 && stage === "refs"
+                            ? "not-json"
+                            : calls === 1
+                              ? JSON.stringify([
+                                    {
+                                        ref: "refs/heads/release/x",
+                                        object: { sha: "a".repeat(40) },
+                                    },
+                                ])
+                              : "not-json",
+                        { status: 200 },
+                    )
+                }) as typeof fetch,
+            })
+
+            await expect(remote.listReleaseBranches()).rejects.toMatchObject({
+                kind: "parse",
+            })
+            expect(calls).toBe(stage === "refs" ? 1 : 2)
+        },
+    )
+
+    it("discards earlier REST branches when a later commit request fails", async () => {
+        let calls = 0
+        const remote = createSurveyRemote({
+            repo: "owner/repo",
+            env: { SURVEY_DEPLOY_TOKEN: "token-secret" },
+            fetch: (async () => {
+                calls += 1
+                if (calls === 1) {
+                    return new Response(
+                        JSON.stringify([
+                            {
+                                ref: "refs/heads/release/a",
+                                object: { sha: "a".repeat(40) },
+                            },
+                            {
+                                ref: "refs/heads/release/b",
+                                object: { sha: "b".repeat(40) },
+                            },
+                        ]),
+                        { status: 200 },
+                    )
+                }
+                return calls === 2
+                    ? new Response(
+                          JSON.stringify({
+                              commit: {
+                                  committer: { date: "2026-11-01T00:00:00Z" },
+                              },
+                          }),
+                          { status: 200 },
+                      )
+                    : new Response("", { status: 503 })
+            }) as typeof fetch,
+        })
+        const failure = await remote.listReleaseBranches().catch(error => error)
+        expect(failure).toMatchObject({ kind: "unavailable" })
+        expect(calls).toBe(3)
+    })
+
+    it.each([
+        "not-json",
+        JSON.stringify({ commit: { committer: { date: "yesterday" } } }),
+    ])("classifies malformed successful REST JSON as parse: %s", async body => {
+        let calls = 0
+        const remote = createSurveyRemote({
+            repo: "owner/repo",
+            env: { SURVEY_DEPLOY_TOKEN: "token-secret" },
+            fetch: (async () => {
+                calls += 1
+                return calls === 1
+                    ? new Response(
+                          JSON.stringify([
+                              {
+                                  ref: "refs/heads/release/date",
+                                  object: { sha: "c".repeat(40) },
+                              },
+                          ]),
+                          { status: 200 },
+                      )
+                    : new Response(body, { status: 200 })
+            }) as typeof fetch,
+        })
+        const failure = await remote.listReleaseBranches().catch(error => error)
+        expect(failure).toMatchObject({ kind: "parse" })
+        expect(String(failure)).not.toMatch(/yesterday|not-json/)
+    })
+
+    it("accepts an empty REST branch list", async () => {
+        let calls = 0
+        const remote = createSurveyRemote({
+            repo: "owner/repo",
+            env: { SURVEY_DEPLOY_TOKEN: "token-secret" },
+            fetch: (async () => {
+                calls += 1
+                return new Response("[]", { status: 200 })
+            }) as typeof fetch,
+        })
+        await expect(remote.listReleaseBranches()).resolves.toEqual([])
+        expect(calls).toBe(1)
+    })
+
     it("returns an empty branch list and classifies failures without exposing command text", async () => {
         const empty = createSurveyRemote({
             repo: "owner/repo",

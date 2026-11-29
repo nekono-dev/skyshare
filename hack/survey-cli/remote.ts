@@ -158,6 +158,20 @@ const requestGithub = async (
     }
 }
 
+const readGithubJson = async (response: Response): Promise<unknown> => {
+    let body: string
+    try {
+        body = await response.text()
+    } catch {
+        throw new RemoteError("unavailable")
+    }
+    try {
+        return JSON.parse(body)
+    } catch {
+        throw new RemoteError("parse")
+    }
+}
+
 export const runLocal: RunCommand = (command, args, input, options) => {
     const env = { ...(options?.env ?? process.env) }
     delete env.SURVEY_DEPLOY_TOKEN
@@ -447,17 +461,40 @@ export const createSurveyRemote = (
         },
 
         async listReleaseBranches() {
+            if (deployToken !== undefined && deployToken.length === 0) {
+                throw new RemoteError("auth")
+            }
             const repository = resolveRepo()
-            const refsResult = run("gh", [
-                "api",
-                `repos/${repository}/git/matching-refs/heads/release/`,
-            ])
-            if (refsResult.status !== 0) throw remoteErrorFor(refsResult)
             let refs: unknown
-            try {
-                refs = JSON.parse(refsResult.stdout)
-            } catch {
-                throw new RemoteError("parse")
+            if (deployToken !== undefined) {
+                const url = buildGithubApiUrl(
+                    repository,
+                    "git/matching-refs/heads/release/",
+                )
+                let response: Response
+                try {
+                    response = await requestGithub(
+                        fetcher,
+                        url,
+                        githubRequestOptions(deployToken, "GET"),
+                    )
+                } catch (error) {
+                    if (error instanceof RemoteError) throw error
+                    throw new RemoteError("unavailable")
+                }
+                classifyGithubResponse(response, 200)
+                refs = await readGithubJson(response)
+            } else {
+                const refsResult = run("gh", [
+                    "api",
+                    `repos/${repository}/git/matching-refs/heads/release/`,
+                ])
+                if (refsResult.status !== 0) throw remoteErrorFor(refsResult)
+                try {
+                    refs = JSON.parse(refsResult.stdout)
+                } catch {
+                    throw new RemoteError("parse")
+                }
             }
             if (!Array.isArray(refs)) throw new RemoteError("parse")
 
@@ -478,17 +515,37 @@ export const createSurveyRemote = (
                 ) {
                     throw new RemoteError("parse")
                 }
-                const commitResult = run("gh", [
-                    "api",
-                    `repos/${repository}/commits/${item.object.sha}`,
-                ])
-                if (commitResult.status !== 0)
-                    throw remoteErrorFor(commitResult)
                 let commit: unknown
-                try {
-                    commit = JSON.parse(commitResult.stdout)
-                } catch {
-                    throw new RemoteError("parse")
+                if (deployToken !== undefined) {
+                    const url = buildGithubApiUrl(
+                        repository,
+                        `commits/${item.object.sha}`,
+                    )
+                    let response: Response
+                    try {
+                        response = await requestGithub(
+                            fetcher,
+                            url,
+                            githubRequestOptions(deployToken, "GET"),
+                        )
+                    } catch (error) {
+                        if (error instanceof RemoteError) throw error
+                        throw new RemoteError("unavailable")
+                    }
+                    classifyGithubResponse(response, 200)
+                    commit = await readGithubJson(response)
+                } else {
+                    const commitResult = run("gh", [
+                        "api",
+                        `repos/${repository}/commits/${item.object.sha}`,
+                    ])
+                    if (commitResult.status !== 0)
+                        throw remoteErrorFor(commitResult)
+                    try {
+                        commit = JSON.parse(commitResult.stdout)
+                    } catch {
+                        throw new RemoteError("parse")
+                    }
                 }
                 if (
                     commit === null ||
