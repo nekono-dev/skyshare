@@ -158,7 +158,7 @@
   - _Requirements: 9.6_
 
 - [ ] 6. 追補（2026-11-29、利用者の指示）: 結果ページのリンクをプライバシーポリシーの直下へ移す
-- [ ] 6.1 辞書に結果ページへのリンクの文言を足す
+- [x] 6.1 辞書に結果ページへのリンクの文言を足す
   - 先にテストを書く: 型検査で、`surveyResults.link` が日本語（「利用者アンケートの結果」）と英語（「Survey results」）の両方にあり、英語が日本語の型に合うことを確かめる
   - 旧キー `page.login.surveyResults`・`page.login.surveyResultsLink` は、まだ LoginIntro が使っているため、この task では消さない。6.3 で LoginIntro の変更と同じ変更に含めて消す（途中で型検査を壊さないため）
   - 完了の状態: `npm run test:type` が通り、`surveyResults.link` が日英の両方にあり、旧キーは 6.3 まで残っている

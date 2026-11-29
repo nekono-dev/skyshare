@@ -14,5 +14,6 @@ export const survey = {
     "survey.submitFailed":
         "Your answers could not be sent. Please try submitting again.",
     "surveyResults.heading": "Survey results",
+    "surveyResults.link": "Survey results",
     "surveyResults.period": "{start} – {end}",
 } satisfies Record<keyof typeof jaSurvey, string>
