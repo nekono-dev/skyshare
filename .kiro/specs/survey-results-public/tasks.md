@@ -200,3 +200,7 @@
   - _Depends: 6.1, 6.2, 6.3, 6.4_
   - _Boundary: E2E, 全層の確認_
   - _Requirements: 1.2, 4.2, 4.4, 7.1, 7.3, 7.4, 7.6_
+
+## Implementation Notes
+
+- 6.5 の自動の部分（2026-11-29）: 認証情報なしの E2E（login・settings にリンクなし、login に旧案内文なし、`/surveys/` が 404）と、型検査・単体（1463 件）・部品（38 件）・render（5 件）・route（269 件）・import 検査・lexicon・整形が通った。旧キーと `showSurveyResults` の検索は 0 件。運用者の実機確認（develop の公開済み結果で、login・設定のプライバシーポリシーの直下にリンクが出ること、非公開に戻して再ビルドすると消えること）は未実施のため、6.5 は完了にしない。
