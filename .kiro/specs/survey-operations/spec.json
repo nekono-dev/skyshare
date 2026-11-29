@@ -1,13 +1,13 @@
 {
   "feature_name": "survey-operations",
   "created_at": "2026-11-13T00:41:10Z",
-  "updated_at": "2026-11-28T11:27:10Z",
+  "updated_at": "2026-11-29T00:00:00Z",
   "language": "ja",
-  "phase": "tasks-generated",
+  "phase": "requirements-generated",
   "approvals": {
     "requirements": {
       "generated": true,
-      "approved": true
+      "approved": false
     },
     "design": {
       "generated": true,
