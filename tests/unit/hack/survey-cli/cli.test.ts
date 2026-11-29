@@ -1970,3 +1970,579 @@ describe("survey CLI account integration", () => {
         expect(account.persistAccount).not.toHaveBeenCalled()
     })
 })
+
+describe("survey CLI deployment dispatch", () => {
+    const publishIndex = index(id)
+    const closedConfig = createValidSurveyConfig()
+    closedConfig.surveys[0]!.opensAt = "2026-10-01T00:00:00+09:00"
+    closedConfig.surveys[0]!.closesAt = "2026-11-01T00:00:00+09:00"
+    const publishConfigValue = JSON.stringify(closedConfig)
+
+    it("dry-run 対応コマンドごとにアカウント確認と変更・永続化を制御する", async () => {
+        const commands = [
+            "add",
+            "publish",
+            "unpublish",
+            "prune",
+            "remove",
+        ] as const
+
+        for (const name of commands) {
+            for (const dryRun of [true, false] as const) {
+                const calls: string[] = []
+                const pastValue = publishConfigValue
+                const remote = makeRemote({
+                    async readConfigValue() {
+                        calls.push("config:read")
+                        return name === "add" ? undefined : pastValue
+                    },
+                    async readIndex() {
+                        calls.push("index:read")
+                        return name === "add" ? undefined : publishIndex
+                    },
+                    async writeConfigValue() {
+                        calls.push("config:write")
+                    },
+                    async deleteConfigValue() {
+                        calls.push("config:delete")
+                    },
+                    async readVisibility() {
+                        calls.push("visibility:read")
+                        return name === "unpublish" ? "visible" : "hidden"
+                    },
+                    async readResult() {
+                        calls.push("result:read")
+                        return validResult(id)
+                    },
+                    async writeVisibility() {
+                        calls.push("visibility:write")
+                    },
+                    async listReleaseBranches() {
+                        calls.push("branches:list")
+                        return [
+                            {
+                                name: "release/dry-run-check",
+                                committedAt: "2026-01-01T00:00:00Z",
+                            },
+                        ]
+                    },
+                    async startDeploy(ref) {
+                        calls.push(`deploy:${ref}`)
+                    },
+                })
+                const account = {
+                    async resolveAccount(options?: {
+                        checkWritable?: boolean
+                    }) {
+                        calls.push(`account:resolve:${options?.checkWritable}`)
+                        return {
+                            id: "7".repeat(32),
+                            source: "prompt" as const,
+                        }
+                    },
+                    async persistAccount() {
+                        calls.push("account:persist")
+                    },
+                }
+                const argv =
+                    name === "add"
+                        ? ["add", "--file", "draft.json", "--env", "develop"]
+                        : name === "publish" || name === "unpublish"
+                          ? [name, id, "--env", "develop", "--no-deploy"]
+                          : name === "prune"
+                            ? ["prune", "--env", "develop"]
+                            : ["remove", id, "--env", "develop"]
+                const result = await run(
+                    [...argv, ...(dryRun ? ["--dry-run"] : [])],
+                    {
+                        ...deps(remote),
+                        account,
+                        ...(name === "add"
+                            ? { readFile: () => JSON.stringify(newDraft) }
+                            : {}),
+                        now: () =>
+                            new Date(
+                                name === "add"
+                                    ? current
+                                    : "2027-01-01T00:00:00Z",
+                            ),
+                    },
+                )
+
+                expect(
+                    result.code,
+                    `${name} dryRun=${dryRun}: ${result.lines}`,
+                ).toBe(0)
+                expect(calls[0]).toBe(
+                    `account:resolve:${dryRun ? "false" : "true"}`,
+                )
+                const mutations = calls.filter(call =>
+                    [
+                        "config:write",
+                        "config:delete",
+                        "visibility:write",
+                    ].includes(call),
+                )
+                expect(
+                    calls.filter(call => call.startsWith("deploy:")),
+                ).toEqual([])
+                if (dryRun) {
+                    expect(mutations, name).toEqual([])
+                    expect(calls).not.toContain("account:persist")
+                } else {
+                    expect(
+                        calls.filter(call => call === "account:persist"),
+                    ).toHaveLength(1)
+                    expect(calls.at(-1)).toBe("account:persist")
+                }
+            }
+        }
+    })
+
+    it.each(["auth", "unavailable", "parse", "no-environment"] as const)(
+        "本番のリリース一覧で %s が起きたら変更や永続化をせず停止する",
+        async kind => {
+            const calls: string[] = []
+            const remote = makeRemote({
+                async readConfigValue() {
+                    calls.push("config:read")
+                    return publishConfigValue
+                },
+                async readIndex() {
+                    calls.push("index:read")
+                    return publishIndex
+                },
+                async readVisibility() {
+                    calls.push("visibility:read")
+                    return "hidden"
+                },
+                async readResult() {
+                    calls.push("result:read")
+                    return validResult(id)
+                },
+                async listReleaseBranches() {
+                    calls.push("branches:list")
+                    throw new RemoteError(kind)
+                },
+                async writeVisibility() {
+                    calls.push("visibility:write")
+                },
+                async writeConfigValue() {
+                    calls.push("config:write")
+                },
+                async deleteConfigValue() {
+                    calls.push("config:delete")
+                },
+                async startDeploy() {
+                    calls.push("deploy")
+                },
+            })
+            const account = {
+                async resolveAccount() {
+                    calls.push("account:resolve")
+                    return { id: "e".repeat(32), source: "prompt" as const }
+                },
+                async persistAccount() {
+                    calls.push("account:persist")
+                },
+            }
+
+            const result = await run(["publish", id, "--env", "production"], {
+                ...deps(remote),
+                account,
+            })
+
+            expect(result.code).toBe(1)
+            expect(result.lines[0]).toMatch(/^error:/)
+            expect(calls).toEqual([
+                "account:resolve",
+                "config:read",
+                "index:read",
+                "visibility:read",
+                "result:read",
+                "branches:list",
+            ])
+        },
+    )
+
+    it.each(["auth", "unavailable", "parse", "no-environment"] as const)(
+        "develop の配備で %s が起きたらフラグ保存後に停止し永続化しない",
+        async kind => {
+            const calls: string[] = []
+            const remote = makeRemote({
+                async readConfigValue() {
+                    calls.push("config:read")
+                    return publishConfigValue
+                },
+                async readIndex() {
+                    calls.push("index:read")
+                    return publishIndex
+                },
+                async readVisibility() {
+                    calls.push("visibility:read")
+                    return "hidden"
+                },
+                async readResult() {
+                    calls.push("result:read")
+                    return validResult(id)
+                },
+                async writeVisibility() {
+                    calls.push("visibility:write")
+                },
+                async listReleaseBranches() {
+                    calls.push("branches:list")
+                    return []
+                },
+                async startDeploy(ref) {
+                    calls.push(`deploy:${ref}`)
+                    throw new RemoteError(kind)
+                },
+            })
+            const account = {
+                async resolveAccount() {
+                    calls.push("account:resolve")
+                    return { id: "f".repeat(32), source: "prompt" as const }
+                },
+                async persistAccount() {
+                    calls.push("account:persist")
+                },
+            }
+
+            const result = await run(["publish", id, "--env", "develop"], {
+                ...deps(remote),
+                account,
+            })
+
+            expect(result.code).toBe(1)
+            expect(result.lines[0]).toMatch(/^error: deploy:/)
+            expect(calls).toEqual([
+                "account:resolve",
+                "config:read",
+                "index:read",
+                "visibility:read",
+                "result:read",
+                "visibility:write",
+                "deploy:develop",
+            ])
+        },
+    )
+
+    it("環境ごとの配備先と同時刻ブランチの返却順を保ち repo を転送する", async () => {
+        for (const env of ["develop", "production"] as const) {
+            const calls: string[] = []
+            const remote = makeRemote({
+                async readConfigValue() {
+                    return publishConfigValue
+                },
+                async readIndex() {
+                    return publishIndex
+                },
+                async readVisibility() {
+                    return "hidden"
+                },
+                async readResult() {
+                    return validResult(id)
+                },
+                async listReleaseBranches() {
+                    calls.push("branches:list")
+                    return [
+                        {
+                            name: "release/first",
+                            committedAt: "2026-01-01T00:00:00Z",
+                        },
+                        {
+                            name: "release/second",
+                            committedAt: "2026-01-01T00:00:00Z",
+                        },
+                    ]
+                },
+                async writeVisibility() {
+                    calls.push("visibility:write")
+                },
+                async startDeploy(ref) {
+                    calls.push(`deploy:${ref}`)
+                },
+            })
+            const createRemote = vi.fn(() => remote)
+            const account = {
+                async resolveAccount() {
+                    return { id: "9".repeat(32), source: "env" as const }
+                },
+                async persistAccount() {},
+            }
+            const result = await run(
+                ["publish", id, "--env", env, "--repo", "owner/repo"],
+                { ...deps(remote), remote: undefined, account, createRemote },
+            )
+
+            expect(result.code).toBe(0)
+            expect(calls).toEqual([
+                ...(env === "production" ? ["branches:list"] : []),
+                "visibility:write",
+                `deploy:${env === "develop" ? "develop" : "release/second"}`,
+            ])
+            expect(createRemote).toHaveBeenCalledWith({
+                repo: "owner/repo",
+                accountId: "9".repeat(32),
+                env: process.env,
+            })
+        }
+    })
+
+    it("本番のリリース一覧が空なら変更や永続化をしない", async () => {
+        const calls: string[] = []
+        const remote = makeRemote({
+            async readConfigValue() {
+                return publishConfigValue
+            },
+            async readIndex() {
+                return publishIndex
+            },
+            async readVisibility() {
+                return "hidden"
+            },
+            async readResult() {
+                return validResult(id)
+            },
+            async listReleaseBranches() {
+                calls.push("branches:list")
+                return []
+            },
+            async writeVisibility() {
+                calls.push("visibility:write")
+            },
+            async startDeploy() {
+                calls.push("deploy")
+            },
+        })
+        const account = {
+            async resolveAccount() {
+                return { id: "8".repeat(32), source: "prompt" as const }
+            },
+            persistAccount: vi.fn(async () => {}),
+        }
+
+        const result = await run(["publish", id, "--env", "production"], {
+            ...deps(remote),
+            account,
+        })
+
+        expect(result.lines[0]).toMatch(/^error: no-release:/)
+        expect(calls).toEqual(["branches:list"])
+        expect(account.persistAccount).not.toHaveBeenCalled()
+    })
+
+    it("no-deploy skips branch listing and deployment while persisting after success", async () => {
+        const calls: string[] = []
+        const remote = makeRemote({
+            async readConfigValue() {
+                calls.push("config")
+                return publishConfigValue
+            },
+            async readIndex() {
+                calls.push("index")
+                return publishIndex
+            },
+            async readVisibility() {
+                return "hidden"
+            },
+            async readResult() {
+                return validResult(id)
+            },
+            async writeVisibility() {
+                calls.push("write")
+            },
+            async listReleaseBranches() {
+                calls.push("branches")
+                return []
+            },
+            async startDeploy() {
+                calls.push("deploy")
+            },
+        })
+        const account = {
+            async resolveAccount() {
+                calls.push("resolve")
+                return { id: "f".repeat(32), source: "prompt" as const }
+            },
+            async persistAccount() {
+                calls.push("persist")
+            },
+        }
+
+        const result = await run(
+            ["publish", id, "--env", "production", "--no-deploy"],
+            { ...deps(remote), account },
+        )
+
+        expect(result.code).toBe(0)
+        expect(result.lines[0]).toContain("deploy skipped (--no-deploy)")
+        expect(calls).toEqual([
+            "resolve",
+            "config",
+            "index",
+            "write",
+            "persist",
+        ])
+    })
+
+    it("does not change visibility or persist when production branch listing fails", async () => {
+        const calls: string[] = []
+        const remote = makeRemote({
+            async readConfigValue() {
+                return publishConfigValue
+            },
+            async readIndex() {
+                return publishIndex
+            },
+            async readVisibility() {
+                return "hidden"
+            },
+            async readResult() {
+                return validResult(id)
+            },
+            async writeVisibility() {
+                calls.push("write")
+            },
+            async listReleaseBranches() {
+                calls.push("branches")
+                throw new RemoteError("unavailable")
+            },
+            async startDeploy() {
+                calls.push("deploy")
+            },
+        })
+        const account = {
+            async resolveAccount() {
+                return { id: "1".repeat(32), source: "prompt" as const }
+            },
+            persistAccount: vi.fn(async () => {}),
+        }
+
+        const result = await run(["publish", id, "--env", "production"], {
+            ...deps(remote),
+            account,
+        })
+
+        expect(result.code).toBe(1)
+        expect(calls).toEqual(["branches"])
+        expect(account.persistAccount).not.toHaveBeenCalled()
+    })
+
+    it("saves the develop visibility flag before deploy failure and does not persist the account", async () => {
+        const calls: string[] = []
+        const remote = makeRemote({
+            async readConfigValue() {
+                return publishConfigValue
+            },
+            async readIndex() {
+                return publishIndex
+            },
+            async readVisibility() {
+                return "hidden"
+            },
+            async readResult() {
+                return validResult(id)
+            },
+            async writeVisibility() {
+                calls.push("write")
+            },
+            async listReleaseBranches() {
+                calls.push("branches")
+                return []
+            },
+            async startDeploy() {
+                calls.push("deploy")
+                throw new RemoteError("unavailable")
+            },
+        })
+        const account = {
+            async resolveAccount() {
+                return { id: "2".repeat(32), source: "prompt" as const }
+            },
+            persistAccount: vi.fn(async () => {}),
+        }
+
+        const result = await run(["publish", id, "--env", "develop"], {
+            ...deps(remote),
+            account,
+        })
+
+        expect(result.code).toBe(1)
+        expect(calls).toEqual(["write", "deploy"])
+        expect(account.persistAccount).not.toHaveBeenCalled()
+    })
+
+    it("does not persist an account when production has no release branch", async () => {
+        const account = {
+            async resolveAccount() {
+                return { id: "3".repeat(32), source: "prompt" as const }
+            },
+            persistAccount: vi.fn(async () => {}),
+        }
+        const remote = makeRemote({
+            async readConfigValue() {
+                return publishConfigValue
+            },
+            async readIndex() {
+                return publishIndex
+            },
+            async readVisibility() {
+                return "hidden"
+            },
+            async readResult() {
+                return validResult(id)
+            },
+            async writeVisibility() {
+                throw new Error("must not write")
+            },
+            async listReleaseBranches() {
+                return []
+            },
+        })
+
+        const result = await run(["publish", id, "--env", "production"], {
+            ...deps(remote),
+            account,
+        })
+
+        expect(result.lines[0]).toMatch(/^error: no-release:/)
+        expect(account.persistAccount).not.toHaveBeenCalled()
+    })
+
+    it("forwards --repo to the scoped remote used for deploy dispatch", async () => {
+        const remote = makeRemote({
+            async readConfigValue() {
+                return publishConfigValue
+            },
+            async readIndex() {
+                return publishIndex
+            },
+            async readVisibility() {
+                return "hidden"
+            },
+            async readResult() {
+                return validResult(id)
+            },
+        })
+        const createRemote = vi.fn(() => remote)
+        const account = {
+            async resolveAccount() {
+                return { id: "4".repeat(32), source: "env" as const }
+            },
+            async persistAccount() {},
+        }
+
+        const result = await run(
+            ["publish", id, "--env", "develop", "--repo", "owner/repo"],
+            { ...deps(remote), remote: undefined, account, createRemote },
+        )
+
+        expect(result.code).toBe(0)
+        expect(createRemote).toHaveBeenCalledWith({
+            repo: "owner/repo",
+            accountId: "4".repeat(32),
+            env: process.env,
+        })
+    })
+})

@@ -491,7 +491,8 @@ export const run = async (
         const account =
             dependencies.account ?? createSurveyAccountService({ env })
         const resolvedAccount = await account.resolveAccount({
-            checkWritable: true,
+            checkWritable:
+                parsed.command.name === "status" || !parsed.command.dryRun,
         })
         const remote =
             dependencies.remote ??
@@ -520,7 +521,8 @@ export const run = async (
         else if (command.name === "prune" || command.name === "remove")
             outcome = await runPruneOrRemove(command, config, remote, now)
         else return result(1, "error: invalid: コマンドを処理できません")
-        if (outcome.code === 0) await account.persistAccount(resolvedAccount)
+        if (outcome.code === 0 && !("dryRun" in command && command.dryRun))
+            await account.persistAccount(resolvedAccount)
         return outcome
     } catch (error) {
         return failure(error)
