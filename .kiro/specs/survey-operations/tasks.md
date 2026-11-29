@@ -263,7 +263,7 @@
   - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.9, 13.11, 13.16_
   - _Estimate: 2h_
 
-- [ ] 7.3 deploy-token.ts の persistToken と通知
+- [x] 7.3 deploy-token.ts の persistToken と通知
   - source/env pending 状態、既存行、append-if-absent、success notice と失敗時 notice 無しのテストを先に書く
   - env 由来で pendingSave の token だけを保存し、保存成功時に指定の固定通知を stderr へ出す
   - 完了の状態: 保存対象・対象外が網羅され、保存失敗は storage-write で値・reason・通知を出さない

@@ -1,7 +1,7 @@
 /**
  * 再配備トークンの取得元選択と保存前確認を検証する。
  */
-import { mkdtemp, rm, writeFile } from "node:fs/promises"
+import { chmod, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it, vi } from "vitest"
@@ -9,7 +9,12 @@ import {
     createSurveyDeployTokenService,
     DeployTokenError,
 } from "../../../../hack/survey-cli/deploy-token"
-import { EnvLineError, readEnvLine } from "../../../../hack/survey-cli/account"
+import {
+    accountEnvLineRule,
+    EnvLineError,
+    readEnvLine,
+    writeEnvLine,
+} from "../../../../hack/survey-cli/account"
 
 const validToken = "token-value_123"
 
@@ -286,6 +291,217 @@ describe("再配備トークンの解決", () => {
             await expect(
                 service.resolveToken({ checkWritable: false }),
             ).resolves.toBeUndefined()
+        } finally {
+            await rm(root, { recursive: true, force: true })
+        }
+    })
+})
+
+describe("再配備トークンの保存", () => {
+    const notice = "再配備トークンを .dev.vars に記録しました。\n"
+
+    it("env 由来で保存保留の時だけ append-if-absent で記録して通知する", async () => {
+        const write = vi.fn(async () => "written" as const)
+        const stderr = vi.fn()
+        const service = createSurveyDeployTokenService({
+            root: "/tmp/survey-token-root",
+            writeEnvLine: write,
+            writeStderr: stderr,
+        })
+        await service.persistToken({
+            token: validToken,
+            source: "env",
+            pendingSave: true,
+        })
+        expect(write).toHaveBeenCalledOnce()
+        expect(write).toHaveBeenCalledWith(
+            expect.objectContaining({ key: "SURVEY_DEPLOY_TOKEN" }),
+            validToken,
+            { mode: "append-if-absent", root: "/tmp/survey-token-root" },
+        )
+        expect(stderr).toHaveBeenCalledExactlyOnceWith(notice)
+    })
+
+    it.each([
+        ["未定義", undefined],
+        [
+            "file source",
+            { token: validToken, source: "file", pendingSave: true },
+        ],
+        [
+            "保存保留なし",
+            { token: validToken, source: "env", pendingSave: false },
+        ],
+        ["空の env token", { token: "", source: "env", pendingSave: true }],
+    ] as const)("%s の場合は何もしない", async (_label, token) => {
+        const write = vi.fn()
+        const stderr = vi.fn()
+        const service = createSurveyDeployTokenService({
+            writeEnvLine: write,
+            writeStderr: stderr,
+        })
+        await service.persistToken(token)
+        expect(write).not.toHaveBeenCalled()
+        expect(stderr).not.toHaveBeenCalled()
+    })
+
+    it("行が既にあれば値によらず成功・無通知", async () => {
+        const stderr = vi.fn()
+        const service = createSurveyDeployTokenService({
+            writeEnvLine: async () => "present",
+            writeStderr: stderr,
+        })
+        await expect(
+            service.persistToken({
+                token: validToken,
+                source: "env",
+                pendingSave: true,
+            }),
+        ).resolves.toBeUndefined()
+        expect(stderr).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        new EnvLineError("storage-write"),
+        new EnvLineError("invalid"),
+        new Error(`private ${validToken}`),
+    ])("書き込みエラーは固定分類で通知しない", async failure => {
+        const stderr = vi.fn()
+        const service = createSurveyDeployTokenService({
+            writeEnvLine: async () => {
+                throw failure
+            },
+            writeStderr: stderr,
+        })
+        const error = await service
+            .persistToken({
+                token: validToken,
+                source: "env",
+                pendingSave: true,
+            })
+            .catch(value => value)
+        expect(error).toBeInstanceOf(DeployTokenError)
+        expect(error).toMatchObject({
+            kind: "storage-write",
+            message: "storage-write",
+        })
+        expect(
+            JSON.stringify({
+                message: error.message,
+                stack: error.stack,
+                kind: error.kind,
+            }),
+        ).not.toContain(validToken)
+        expect(stderr).not.toHaveBeenCalled()
+    })
+
+    it("実ファイルへ追記し他のバイト列と mode を保つ", async () => {
+        const root = await mkdtemp(join(tmpdir(), "survey-token-persist-"))
+        try {
+            const path = join(root, ".dev.vars")
+            const original = Buffer.from("OTHER=opaque\r\n")
+            await writeFile(path, original)
+            await chmod(path, 0o640)
+            const service = createSurveyDeployTokenService({
+                root,
+                env: { SURVEY_DEPLOY_TOKEN: validToken },
+                readEnvLine,
+            })
+            const token = await service.resolveToken({ checkWritable: false })
+            await service.persistToken(token)
+            expect(await readFile(path)).toEqual(
+                Buffer.concat([
+                    original,
+                    Buffer.from(`SURVEY_DEPLOY_TOKEN='${validToken}'\r\n`),
+                ]),
+            )
+            expect((await stat(path)).mode & 0o777).toBe(0o640)
+        } finally {
+            await rm(root, { recursive: true, force: true })
+        }
+    })
+
+    it("新規ファイルは 0600、既存の同値・別値・空行は変更しない", async () => {
+        const root = await mkdtemp(
+            join(tmpdir(), "survey-token-persist-state-"),
+        )
+        try {
+            const service = createSurveyDeployTokenService({
+                root,
+                env: { SURVEY_DEPLOY_TOKEN: validToken },
+                readEnvLine,
+            })
+            await service.persistToken(
+                await service.resolveToken({ checkWritable: false }),
+            )
+            expect((await stat(join(root, ".dev.vars"))).mode & 0o777).toBe(
+                0o600,
+            )
+            for (const line of [
+                `SURVEY_DEPLOY_TOKEN='${validToken}'\n`,
+                "SURVEY_DEPLOY_TOKEN=other-token\n",
+                "SURVEY_DEPLOY_TOKEN=\n",
+            ]) {
+                await writeFile(join(root, ".dev.vars"), line)
+                const before = await readFile(join(root, ".dev.vars"))
+                const next = createSurveyDeployTokenService({
+                    root,
+                    env: { SURVEY_DEPLOY_TOKEN: validToken },
+                    readEnvLine,
+                })
+                await next.persistToken(
+                    await next.resolveToken({ checkWritable: false }),
+                )
+                expect(await readFile(join(root, ".dev.vars"))).toEqual(before)
+            }
+        } finally {
+            await rm(root, { recursive: true, force: true })
+        }
+    })
+
+    it("解決後の外部変更は競合となり外部の内容を維持する", async () => {
+        const root = await mkdtemp(join(tmpdir(), "survey-token-conflict-"))
+        try {
+            const path = join(root, ".dev.vars")
+            await writeFile(path, "OTHER=before\n")
+            const service = createSurveyDeployTokenService({
+                root,
+                env: { SURVEY_DEPLOY_TOKEN: validToken },
+                readEnvLine,
+            })
+            const token = await service.resolveToken({ checkWritable: false })
+            await writeFile(path, "OTHER=external\n")
+            await expect(service.persistToken(token)).rejects.toMatchObject({
+                kind: "storage-write",
+                message: "storage-write",
+            })
+            expect(await readFile(path, "utf8")).toBe("OTHER=external\n")
+        } finally {
+            await rm(root, { recursive: true, force: true })
+        }
+    })
+
+    it("account 行の upsert 後に同じ root へ token 行を追記できる", async () => {
+        const root = await mkdtemp(
+            join(tmpdir(), "survey-token-account-sequence-"),
+        )
+        try {
+            await writeEnvLine(
+                accountEnvLineRule,
+                "0123456789abcdef0123456789abcdef",
+                { mode: "upsert", root },
+            )
+            const service = createSurveyDeployTokenService({
+                root,
+                env: { SURVEY_DEPLOY_TOKEN: validToken },
+                readEnvLine,
+            })
+            await service.persistToken(
+                await service.resolveToken({ checkWritable: false }),
+            )
+            expect(await readFile(join(root, ".dev.vars"), "utf8")).toContain(
+                `SURVEY_DEPLOY_TOKEN='${validToken}'`,
+            )
         } finally {
             await rm(root, { recursive: true, force: true })
         }

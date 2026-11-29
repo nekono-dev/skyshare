@@ -34,6 +34,7 @@ export type SurveyDeployTokenService = {
     resolveToken(options: {
         checkWritable: boolean
     }): Promise<ResolvedDeployToken | undefined>
+    persistToken(token: ResolvedDeployToken | undefined): Promise<void>
 }
 
 type ReadEnvLine = typeof defaultReadEnvLine
@@ -74,6 +75,9 @@ export const createSurveyDeployTokenService = (
     const read = options.readEnvLine ?? defaultReadEnvLine
     const checkWritable =
         options.checkEnvLineWritable ?? defaultCheckEnvLineWritable
+    const write = options.writeEnvLine ?? defaultWriteEnvLine
+    const writeStderr =
+        options.writeStderr ?? ((text: string) => process.stderr.write(text))
 
     return {
         resolveToken: async ({ checkWritable: shouldCheckWritable }) => {
@@ -115,6 +119,27 @@ export const createSurveyDeployTokenService = (
             }
 
             return undefined
+        },
+        persistToken: async token => {
+            if (
+                token === undefined ||
+                token.token === "" ||
+                token.source !== "env" ||
+                !token.pendingSave
+            )
+                return
+
+            let result
+            try {
+                result = await write(deployTokenEnvLineRule, token.token, {
+                    mode: "append-if-absent",
+                    root,
+                })
+            } catch {
+                throw deployTokenError("storage-write")
+            }
+            if (result === "written")
+                writeStderr("再配備トークンを .dev.vars に記録しました。\n")
         },
     }
 }
