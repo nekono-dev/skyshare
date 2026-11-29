@@ -8,11 +8,14 @@ import {
     rmSync,
     writeFileSync,
 } from "node:fs"
+import { spawnSync } from "node:child_process"
 import os from "node:os"
 import path from "node:path"
+import { fileURLToPath } from "node:url"
 
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
+import { createSurveyAccountService } from "../../../../hack/survey-cli/account"
 import {
     createSurveyRemote,
     runLocal,
@@ -77,6 +80,14 @@ const lastTempDir = (calls: { args: string[] }[]): string => {
     const file = calls[0]!.args[calls[0]!.args.indexOf("--file") + 1]!
     return path.dirname(file)
 }
+
+const spawnProbe = spawnSync(process.execPath, [
+    "-e",
+    "process.stdout.write('ok')",
+])
+const canSpawnChildProcess =
+    spawnProbe.status === 0 && spawnProbe.stdout.toString() === "ok"
+const spawnSkipReason = `独立した子プロセス確認に失敗: ${spawnProbe.error?.message || spawnProbe.stderr.toString() || `status=${spawnProbe.status}`}`
 
 describe("environment configuration operations", () => {
     it.each([
@@ -172,6 +183,56 @@ describe("environment configuration operations", () => {
             ])
         },
     )
+
+    it("専用トークンがあっても設定の読み書きは gh を使う", async () => {
+        const token = "fake-deploy-token-1234"
+        const calls: {
+            command: string
+            args: string[]
+            input?: string
+            env?: NodeJS.ProcessEnv
+        }[] = []
+        const fetcher = vi.fn(async () => new Response("unexpected"))
+        const remote = createSurveyRemote({
+            repo: "owner/repo",
+            env: { SURVEY_DEPLOY_TOKEN: token, EXISTING_VALUE: "kept" },
+            run: (command, args, input, options) => {
+                calls.push({ command, args, input, env: options?.env })
+                return {
+                    status: 0,
+                    stdout: JSON.stringify({ value: "config-value" }),
+                    stderr: "",
+                }
+            },
+            fetch: fetcher as typeof fetch,
+        })
+
+        await expect(remote.readConfigValue("develop")).resolves.toBe(
+            "config-value",
+        )
+        await remote.writeConfigValue("develop", "written-config")
+        expect(calls.map(call => call.command)).toEqual(["gh", "gh"])
+        expect(calls[0]!.args).toEqual([
+            "api",
+            "repos/owner/repo/environments/develop/variables/SURVEY_CONFIG",
+        ])
+        expect(calls[1]!.args).toEqual([
+            "variable",
+            "set",
+            "SURVEY_CONFIG",
+            "--env",
+            "develop",
+            "-R",
+            "owner/repo",
+        ])
+        expect(calls[1]!.input).toBe("written-config")
+        for (const call of calls) {
+            expect(call.env).not.toHaveProperty("SURVEY_DEPLOY_TOKEN")
+            expect(call.env).toHaveProperty("EXISTING_VALUE", "kept")
+        }
+        expect(fetcher).not.toHaveBeenCalled()
+        expect(JSON.stringify(calls)).not.toContain(token)
+    })
 
     it.each([
         ["read", "readConfigValue", "undefined"],
@@ -346,7 +407,14 @@ describe("R2 operations", () => {
             },
             fetch: (async input => {
                 requests.push(String(input))
-                return new Response(null, { status: 204 })
+                const requestUrl = String(input)
+                if (requestUrl.includes("matching-refs")) {
+                    return new Response("[]", { status: 200 })
+                }
+                if (requestUrl.includes("dispatches")) {
+                    return new Response(null, { status: 204 })
+                }
+                return new Response("{}", { status: 200 })
             }) as typeof fetch,
         })
         await remote.deleteConfigValue("develop")
@@ -364,8 +432,8 @@ describe("R2 operations", () => {
         }
     })
 
-    it.each([false, true])(
-        "runLocal strips the deploy token (explicit env: %s)",
+    it.skipIf(!canSpawnChildProcess).each([false, true])(
+        `子プロセスの環境から専用トークンを除く（明示 env: %s）${canSpawnChildProcess ? "" : `（skip: ${spawnSkipReason}）`}`,
         explicitEnv => {
             const env = {
                 ...process.env,
@@ -392,10 +460,258 @@ describe("R2 operations", () => {
                 Object.assign(process.env, saved)
             }
             expect(output.status).toBe(0)
-            if (!output.stdout) return
+            expect(output.stdout).not.toBe("")
             expect(JSON.parse(output.stdout)).toEqual({ marker: "present" })
         },
     )
+
+    it.each([false, true])(
+        "すべての子コマンドから専用トークンを除く（明示 env: %s）",
+        async explicitEnv => {
+            const token = "fake-deploy-token-1234"
+            const marker = "preserved-child-value"
+            const savedToken = process.env.SURVEY_DEPLOY_TOKEN
+            const savedMarker = process.env.SURVEY_CHILD_MARKER
+            if (!explicitEnv) {
+                process.env.SURVEY_DEPLOY_TOKEN = token
+                process.env.SURVEY_CHILD_MARKER = marker
+            }
+            const calls: {
+                command: string
+                args: string[]
+                env?: NodeJS.ProcessEnv
+                fileBody?: string
+            }[] = []
+            const repoRoot = path.resolve(
+                path.dirname(fileURLToPath(import.meta.url)),
+                "../../../..",
+            )
+            const template = path.join(
+                repoRoot,
+                "config/wrangler.template.jsonc",
+            )
+            const remote = createSurveyRemote({
+                repo: "owner/repo",
+                accountId: "c".repeat(32),
+                env: explicitEnv
+                    ? {
+                          SURVEY_DEPLOY_TOKEN: token,
+                          SURVEY_CHILD_MARKER: marker,
+                      }
+                    : undefined,
+                run: (command, args, _input, options): CommandResult => {
+                    const call = {
+                        command,
+                        args,
+                        env: options?.env,
+                    } as (typeof calls)[number]
+                    calls.push(call)
+                    if (command === "wrangler") {
+                        const file = args[args.indexOf("--file") + 1]!
+                        if (args[2] === "get") {
+                            writeFileSync(
+                                file,
+                                JSON.stringify(
+                                    args[3]!.endsWith("index.json")
+                                        ? indexBody
+                                        : args[3]!.includes("visibility/")
+                                          ? { schemaVersion: 1, visible: false }
+                                          : resultBody,
+                                ),
+                            )
+                        } else {
+                            call.fileBody = readFileSync(file, "utf8")
+                        }
+                    }
+                    if (command === "git") {
+                        return {
+                            status: 0,
+                            stdout: "https://github.com/owner/repo.git\n",
+                            stderr: "",
+                        }
+                    }
+                    if (
+                        args[0] === "api" &&
+                        args[1]?.includes("matching-refs")
+                    ) {
+                        return { status: 0, stdout: "[]", stderr: "" }
+                    }
+                    if (args[0] === "api" && args[1]?.includes("variables/")) {
+                        return {
+                            status: 0,
+                            stdout: JSON.stringify({ value: "{}" }),
+                            stderr: "",
+                        }
+                    }
+                    return { status: 0, stdout: "", stderr: "" }
+                },
+                bucketTemplatePath: template,
+                fetch: (async input =>
+                    String(input).includes("matching-refs")
+                        ? new Response("[]", { status: 200 })
+                        : new Response(null, { status: 204 })) as typeof fetch,
+            })
+            try {
+                await remote.readConfigValue("develop")
+                await remote.writeConfigValue("develop", "{}")
+                await remote.deleteConfigValue("develop")
+                await remote.listReleaseBranches()
+                await remote.startDeploy("develop")
+                await remote.readIndex("develop")
+                await remote.readVisibility("develop", id)
+                await remote.readResult("develop", id)
+                await remote.writeVisibility("develop", id, true)
+
+                const accountService = createSurveyAccountService({
+                    env: explicitEnv
+                        ? {
+                              SURVEY_DEPLOY_TOKEN: token,
+                              SURVEY_CHILD_MARKER: marker,
+                          }
+                        : undefined,
+                    readAccountLine: async () => undefined,
+                    canPrompt: () => false,
+                    run: (command, args, _input, options) => {
+                        const call = {
+                            command,
+                            args,
+                            env: options?.env,
+                        } as (typeof calls)[number]
+                        calls.push(call)
+                        return {
+                            status: 0,
+                            stdout: JSON.stringify({
+                                loggedIn: true,
+                                accounts: [{ id: "a".repeat(32), name: "one" }],
+                            }),
+                            stderr: "",
+                        }
+                    },
+                })
+                await accountService.resolveAccount()
+
+                const inferredRepoRemote = createSurveyRemote({
+                    env: explicitEnv
+                        ? {
+                              SURVEY_DEPLOY_TOKEN: token,
+                              SURVEY_CHILD_MARKER: marker,
+                          }
+                        : undefined,
+                    run: (command, args, input, options) => {
+                        const call = {
+                            command,
+                            args,
+                            env: options?.env,
+                        } as (typeof calls)[number]
+                        calls.push(call)
+                        return command === "git"
+                            ? {
+                                  status: 0,
+                                  stdout: "https://github.com/owner/repo.git\n",
+                                  stderr: "",
+                              }
+                            : {
+                                  status: 0,
+                                  stdout: JSON.stringify({ value: "{}" }),
+                                  stderr: "",
+                              }
+                    },
+                })
+                await inferredRepoRemote.readConfigValue("develop")
+
+                const noTokenCalls: (typeof calls)[number][] = []
+                const fallbackRemote = createSurveyRemote({
+                    repo: "owner/repo",
+                    env: {
+                        ...process.env,
+                        SURVEY_DEPLOY_TOKEN: undefined,
+                        SURVEY_CHILD_MARKER: marker,
+                    },
+                    run: (command, args, _input, options) => {
+                        noTokenCalls.push({ command, args, env: options?.env })
+                        return args[1]?.includes("matching-refs")
+                            ? { status: 0, stdout: "[]", stderr: "" }
+                            : { status: 0, stdout: "", stderr: "" }
+                    },
+                })
+                await fallbackRemote.listReleaseBranches()
+                await fallbackRemote.startDeploy("develop")
+
+                for (const call of calls) {
+                    expect(call.env).not.toHaveProperty("SURVEY_DEPLOY_TOKEN")
+                    expect(call.env).toHaveProperty(
+                        "SURVEY_CHILD_MARKER",
+                        marker,
+                    )
+                    if (call.command === "wrangler") {
+                        expect(call.env).toHaveProperty(
+                            "CLOUDFLARE_ACCOUNT_ID",
+                            "c".repeat(32),
+                        )
+                    }
+                }
+                expect(calls.map(call => call.command)).toContain("git")
+                expect(calls.some(call => call.command === "wrangler")).toBe(
+                    true,
+                )
+                expect(calls.some(call => call.command === "gh")).toBe(true)
+                expect(noTokenCalls.map(call => call.args.slice(0, 3))).toEqual(
+                    [
+                        [
+                            "api",
+                            "repos/owner/repo/git/matching-refs/heads/release/",
+                        ],
+                        ["workflow", "run", "deploy.yaml"],
+                    ],
+                )
+                for (const call of noTokenCalls) {
+                    expect(call.env).not.toHaveProperty("SURVEY_DEPLOY_TOKEN")
+                    expect(call.env).toHaveProperty(
+                        "SURVEY_CHILD_MARKER",
+                        marker,
+                    )
+                }
+            } finally {
+                if (savedToken === undefined)
+                    delete process.env.SURVEY_DEPLOY_TOKEN
+                else process.env.SURVEY_DEPLOY_TOKEN = savedToken
+                if (savedMarker === undefined)
+                    delete process.env.SURVEY_CHILD_MARKER
+                else process.env.SURVEY_CHILD_MARKER = savedMarker
+            }
+        },
+    )
+
+    it("REST の失敗と一時ファイルに専用トークンを残さない", async () => {
+        const token = "fake-deploy-token-1234"
+        const calls: { command: string; args: string[]; fileBody?: string }[] =
+            []
+        const remote = createSurveyRemote({
+            repo: "owner/repo",
+            env: { SURVEY_DEPLOY_TOKEN: token },
+            run: (command, args, _input, _options) => {
+                calls.push({ command, args })
+                if (command === "wrangler") {
+                    const file = args[args.indexOf("--file") + 1]!
+                    if (args[2] === "put")
+                        calls.at(-1)!.fileBody = readFileSync(file, "utf8")
+                    else writeFileSync(file, JSON.stringify(indexBody))
+                }
+                return { status: 0, stdout: "", stderr: "" }
+            },
+            fetch: (async () => {
+                throw new Error(`request failed: ${token}`)
+            }) as typeof fetch,
+        })
+        await expect(remote.readIndex("develop")).resolves.toEqual(indexBody)
+        await remote.writeVisibility("develop", id, true)
+        const failure = await remote
+            .startDeploy("develop")
+            .catch(error => error)
+        expect(String(failure)).not.toContain(token)
+        expect(JSON.stringify(calls)).not.toContain(token)
+        expect(calls.every(call => !call.fileBody?.includes(token))).toBe(true)
+    })
 
     it.each([
         ["production", "skyshare-survey-results", "index.json"],
@@ -914,6 +1230,10 @@ describe("deployment and release branch operations", () => {
                     calls.push({ command, args })
                     return { status: 0, stdout: "", stderr: "" }
                 },
+                fetch: (async input =>
+                    String(input).includes("matching-refs")
+                        ? new Response("[]", { status: 200 })
+                        : new Response(null, { status: 204 })) as typeof fetch,
             })
             await expect(remote.startDeploy(ref)).rejects.toMatchObject({
                 kind: "parse",
@@ -1063,13 +1383,13 @@ describe("deployment and release branch operations", () => {
             let ghCalls = 0
             const remote = createSurveyRemote({
                 repo: "owner/repo",
-                env: { SURVEY_DEPLOY_TOKEN: "token-secret" },
+                env: { SURVEY_DEPLOY_TOKEN: "fake-deploy-token-1234" },
                 run: () => {
                     ghCalls += 1
                     return { status: 0, stdout: "[]", stderr: "" }
                 },
                 fetch: (async () =>
-                    new Response("RESPONSE-SECRET", {
+                    new Response("fake-deploy-token-1234", {
                         status,
                     })) as typeof fetch,
             })
@@ -1082,7 +1402,7 @@ describe("deployment and release branch operations", () => {
                         ? "auth"
                         : "unavailable",
             })
-            expect(String(failure)).not.toMatch(/SECRET|RESPONSE/)
+            expect(String(failure)).not.toContain("fake-deploy-token-1234")
             expect(ghCalls).toBe(0)
         },
     )

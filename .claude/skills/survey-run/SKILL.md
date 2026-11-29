@@ -70,13 +70,13 @@ npm run survey -- status --env develop
 
 CLI が示すのは再配備の起動までで、配備の完了や画面への反映は確認しない。運用者が GitHub Actions で完了を確認する。
 
-再配備の起動には専用環境変数 `SURVEY_DEPLOY_TOKEN` を使える。対象リポジトリだけに制限した fine-grained PAT を用意し、権限は `Actions: Read and write` と `Contents: Read` に限る。非公開リポジトリでも使える。変数が未設定のときだけ CLI は `gh` を使い、変数を設定した状態で認証に失敗しても `gh` へ切り替えない。設定の読み書き・削除には別途 `gh` の認証が必要である。`GITHUB_TOKEN`・`GH_TOKEN` は代用しない。作業ブランチの作成・切り替え・push は不要で、配備の完了は運用者が GitHub Actions で確認する。
+再配備の起動には専用環境変数 `SURVEY_DEPLOY_TOKEN` を使える。対象リポジトリだけに制限した fine-grained PAT を用意し、権限は `Actions: Read and write` と `Contents: Read` に限る。`Contents: Read` は本番の配備先を選ぶためのブランチ参照とコミット日時の取得に必要である。`Actions: Read and write` は特定の workflow だけに権限を制限することを保証しない。非公開リポジトリでも使える。変数が未設定のときだけ CLI は `gh` を使い、変数を設定した状態で認証に失敗しても `gh` へ切り替えない。設定の読み書き・削除には別途 `gh` の認証が必要である。`GITHUB_TOKEN`・`GH_TOKEN` は代用しない。作業ブランチの作成・切り替え・push は不要で、配備の完了は運用者が GitHub Actions で確認する。トークンを出力・会話・下書き・`.dev.vars` に残さない。
 
 ```sh
 SURVEY_DEPLOY_TOKEN=TOKEN_PLACEHOLDER npm run survey -- publish ID_PLACEHOLDER --env production
 ```
 
-Cloudflare アカウントは、環境変数 `CLOUDFLARE_ACCOUNT_ID`、実行した作業ツリー直下の `.dev.vars`、`wrangler` の単一候補、対話での選択の順に決まる。複数候補があるのに非対話で選べない場合は `error: unavailable` となるため、環境変数または `.dev.vars` の `CLOUDFLARE_ACCOUNT_ID` で指定する。対話で選んだ ID だけを、操作成功後に実行した作業ツリーの `.dev.vars` へ記録する。`--dry-run` は質問と検証を行うが記録しない。新規ファイルは `0600` で作成し、既存ファイルの権限を広げず、対象行以外は変更しない。`npm run sync:github` は記録した ID を CI 用 GitHub Secrets へ同期する。CLI 自身は GitHub へ登録しない。
+Cloudflare アカウントは、環境変数 `CLOUDFLARE_ACCOUNT_ID`、実行した作業ツリー直下の `.dev.vars`、`wrangler` の単一候補、対話での選択の順に決まる。複数候補があるのに非対話で選べない場合は `error: unavailable` となるため、環境変数または `.dev.vars` の `CLOUDFLARE_ACCOUNT_ID` で指定する。対話で選んだ ID だけを、操作成功後に実行した作業ツリーの `.dev.vars` へ記録する。`--dry-run` は質問と検証を行うが記録しない。新規ファイルは `0600` で作成し、既存ファイルの権限を広げず、対象行以外は変更しない。`npm run sync:github` は記録した ID を CI 用 GitHub Secrets へ同期する。CLI 自身は GitHub へ登録しない。アカウント ID 自体は秘密ではないが、同じファイルや出力に含まれる認証情報は表示・共有しない。
 
 ## 設定からの除去
 

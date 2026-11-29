@@ -137,11 +137,16 @@ Git 管理外のファイル（`node_modules`・`src/client/`・`wrangler.jsonc`
 - アンケートの登録・状態確認・公開切り替え・除去は専用 CLI だけで行う。例: `npm run survey -- add --file <一時ファイル> --env develop [--dry-run]`、`npm run survey -- status --env production`、`npm run survey -- publish <ID> --env production [--no-deploy] [--dry-run]`、`npm run survey -- unpublish <ID> --env develop [--no-deploy] [--dry-run]`、`npm run survey -- prune --env production [--dry-run]`、`npm run survey -- remove <ID> --env develop [--dry-run]`。状態確認は指定環境の設定と目録を合わせた表全体で、設定だけ・目録だけにある記録も表示する。それ以外は固定の 1 行を返す。
 - 公開切り替え後の再配備には専用変数 `SURVEY_DEPLOY_TOKEN` を使える。対象リポジトリだけに制限した fine-grained PAT を使い、権限は `Actions: Read and write` と `Contents: Read` に限る。非公開リポジトリでも使える。未設定時だけ `gh` で起動し、変数を設定した状態で認証に失敗しても `gh` へ切り替えない。設定の読み書き・削除には別途 `gh` の認証が必要である。`GITHUB_TOKEN`・`GH_TOKEN` は代用せず、作業ブランチの作成・切り替え・push も不要。配備の完了は運用者が GitHub Actions で確認する。
 
+  `Contents: Read` は本番の配備先を選ぶためのブランチ参照とコミット日時の取得に必要である。`Actions: Read and write` は特定の workflow だけに権限を制限することを保証しない。トークンを出力・会話・下書き・`.dev.vars` に残さない。
+
   ```sh
   SURVEY_DEPLOY_TOKEN=TOKEN_PLACEHOLDER npm run survey -- publish ID_PLACEHOLDER --env production
   ```
 
 - Cloudflare アカウントは、環境変数 `CLOUDFLARE_ACCOUNT_ID`、実行した作業ツリー直下の `.dev.vars`、`wrangler` の単一候補、対話での選択の順に決まる。複数候補があるのに非対話で選べない場合は `error: unavailable` となるため、環境変数または `.dev.vars` の `CLOUDFLARE_ACCOUNT_ID` で指定する。対話で選んだ ID だけを、操作成功後に実行した作業ツリーの `.dev.vars` へ記録する。`--dry-run` は質問と検証を行うが記録しない。新規ファイルは `0600` で作成し、既存ファイルの権限を広げず、対象行以外は変更しない。`npm run sync:github` は記録した ID を CI 用 GitHub Secrets へ同期する。CLI 自身は GitHub へ登録しない。
+
+  Cloudflare アカウント ID 自体は秘密ではないが、同じファイルや出力に含まれる認証情報は表示・共有しない。
+
 - CLI は外部コマンドのエラー本文を出さない。`wrangler` のログイン先に Cloudflare アカウントが複数あり、非対話で選べない場合は `error: unavailable` になる。シェルの環境変数 `CLOUDFLARE_ACCOUNT_ID`（Cloudflare ダッシュボードのアカウント ID）または実行した作業ツリーの `.dev.vars` で指定する。例: `CLOUDFLARE_ACCOUNT_ID=<アカウントID> npm run survey -- status --env develop`。
 - 新規登録の識別子は UUID として CLI が自動発行するため、下書きに手入力しない。アンケート全体の題・説明はなく、質問の題・選択肢と締切日だけを登録する。締切日は実在する `YYYY-MM-DD` で指定し、日本時間 0 時を表す。
 - 次の新規登録は、指定環境の設定にあるすべての ID が同じ環境の目録に記録されるまで拒否する。開始前のアンケートも対象で、設定に残る集計済みの過去分は対象外。拒否時は `error: refused: この環境に未集計のアンケートがあります。集計を待つか、開始前なら remove、開催中なら締切を前倒しして配備し、集計を待ってください。` の 1 行だけを返す。未集計の環境へ設定を配備し、日次集計を待ってから同じ環境の `status` で確認する。目録の取得失敗は認証・接続・形式の問題を直して再実行する。
@@ -237,6 +242,8 @@ gh variable list -R <owner>/<repo> # 登録できたか確認する
   ```
 
   この変数が未設定のときだけ `gh` を使い、設定時の認証失敗では切り替えない。設定操作には別途 `gh` の認証が必要である。`GITHUB_TOKEN`・`GH_TOKEN` は代用しない。作業ブランチの作成・切り替え・push は不要で、配備の完了は運用者が GitHub Actions で確認する。
+
+  `Contents: Read` は本番の配備先を選ぶ参照とコミット日時の取得に必要である。Actions 権限は特定の workflow だけに権限を制限することを保証しない。トークンを出力・会話・下書き・`.dev.vars` に残さない。アカウント ID 自体は秘密ではないが、併せて扱う認証情報を表示しない。
 
 - `dev/**` への push で `.github/workflows/preview.yaml` が develop 用の Worker の Preview を作る（`wrangler preview`。ブランチ名は 54 文字以内で、XXXX は 50 文字以内。develop が一度配備済みであること）。同じブランチへ再 push しても URL は変わらない。
 - `dev/**` のプレビューは `develop` の環境の設定を使う。

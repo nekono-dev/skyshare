@@ -2529,9 +2529,9 @@ describe("survey CLI deployment dispatch", () => {
         })
         const createRemote = vi.fn(() => remote)
         const account = {
-            async resolveAccount() {
+            resolveAccount: vi.fn(async () => {
                 return { id: "4".repeat(32), source: "env" as const }
-            },
+            }),
             async persistAccount() {},
         }
 
@@ -2545,6 +2545,9 @@ describe("survey CLI deployment dispatch", () => {
             repo: "owner/repo",
             accountId: "4".repeat(32),
             env: process.env,
+        })
+        expect(account.resolveAccount).toHaveBeenCalledWith({
+            checkWritable: true,
         })
     })
 
@@ -2723,5 +2726,59 @@ describe("survey CLI deployment dispatch", () => {
             "Cloudflare アカウントを選択してください（番号）: ",
             "error: refused: 固定行\n",
         ])
+    })
+
+    it("成功・失敗・dry-run の結果行に専用トークンを含めない", async () => {
+        const token = "fake-deploy-token-1234"
+        const env = { SURVEY_DEPLOY_TOKEN: token }
+        const emptyRemote = makeRemote({
+            async readConfigValue() {
+                return undefined
+            },
+        })
+        const success = await run(
+            ["add", "--file", "draft.json", "--env", "develop", "--dry-run"],
+            { ...deps(emptyRemote), env },
+        )
+        const normalSuccess = await run(
+            ["add", "--file", "draft.json", "--env", "develop"],
+            { ...deps(emptyRemote), env },
+        )
+        const failedRemote = makeRemote({
+            async readConfigValue() {
+                throw new Error(`response contained ${token}`)
+            },
+        })
+        const failure = await run(["status", "--env", "develop"], {
+            ...deps(failedRemote),
+            env,
+        })
+        const stdout: string[] = []
+        const stderr: string[] = []
+        writeResult(
+            success,
+            text => stdout.push(text),
+            text => stderr.push(text),
+        )
+        writeResult(
+            normalSuccess,
+            text => stdout.push(text),
+            text => stderr.push(text),
+        )
+        writeResult(
+            failure,
+            text => stdout.push(text),
+            text => stderr.push(text),
+        )
+
+        expect(success.code).toBe(0)
+        expect(success.lines[0]).toMatch(/^\[dry-run\] add:/)
+        expect(normalSuccess.code).toBe(0)
+        expect(normalSuccess.lines[0]).toMatch(/^add: created /)
+        expect(failure.code).toBe(1)
+        expect(failure.lines[0]).toMatch(/^error: unavailable:/)
+        expect(
+            JSON.stringify({ success, normalSuccess, failure, stdout, stderr }),
+        ).not.toContain(token)
     })
 })

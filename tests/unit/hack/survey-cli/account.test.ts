@@ -16,6 +16,9 @@ import {
 } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
+import { writeFileSync } from "node:fs"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { rename as renameFile } from "node:fs/promises"
 import { link as linkFile } from "node:fs/promises"
@@ -34,6 +37,8 @@ import {
     writeAccountLine,
     createSurveyAccountService,
 } from "../../../../hack/survey-cli/account"
+import { createSurveyRemote } from "../../../../hack/survey-cli/remote"
+import { chooseAccount } from "../../../../hack/survey-cli/prompt"
 
 vi.mock("node:fs/promises", async importOriginal => {
     const actual = await importOriginal<typeof import("node:fs/promises")>()
@@ -81,6 +86,28 @@ describe("アカウント決定サービス", () => {
         })
         expect(read).not.toHaveBeenCalled()
         expect(run).not.toHaveBeenCalled()
+    })
+
+    it("既定の記録先を実行モジュールが属する作業ツリー直下にする", async () => {
+        let observedRoot: string | undefined
+        const service = createSurveyAccountService({
+            env: {},
+            readAccountLine: async root => {
+                observedRoot = root
+                return validId
+            },
+            run: vi.fn(),
+        })
+        await expect(service.resolveAccount()).resolves.toEqual({
+            id: validId,
+            source: "file",
+        })
+        expect(observedRoot).toBe(
+            path.resolve(
+                path.dirname(fileURLToPath(import.meta.url)),
+                "../../../..",
+            ),
+        )
     })
 
     it("不正な環境変数を下位の値で補わない", async () => {
@@ -740,6 +767,192 @@ describe(".dev.vars のアカウント行", () => {
             )
         } finally {
             await rm(second, { recursive: true, force: true })
+        }
+    })
+
+    it("対象外の不透明な行や変数展開構文を解釈・表示しない", async () => {
+        const secret = "top-secret-value-xyz"
+        const content = [
+            `OPAQUE_SECRET=${secret}`,
+            "X=${CLOUDFLARE_ACCOUNT_ID}$(whoami)",
+            `CLOUDFLARE_ACCOUNT_ID='${validId}'`,
+            "",
+        ].join("\n")
+        await writeFile(join(root, ".dev.vars"), content)
+
+        const stderr: string[] = []
+        const token = "fake-deploy-token-1234"
+        const propagatedEnv = {
+            OPAQUE_AMBIENT: "ambient-marker",
+            SURVEY_DEPLOY_TOKEN: token,
+        }
+        const service = createSurveyAccountService({
+            root,
+            env: propagatedEnv,
+            run: vi.fn(),
+            writeStderr: text => stderr.push(text),
+        })
+        const resolved = await service.resolveAccount()
+        await service.persistAccount(resolved)
+        const preserved = await readFile(join(root, ".dev.vars"), "utf8")
+        const displayedOrReturned = JSON.stringify(resolved)
+        const childEnvironments: NodeJS.ProcessEnv[] = []
+        const remote = createSurveyRemote({
+            accountId: resolved.id,
+            env: propagatedEnv,
+            run: (_command, args, _input, options) => {
+                childEnvironments.push(options?.env ?? {})
+                writeFileSync(
+                    args[args.indexOf("--file") + 1]!,
+                    JSON.stringify({ schemaVersion: 1, surveys: [] }),
+                )
+                return { status: 0, stdout: "", stderr: "" }
+            },
+        })
+        await remote.readIndex("develop")
+
+        const failedStderr: string[] = []
+        const failed = createSurveyAccountService({
+            root,
+            env: propagatedEnv,
+            writeAccountLine: async () => {
+                throw new AccountError("storage-write")
+            },
+            writeStderr: text => failedStderr.push(text),
+        })
+        const failure = await failed
+            .persistAccount({ id: validId, source: "prompt" })
+            .catch(error => error)
+
+        expect(resolved).toEqual({ id: validId, source: "file" })
+        expect(displayedOrReturned).not.toContain(secret)
+        expect(displayedOrReturned).not.toContain("$(whoami)")
+        expect(displayedOrReturned).not.toContain("${CLOUDFLARE_ACCOUNT_ID}")
+        expect(displayedOrReturned).not.toContain("${secret}")
+        expect(stderr.join("")).not.toContain(secret)
+        expect(stderr.join("")).not.toContain("$(whoami)")
+        expect(stderr.join("")).not.toContain("${CLOUDFLARE_ACCOUNT_ID}")
+        expect(failure).toBeInstanceOf(AccountError)
+        expect(failure).toMatchObject({
+            kind: "storage-write",
+            message: "storage-write",
+        })
+        expect(JSON.stringify({ failure, failedStderr })).not.toMatch(
+            /top-secret-value-xyz|\$\(whoami\)|\$\{CLOUDFLARE_ACCOUNT_ID\}/,
+        )
+        expect(JSON.stringify({ stderr, failedStderr })).not.toMatch(
+            /top-secret-value-xyz|\$\(whoami\)|\$\{CLOUDFLARE_ACCOUNT_ID\}/,
+        )
+        expect(JSON.stringify(childEnvironments)).not.toContain(secret)
+        expect(JSON.stringify(childEnvironments)).not.toContain(
+            "OPAQUE_SECRET=",
+        )
+        expect(JSON.stringify(childEnvironments)).not.toContain("X=")
+        expect(JSON.stringify(childEnvironments)).not.toContain("$(whoami)")
+        expect(JSON.stringify(childEnvironments)).not.toContain(
+            "${CLOUDFLARE_ACCOUNT_ID}",
+        )
+        expect(JSON.stringify(childEnvironments)).not.toContain("${secret}")
+        expect(childEnvironments[0]).toMatchObject({
+            OPAQUE_AMBIENT: "ambient-marker",
+        })
+        expect(childEnvironments[0]).not.toHaveProperty("SURVEY_DEPLOY_TOKEN")
+        expect(JSON.stringify(childEnvironments)).not.toContain(token)
+        expect(
+            JSON.stringify({ stderr, resolved, childEnvironments }),
+        ).not.toMatch(
+            /top-secret-value-xyz|\$\(whoami\)|\$\{CLOUDFLARE_ACCOUNT_ID\}/,
+        )
+        expect(preserved).toBe(content)
+    })
+
+    it("対話の質問・記録通知と記録ファイルに専用トークンを残さない", async () => {
+        const token = "fake-deploy-token-1234"
+        const root = await mkdtemp(join(tmpdir(), "survey-account-token-"))
+        const output: string[] = []
+        try {
+            const service = createSurveyAccountService({
+                root,
+                env: { SURVEY_DEPLOY_TOKEN: token },
+                readAccountLine: async () => undefined,
+                writeStderr: text => output.push(text),
+                run: () => ({
+                    status: 0,
+                    stdout: JSON.stringify({
+                        loggedIn: true,
+                        accounts: [
+                            { id: validId, name: "first" },
+                            { id: "a".repeat(32), name: "second" },
+                        ],
+                    }),
+                    stderr: token,
+                }),
+                canPrompt: () => true,
+                chooseAccount: async () => validId,
+            })
+            const account = await service.resolveAccount()
+            await service.persistAccount(account)
+            const file = await readFile(join(root, ".dev.vars"), "utf8")
+            expect(JSON.stringify({ account, output, file })).not.toContain(
+                token,
+            )
+            expect(file).toBe(`CLOUDFLARE_ACCOUNT_ID='${validId}'\n`)
+
+            const failed = createSurveyAccountService({
+                root,
+                env: { SURVEY_DEPLOY_TOKEN: token },
+                readAccountLine: async () => undefined,
+                run: () => ({ status: 1, stdout: token, stderr: token }),
+            })
+            const failure = await failed.resolveAccount().catch(error => error)
+            expect(String(failure)).not.toContain(token)
+        } finally {
+            await rm(root, { recursive: true, force: true })
+        }
+    })
+
+    it("実際のアカウント選択プロンプトに専用トークンを表示しない", async () => {
+        const token = "fake-deploy-token-1234"
+        const extraToken = "hidden-extra-token-5678"
+        const root = await mkdtemp(join(tmpdir(), "survey-account-prompt-"))
+        const output: string[] = []
+        try {
+            const service = createSurveyAccountService({
+                root,
+                env: { SURVEY_DEPLOY_TOKEN: token },
+                readAccountLine: async () => undefined,
+                writeStderr: text => output.push(text),
+                run: () => ({
+                    status: 0,
+                    stdout: JSON.stringify({
+                        loggedIn: true,
+                        accounts: [
+                            { id: validId, name: "safe-first" },
+                            { id: "a".repeat(32), name: "safe-name" },
+                        ],
+                        metadata: { token },
+                        extra: { token: extraToken },
+                    }),
+                    stderr: `${token} ${extraToken}`,
+                }),
+                canPrompt: () => true,
+                chooseAccount: accounts =>
+                    chooseAccount(accounts, {
+                        stdinIsTTY: () => true,
+                        stdoutIsTTY: () => true,
+                        writeStderr: text => output.push(text),
+                        readChoice: async () => "2",
+                    }),
+            })
+            const resolved = await service.resolveAccount()
+            expect(output.join("")).not.toContain(token)
+            expect(JSON.stringify(resolved)).not.toContain(token)
+            expect(JSON.stringify({ output, resolved })).not.toContain(
+                extraToken,
+            )
+            expect(JSON.stringify({ output, resolved })).not.toContain(token)
+        } finally {
+            await rm(root, { recursive: true, force: true })
         }
     })
 })
