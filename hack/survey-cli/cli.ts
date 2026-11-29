@@ -22,6 +22,7 @@ import {
 } from "./account"
 import {
     createSurveyDeployTokenService,
+    DeployTokenError,
     type SurveyDeployTokenService,
 } from "./deploy-token"
 import {
@@ -98,7 +99,30 @@ const invalid = (message = "設定を読み取れません"): SurveyCliResult =>
 const failure = (
     error: unknown,
     accountPhase?: "resolve" | "persist",
+    deployTokenPhase?: "resolve" | "persist",
 ): SurveyCliResult => {
+    if (error instanceof DeployTokenError) {
+        if (error.kind === "invalid-token")
+            return result(
+                1,
+                "error: invalid: 再配備トークンの指定が正しくありません。SURVEY_DEPLOY_TOKEN の値と .dev.vars の対象行を確認してください。",
+            )
+        if (error.kind === "storage-read")
+            return result(
+                1,
+                "error: unavailable: 再配備トークンの設定を安全に確認できません。.dev.vars の読み取り権限と対象行を確認してください。",
+            )
+        if (error.kind === "storage-write")
+            return deployTokenPhase === "persist"
+                ? result(
+                      1,
+                      "error: unavailable: 操作と再配備の起動要求は完了しましたが、再配備トークンを .dev.vars に記録できません。書き込み権限と対象行を確認し、必要なら SURVEY_DEPLOY_TOKEN を手動で設定してください。保存のための再配備は不要です。",
+                  )
+                : result(
+                      1,
+                      "error: unavailable: 再配備トークンを .dev.vars に記録できません。書き込み権限と対象行を確認してください。",
+                  )
+    }
     if (error instanceof AccountError) {
         if (error.kind === "non-interactive")
             return result(
@@ -586,11 +610,16 @@ export const run = async (
             ? (dependencies.deployToken ??
               createSurveyDeployTokenService({ env }))
             : undefined
-        const resolvedDeployToken = deployTokenService
-            ? await deployTokenService.resolveToken({
-                  checkWritable: !("dryRun" in command && command.dryRun),
-              })
-            : undefined
+        let resolvedDeployToken
+        try {
+            resolvedDeployToken = deployTokenService
+                ? await deployTokenService.resolveToken({
+                      checkWritable: !("dryRun" in command && command.dryRun),
+                  })
+                : undefined
+        } catch (error) {
+            return failure(error, undefined, "resolve")
+        }
         const remote =
             dependencies.remote ??
             (dependencies.createRemote ?? createSurveyRemote)({
@@ -640,7 +669,11 @@ export const run = async (
             dispatch?.route === "token" &&
             dispatch.status === 204
         ) {
-            await deployTokenService.persistToken(resolvedDeployToken)
+            try {
+                await deployTokenService.persistToken(resolvedDeployToken)
+            } catch (error) {
+                return failure(error, undefined, "persist")
+            }
         }
         return outcome
     } catch (error) {

@@ -11,9 +11,10 @@ import {
     AccountError,
     type SurveyAccountService,
 } from "../../../../hack/survey-cli/account"
-import type {
-    ResolvedDeployToken,
-    SurveyDeployTokenService,
+import {
+    DeployTokenError,
+    type ResolvedDeployToken,
+    type SurveyDeployTokenService,
 } from "../../../../hack/survey-cli/deploy-token"
 import {
     RemoteError,
@@ -199,6 +200,10 @@ describe("survey CLI deploy token orchestration", () => {
                 })
 
                 expect(result.code).toBe(0)
+                expect(result.lines.join(" ")).not.toContain(token.token)
+                expect(result.lines.join(" ")).not.toContain(
+                    "再配備トークンを .dev.vars に記録しました。",
+                )
                 expect(calls).toEqual([
                     "account:resolve",
                     "token:resolve:true",
@@ -299,6 +304,8 @@ describe("survey CLI deploy token orchestration", () => {
             })
             expect(result.code).toBe(1)
             expect(persistToken).not.toHaveBeenCalled()
+            expect(calls.indexOf("account:persist")).toBeGreaterThan(-1)
+            expect(calls).not.toContain("token:persist")
         }
     })
 
@@ -340,6 +347,42 @@ describe("survey CLI deploy token orchestration", () => {
         expect(persistToken).not.toHaveBeenCalled()
     })
 
+    it.each([
+        [
+            "invalid-token",
+            "error: invalid: 再配備トークンの指定が正しくありません。SURVEY_DEPLOY_TOKEN の値と .dev.vars の対象行を確認してください。",
+        ],
+        [
+            "storage-read",
+            "error: unavailable: 再配備トークンの設定を安全に確認できません。.dev.vars の読み取り権限と対象行を確認してください。",
+        ],
+        [
+            "storage-write",
+            "error: unavailable: 再配備トークンを .dev.vars に記録できません。書き込み権限と対象行を確認してください。",
+        ],
+    ] as const)(
+        "maps token resolution %s to its fixed line",
+        async (kind, line) => {
+            const remote = makeRemote()
+            const createRemote = vi.fn(
+                (_options: SurveyRemoteOptions) => remote,
+            )
+            const result = await run(["publish", id, "--env", "develop"], {
+                ...deps(remote),
+                remote: undefined,
+                createRemote,
+                deployToken: {
+                    async resolveToken() {
+                        throw new DeployTokenError(kind)
+                    },
+                    async persistToken() {},
+                },
+            })
+            expect(result).toEqual({ code: 1, lines: [line] })
+            expect(createRemote).not.toHaveBeenCalled()
+        },
+    )
+
     it("passes an empty resolved token unchanged and stops before remote creation when resolution fails", async () => {
         const remote = makeRemote()
         const createRemote = vi.fn((_options: SurveyRemoteOptions) => remote)
@@ -370,6 +413,9 @@ describe("survey CLI deploy token orchestration", () => {
             deployToken: { resolveToken, async persistToken() {} },
         })
         expect(result.code).toBe(1)
+        expect(result.lines).toEqual([
+            "error: unavailable: 操作を完了できません",
+        ])
         expect(failedCreateRemote).not.toHaveBeenCalled()
     })
 
@@ -390,7 +436,7 @@ describe("survey CLI deploy token orchestration", () => {
         expect(createRemote.mock.calls[0]?.[0].deployToken).toBeUndefined()
     })
 
-    it("returns a token persistence failure after one dispatch without rollback or retry", async () => {
+    it("returns a fixed token persistence failure after one dispatch without rollback or retry", async () => {
         const calls: string[] = []
         const remote = visibleRemote(calls)
         const result = await run(["publish", id, "--env", "develop"], {
@@ -401,13 +447,21 @@ describe("survey CLI deploy token orchestration", () => {
                 },
                 async persistToken() {
                     calls.push("token:persist")
-                    throw new Error("private storage detail")
+                    throw new DeployTokenError("storage-write")
                 },
             },
         })
-        expect(result.code).toBe(1)
-        expect(result.lines[0]).not.toMatch(/^error: deploy:/)
+        expect(result).toEqual({
+            code: 1,
+            lines: [
+                "error: unavailable: 操作と再配備の起動要求は完了しましたが、再配備トークンを .dev.vars に記録できません。書き込み権限と対象行を確認し、必要なら SURVEY_DEPLOY_TOKEN を手動で設定してください。保存のための再配備は不要です。",
+            ],
+        })
         expect(result.lines.join(" ")).not.toContain("private storage detail")
+        expect(result.lines.join(" ")).not.toContain(token.token)
+        expect(result.lines.join(" ")).not.toContain(
+            "再配備トークンを .dev.vars に記録しました。",
+        )
         expect(calls.filter(call => call.startsWith("dispatch:"))).toHaveLength(
             1,
         )
