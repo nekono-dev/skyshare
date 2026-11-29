@@ -172,14 +172,14 @@
   - 完了の状態: 件数 0 で何も出ず、件数 1 以上で `/surveys/` のリンク・枠・属性・`data-i18n` が出て、`wrapperStyle`・`linkClass` の指定が反映されることが render テストで確かめられている。ページの存在は 6.4・6.5 で確かめる
   - _Depends: 6.1_
   - _Boundary: SurveyResultsLink_
-  - _Requirements: 4.2, 7.1, 7.2, 7.4, 7.5_
+  - _Requirements: 1.2, 4.2, 7.1, 7.2, 7.4, 7.5_
 
 - [ ] 6.3 login と settings の、プライバシーポリシーのリンクの直下に部品を置き、LoginIntro の案内文を消す
   - 先にテストを書く: LoginIntro の部品テスト（`tests/component/account/LoginIntro.test.tsx`）を、結果ページの文・`/surveys/` へのリンクが無いことを確かめる形に書き換える。旧 UI・ゲスト・v2 の案内が従来どおり出ることも残す。実装の前に、書き換えたテストが失敗することを確かめる
-  - `login.astro` と `settings.astro` の、プライバシーポリシーのリンクの枠の直下に `SurveyResultsLink` を置く。login は `wrapperStyle="margin: 1rem;"`、settings は `wrapperStyle="margin-bottom: 1rem;" linkClass={ui.text}` とする。login は件数を求めず、`LoginIntro` へ `showSurveyResults` を渡さない
+  - `login.astro` と `settings.astro` の、プライバシーポリシーのリンクの枠の直下に `SurveyResultsLink` を置く。login は `wrapperStyle="margin: 1rem;"`、settings は `wrapperStyle="margin-bottom: 1rem;" linkClass={ui.text}` とする。login は件数を求めず、`login.astro` から `showSurveyResults` の算出（`getPublishedSurveys` の呼び出し）と、使わなくなった import を消し、`LoginIntro` へ `showSurveyResults` を渡さない
   - `LoginIntro` から `showSurveyResults` の prop と、結果ページの文・リンクを消す。ダッシュボードなどほかの画面と、単独ページ共通のフッターは変えない
   - 6.1 で残した旧キー `page.login.surveyResults`・`page.login.surveyResultsLink`（日英）を、この変更と同じ変更で消す
-  - 完了の状態: login と settings の両方で、公開済みが 1 件以上のときだけ、プライバシーポリシーのリンクの直下に同じ見た目の結果ページへのリンクが出る。LoginIntro の部品テストで文・リンクが無いことが確かめられ、旧キーが辞書のどこにも無く、`npm run test:type` が通る
+  - 完了の状態: login と settings の両方で、公開済みが 1 件以上のときだけ、プライバシーポリシーのリンクの直下に同じ見た目の結果ページへのリンクが出る。LoginIntro の部品テストで文・リンクが無いことが確かめられ、`login.astro` に `showSurveyResults` と未使用の import が残らず、旧キーが辞書のどこにも無く、`npm run test:type` が通る
   - _Depends: 6.2, 3.2_
   - _Boundary: LoginIntro, login page, settings page, 辞書（page）_
   - _Requirements: 4.2, 7.1, 7.3, 7.4, 7.6_
@@ -187,7 +187,7 @@
 - [ ] 6.4 checkSurveyResultsLinks を login・settings の 2 ページに広げる
   - 先にテストを書く: 単体テスト（`tests/unit/scripts/checkSurveyResultsLinks.test.ts`）で、login と settings のそれぞれについて、リンクとページが揃う場合（両方ある・両方無い）と、片方だけの場合（リンクだけ・ページだけ）を確かめる
   - 検査の入力を、login と settings の出力（`href="/surveys/"` の有無）と結果ページの有無に変え、不一致を `page` と `kind` で返す。`build:v2` の `astro build` の後の呼び出しが両方のページを検査するように直す。結果の本文は出力しない
-  - 完了の状態: 2 ページのそれぞれで、一致 2 通りと不一致 2 通りが単体テストで確かめられ、ビルドの後に両方のページを検査する呼び出しが入っている
+  - 完了の状態: 2 ページのそれぞれで、一致 2 通りと不一致 2 通りが単体テストで確かめられ、ビルドの後に両方のページを検査する呼び出しが入っている。実際のビルドで `dist/client/settings/index.html` が読めて検査が走ることを 1 回確かめる
   - _Depends: 3.3, 6.3_
   - _Boundary: checkSurveyResultsLinks_
   - _Requirements: 1.2, 4.4_
@@ -199,4 +199,4 @@
   - 完了の状態: 認証情報なしの E2E と上記の全層の実行が成功し、旧キーと `showSurveyResults` の検索が 0 件である。運用者の確認は未完了のまま残す
   - _Depends: 6.1, 6.2, 6.3, 6.4_
   - _Boundary: E2E, 全層の確認_
-  - _Requirements: 1.2, 4.2, 7.3, 7.4, 7.6_
+  - _Requirements: 1.2, 4.2, 4.4, 7.1, 7.3, 7.4, 7.6_
