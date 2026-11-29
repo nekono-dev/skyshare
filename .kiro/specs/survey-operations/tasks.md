@@ -254,7 +254,7 @@
   - _Requirements: 12.4, 12.7, 13.4, 13.5, 13.7, 13.9, 13.12, 13.13, 13.14, 13.15, 13.17, 13.21_
   - _Estimate: 2h_
 
-- [ ] 7.2 deploy-token.ts の resolveToken
+- [x] 7.2 deploy-token.ts の resolveToken
   - env/file/gh の優先順位、空文字と空行の違い、quote/whitespace/control validation、env を trim しないこと、読み取りエラーと invalid 分類、pendingSave 固定、条件付き writability check のテストを先に書く
   - `SurveyDeployTokenService`・`ResolvedDeployToken`・`DeployTokenError` と `createSurveyDeployTokenService` を追加し、env が定義済みでも file 行を読み検証する
   - 完了の状態: `deploy-token.test.ts` が取得元・入力検証・storage-read/write・pendingSave と precheck 条件を検証し、message は error kind のみ
