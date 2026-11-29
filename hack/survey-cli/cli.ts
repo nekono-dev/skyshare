@@ -16,6 +16,11 @@ import {
 } from "@/lib/survey/results/schema"
 import { parseArgs, type Command, type SurveyEnv } from "./args"
 import {
+    AccountError,
+    createSurveyAccountService,
+    type SurveyAccountService,
+} from "./account"
+import {
     addSurvey,
     byteLength,
     removeSurveys,
@@ -31,7 +36,12 @@ import {
     surveyStage,
     type Aggregation,
 } from "./lifecycle"
-import { createSurveyRemote, RemoteError, type SurveyRemote } from "./remote"
+import {
+    createSurveyRemote,
+    RemoteError,
+    type SurveyRemote,
+    type SurveyRemoteOptions,
+} from "./remote"
 
 const VARIABLE_LIMIT_KB = VARIABLE_LIMIT_BYTES / 1000
 const NEW_REGISTRATION_REFUSAL =
@@ -52,6 +62,9 @@ const dryRunId = (config: SurveyConfig): string => {
 
 export type SurveyCliDependencies = {
     remote?: SurveyRemote
+    account?: SurveyAccountService
+    createRemote?: (options: SurveyRemoteOptions) => SurveyRemote
+    env?: NodeJS.ProcessEnv
     createId?: () => string
     now?: () => Date
     readFile?: (filePath: string) => string
@@ -68,6 +81,8 @@ const invalid = (message = "設定を読み取れません"): SurveyCliResult =>
     result(1, `error: invalid: ${message}`)
 
 const failure = (error: unknown): SurveyCliResult => {
+    if (error instanceof AccountError)
+        return result(1, "error: unavailable: 操作を完了できません")
     if (
         error instanceof RemoteError ||
         (error && typeof error === "object" && "kind" in error)
@@ -467,18 +482,30 @@ export const run = async (
 ): Promise<SurveyCliResult> => {
     const parsed = parseArgs(argv)
     if (!parsed.ok) return result(1, parsed.usage)
-    const remote =
-        dependencies.remote ?? createSurveyRemote({ repo: parsed.repo })
+    const env = { ...(dependencies.env ?? process.env) }
     const now = dependencies.now ?? (() => new Date())
     const readFile =
         dependencies.readFile ??
         ((filePath: string) => readFileSync(filePath, "utf8"))
     try {
+        const account =
+            dependencies.account ?? createSurveyAccountService({ env })
+        const resolvedAccount = await account.resolveAccount({
+            checkWritable: true,
+        })
+        const remote =
+            dependencies.remote ??
+            (dependencies.createRemote ?? createSurveyRemote)({
+                repo: parsed.repo,
+                accountId: resolvedAccount.id,
+                env,
+            })
         const config = await readConfig(remote, parsed.command.env)
         if (isFailure(config)) return config
         const command = parsed.command
+        let outcome: SurveyCliResult
         if (command.name === "add")
-            return await runAdd(
+            outcome = await runAdd(
                 command,
                 config,
                 remote,
@@ -486,13 +513,15 @@ export const run = async (
                 now,
                 readFile,
             )
-        if (command.name === "status")
-            return await runStatus(command.env, config, remote, now)
-        if (command.name === "publish" || command.name === "unpublish")
-            return await runVisibilitySwitch(command, config, remote, now)
-        if (command.name === "prune" || command.name === "remove")
-            return await runPruneOrRemove(command, config, remote, now)
-        return result(1, "error: invalid: コマンドを処理できません")
+        else if (command.name === "status")
+            outcome = await runStatus(command.env, config, remote, now)
+        else if (command.name === "publish" || command.name === "unpublish")
+            outcome = await runVisibilitySwitch(command, config, remote, now)
+        else if (command.name === "prune" || command.name === "remove")
+            outcome = await runPruneOrRemove(command, config, remote, now)
+        else return result(1, "error: invalid: コマンドを処理できません")
+        if (outcome.code === 0) await account.persistAccount(resolvedAccount)
+        return outcome
     } catch (error) {
         return failure(error)
     }
