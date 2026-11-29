@@ -184,7 +184,7 @@
   - _Boundary: LoginIntro, login page, settings page, 辞書（page）_
   - _Requirements: 4.2, 7.1, 7.3, 7.4, 7.6_
 
-- [ ] 6.4 checkSurveyResultsLinks を login・settings の 2 ページに広げる
+- [x] 6.4 checkSurveyResultsLinks を login・settings の 2 ページに広げる
   - 先にテストを書く: 単体テスト（`tests/unit/scripts/checkSurveyResultsLinks.test.ts`）で、login と settings のそれぞれについて、リンクとページが揃う場合（両方ある・両方無い）と、片方だけの場合（リンクだけ・ページだけ）を確かめる
   - 検査の入力を、login と settings の出力（`href="/surveys/"` の有無）と結果ページの有無に変え、不一致を `page` と `kind` で返す。`build:v2` の `astro build` の後の呼び出しが両方のページを検査するように直す。結果の本文は出力しない
   - 完了の状態: 2 ページのそれぞれで、一致 2 通りと不一致 2 通りが単体テストで確かめられ、ビルドの後に両方のページを検査する呼び出しが入っている。実際のビルドで `dist/client/settings/index.html` が読めて検査が走ることを 1 回確かめる
