@@ -126,7 +126,7 @@
   - 設定ページの出力先は `dist/client/settings/index.html`。`astro.config.mjs` が `trailingSlash: "always"` のため、login と同じ形になる（実ビルドでの確認は実装時）。
   - 既存のプライバシーポリシーのリンクの枠は 2 つの画面で違う。login は `margin: 1rem` で `ui.text` が無い。settings は `margin-bottom: 1rem` で `ui.text` がある。
   - 依存の向き: `lib` は `components`・`pages` を import できない（`scripts/architecture/rules.ts` の layer 規則）。部品（`components`）が `lib/survey` を import するのは許される。
-- **未決（利用者の確認待ち）**: 上の枠の違いを、どちらに揃えるか。設計は settings の形で書いた（`design.md` の「未決」の節）。
+- **決定**: 部品が `wrapperStyle`・`linkClass` を受け取り、各画面が自分のプライバシーポリシーのリンクと同じ値を渡す（`design.md` の「見た目の揃え方（決定）」）。
 
 ## References
 
