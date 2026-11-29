@@ -70,6 +70,14 @@ npm run survey -- status --env develop
 
 CLI が示すのは再配備の起動までで、配備の完了や画面への反映は確認しない。運用者が GitHub Actions で完了を確認する。
 
+再配備の起動には専用環境変数 `SURVEY_DEPLOY_TOKEN` を使える。対象リポジトリだけに制限した fine-grained PAT を用意し、権限は `Actions: Read and write` と `Contents: Read` に限る。`Contents: Read` は本番の配備先を選ぶためのブランチ参照とコミット日時の取得に必要である。`Actions: Read and write` は特定の workflow だけに権限を制限することを保証しない。非公開リポジトリでも使える。変数が未設定のときだけ CLI は `gh` を使い、変数を設定した状態で認証に失敗しても `gh` へ切り替えない。設定の読み書き・削除には別途 `gh` の認証が必要である。`GITHUB_TOKEN`・`GH_TOKEN` は代用しない。作業ブランチの作成・切り替え・push は不要で、配備の完了は運用者が GitHub Actions で確認する。トークンを出力・会話・下書き・`.dev.vars` に残さない。
+
+```sh
+SURVEY_DEPLOY_TOKEN=TOKEN_PLACEHOLDER npm run survey -- publish ID_PLACEHOLDER --env production
+```
+
+Cloudflare アカウントは、環境変数 `CLOUDFLARE_ACCOUNT_ID`、実行した作業ツリー直下の `.dev.vars`、`wrangler` の単一候補、対話での選択の順に決まる。複数候補があるのに非対話で選べない場合は `error: unavailable` となるため、環境変数または `.dev.vars` の `CLOUDFLARE_ACCOUNT_ID` で指定する。対話で選んだ ID だけを、操作成功後に実行した作業ツリーの `.dev.vars` へ記録する。`--dry-run` は質問と検証を行うが記録しない。新規ファイルは `0600` で作成し、既存ファイルの権限を広げず、対象行以外は変更しない。`npm run sync:github` は記録した ID を CI 用 GitHub Secrets へ同期する。CLI 自身は GitHub へ登録しない。アカウント ID 自体は秘密ではないが、同じファイルや出力に含まれる認証情報は表示・共有しない。
+
 ## 設定からの除去
 
 個別の除去には `remove <ID>`、終了済みアンケートの一括除去には `prune` を使う。どちらも指定環境の目録を読み直す。開始前の `remove` は除去できる。開催中は拒否され、終了済みは指定環境の目録に記録がある場合だけ除去できる。まず dry-run の結果を確認する。
@@ -142,4 +150,4 @@ npm run survey -- remove <ID> --env develop
 
 ## コマンド出力と失敗時の扱い
 
-`status` は表全体、それ以外は成功・失敗を問わず固定の 1 行だけを利用者に伝える。設定本文、回答、認証情報、外部コマンドの標準エラーを調べたり貼り付けたりしない。`error: auth` はローカルの `gh` または `wrangler` の認証が必要、`error: invalid` は入力・既存設定・目録形式の確認が必要という意味である。`error: no-environment` は GitHub の環境作成または権限確認が必要なので、DEVELOP.md 6.2.1 を参照して `gh auth status` を確かめる。エラー時も一時ファイルを削除する。
+`status` は表全体、それ以外は成功・失敗を問わず固定の 1 行だけを利用者に伝える。設定本文、回答、認証情報、外部コマンドの標準エラーを調べたり貼り付けたりしない。`error: auth` はローカルの `gh` または `wrangler` の認証が必要、`error: invalid` は入力・既存設定・目録形式の確認が必要という意味である。`error: unavailable` は、`gh`・`wrangler` のログイン済みでも、複数の Cloudflare アカウントを非対話で選べない場合に起きる。その場合は環境変数または実行した作業ツリーの `.dev.vars` に `CLOUDFLARE_ACCOUNT_ID` を指定する。`error: no-environment` は GitHub の環境作成または権限確認が必要なので、DEVELOP.md 6.2.1 を参照して `gh auth status` を確かめる。エラー時も一時ファイルを削除する。

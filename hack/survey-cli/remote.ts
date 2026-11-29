@@ -36,6 +36,10 @@ const DATABASE_CONFIG = path.join(ROOT, "config", "wrangler.template.jsonc")
 const SURVEY_RESULTS_BINDING = "SURVEY_RESULTS"
 /** R2 のキー不存在応答を判定する文言。 */
 const R2_KEY_MISSING_PHRASE = "The specified key does not exist"
+const GITHUB_API_BASE = "https://api.github.com"
+const GITHUB_API_VERSION = "2022-11-28"
+const GITHUB_API_TIMEOUT_MS = 15_000
+const DEPLOY_TOKEN_NAME = "SURVEY_DEPLOY_TOKEN"
 
 export type RemoteErrorKind =
     "auth" | "unavailable" | "parse" | "no-environment"
@@ -91,12 +95,89 @@ export type SurveyRemoteOptions = {
     repo?: string
     /** バケット名を読むデプロイ設定のテンプレート。省略時は `config/wrangler.template.jsonc` */
     bucketTemplatePath?: string
+    accountId?: string
+    env?: NodeJS.ProcessEnv
+    fetch?: typeof fetch
 }
 
-const runLocal: RunCommand = (command, args, input, options) => {
+const validateRepository = (repo: string): string => {
+    if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) {
+        throw new RemoteError("parse")
+    }
+    return repo
+}
+
+const buildGithubApiUrl = (repo: string, endpoint: string): string =>
+    `${GITHUB_API_BASE}/repos/${validateRepository(repo)}/${endpoint}`
+
+const githubAuthHeaders = (token: string, post = false): HeadersInit => ({
+    Authorization: `Bearer ${token}`,
+    Accept: "application/vnd.github+json",
+    "X-GitHub-Api-Version": GITHUB_API_VERSION,
+    ...(post ? { "Content-Type": "application/json" } : {}),
+})
+
+const githubRequestOptions = (
+    token: string,
+    method: "GET" | "POST",
+): RequestInit => ({
+    method,
+    headers: githubAuthHeaders(token, method === "POST"),
+    redirect: "manual",
+    signal: AbortSignal.timeout(GITHUB_API_TIMEOUT_MS),
+})
+
+const classifyGithubResponse = (
+    response: Response,
+    success: number | "any-2xx",
+): void => {
+    if (
+        response.status === 401 ||
+        response.status === 403 ||
+        response.status === 404
+    ) {
+        throw new RemoteError("auth")
+    }
+    if (!response.ok) throw new RemoteError("unavailable")
+    if (success === "any-2xx" || response.status === success) return
+    if (response.status >= 200 && response.status < 300) {
+        throw new RemoteError("parse")
+    }
+    throw new RemoteError("unavailable")
+}
+
+const requestGithub = async (
+    fetcher: typeof fetch,
+    url: string,
+    init: RequestInit,
+): Promise<Response> => {
+    try {
+        return await fetcher(url, init)
+    } catch {
+        throw new RemoteError("unavailable")
+    }
+}
+
+const readGithubJson = async (response: Response): Promise<unknown> => {
+    let body: string
+    try {
+        body = await response.text()
+    } catch {
+        throw new RemoteError("unavailable")
+    }
+    try {
+        return JSON.parse(body)
+    } catch {
+        throw new RemoteError("parse")
+    }
+}
+
+export const runLocal: RunCommand = (command, args, input, options) => {
+    const env = { ...(options?.env ?? process.env) }
+    delete env.SURVEY_DEPLOY_TOKEN
     const result = spawnSync(command, args, {
         cwd: ROOT,
-        env: options?.env ?? process.env,
+        env,
         input,
         encoding: "utf8",
     })
@@ -184,7 +265,19 @@ const isValidIsoDate = (value: string): boolean => {
 export const createSurveyRemote = (
     options: SurveyRemoteOptions = {},
 ): SurveyRemote => {
-    const run = options.run ?? runLocal
+    const envSnapshot = { ...(options.env ?? process.env) }
+    const accountId = options.accountId ?? envSnapshot.CLOUDFLARE_ACCOUNT_ID
+    const deployToken = envSnapshot[DEPLOY_TOKEN_NAME]
+    const fetcher = options.fetch ?? fetch
+    delete envSnapshot.SURVEY_DEPLOY_TOKEN
+    const run: RunCommand = (command, args, input, runOptions) => {
+        const childEnv = { ...(runOptions?.env ?? envSnapshot) }
+        delete childEnv.SURVEY_DEPLOY_TOKEN
+        return (options.run ?? runLocal)(command, args, input, {
+            ...runOptions,
+            env: childEnv,
+        })
+    }
     let repo = options.repo
 
     const resolveRepo = (): string => {
@@ -217,15 +310,20 @@ export const createSurveyRemote = (
     ): Promise<unknown | undefined> => {
         const bucket = parseSurveyBucket(env, options.bucketTemplatePath)
         return withTempFile(async file => {
-            const result = run("wrangler", [
-                "r2",
-                "object",
-                "get",
-                `${bucket}/${key}`,
-                "--remote",
-                "--file",
-                file,
-            ])
+            const result = run(
+                "wrangler",
+                [
+                    "r2",
+                    "object",
+                    "get",
+                    `${bucket}/${key}`,
+                    "--remote",
+                    "--file",
+                    file,
+                ],
+                undefined,
+                { env: { ...envSnapshot, CLOUDFLARE_ACCOUNT_ID: accountId } },
+            )
             if (result.status !== 0) {
                 if (result.stderr.includes(R2_KEY_MISSING_PHRASE)) {
                     return undefined
@@ -250,17 +348,22 @@ export const createSurveyRemote = (
         const bucket = parseSurveyBucket(env, options.bucketTemplatePath)
         await withTempFile(async file => {
             writeFileSync(file, JSON.stringify(body), "utf8")
-            const result = run("wrangler", [
-                "r2",
-                "object",
-                "put",
-                `${bucket}/${key}`,
-                "--remote",
-                "--file",
-                file,
-                "--content-type",
-                "application/json",
-            ])
+            const result = run(
+                "wrangler",
+                [
+                    "r2",
+                    "object",
+                    "put",
+                    `${bucket}/${key}`,
+                    "--remote",
+                    "--file",
+                    file,
+                    "--content-type",
+                    "application/json",
+                ],
+                undefined,
+                { env: { ...envSnapshot, CLOUDFLARE_ACCOUNT_ID: accountId } },
+            )
             if (result.status !== 0) throw remoteErrorFor(result)
         })
     }
@@ -358,17 +461,40 @@ export const createSurveyRemote = (
         },
 
         async listReleaseBranches() {
+            if (deployToken !== undefined && deployToken.length === 0) {
+                throw new RemoteError("auth")
+            }
             const repository = resolveRepo()
-            const refsResult = run("gh", [
-                "api",
-                `repos/${repository}/git/matching-refs/heads/release/`,
-            ])
-            if (refsResult.status !== 0) throw remoteErrorFor(refsResult)
             let refs: unknown
-            try {
-                refs = JSON.parse(refsResult.stdout)
-            } catch {
-                throw new RemoteError("parse")
+            if (deployToken !== undefined) {
+                const url = buildGithubApiUrl(
+                    repository,
+                    "git/matching-refs/heads/release/",
+                )
+                let response: Response
+                try {
+                    response = await requestGithub(
+                        fetcher,
+                        url,
+                        githubRequestOptions(deployToken, "GET"),
+                    )
+                } catch (error) {
+                    if (error instanceof RemoteError) throw error
+                    throw new RemoteError("unavailable")
+                }
+                classifyGithubResponse(response, 200)
+                refs = await readGithubJson(response)
+            } else {
+                const refsResult = run("gh", [
+                    "api",
+                    `repos/${repository}/git/matching-refs/heads/release/`,
+                ])
+                if (refsResult.status !== 0) throw remoteErrorFor(refsResult)
+                try {
+                    refs = JSON.parse(refsResult.stdout)
+                } catch {
+                    throw new RemoteError("parse")
+                }
             }
             if (!Array.isArray(refs)) throw new RemoteError("parse")
 
@@ -389,17 +515,37 @@ export const createSurveyRemote = (
                 ) {
                     throw new RemoteError("parse")
                 }
-                const commitResult = run("gh", [
-                    "api",
-                    `repos/${repository}/commits/${item.object.sha}`,
-                ])
-                if (commitResult.status !== 0)
-                    throw remoteErrorFor(commitResult)
                 let commit: unknown
-                try {
-                    commit = JSON.parse(commitResult.stdout)
-                } catch {
-                    throw new RemoteError("parse")
+                if (deployToken !== undefined) {
+                    const url = buildGithubApiUrl(
+                        repository,
+                        `commits/${item.object.sha}`,
+                    )
+                    let response: Response
+                    try {
+                        response = await requestGithub(
+                            fetcher,
+                            url,
+                            githubRequestOptions(deployToken, "GET"),
+                        )
+                    } catch (error) {
+                        if (error instanceof RemoteError) throw error
+                        throw new RemoteError("unavailable")
+                    }
+                    classifyGithubResponse(response, 200)
+                    commit = await readGithubJson(response)
+                } else {
+                    const commitResult = run("gh", [
+                        "api",
+                        `repos/${repository}/commits/${item.object.sha}`,
+                    ])
+                    if (commitResult.status !== 0)
+                        throw remoteErrorFor(commitResult)
+                    try {
+                        commit = JSON.parse(commitResult.stdout)
+                    } catch {
+                        throw new RemoteError("parse")
+                    }
                 }
                 if (
                     commit === null ||
@@ -431,6 +577,28 @@ export const createSurveyRemote = (
                 /[\s\u0000-\u001f\u007f]/.test(ref)
             ) {
                 throw new RemoteError("parse")
+            }
+            if (deployToken !== undefined) {
+                if (deployToken.length === 0) throw new RemoteError("auth")
+                const repository = validateRepository(resolveRepo())
+                const url = buildGithubApiUrl(
+                    repository,
+                    "actions/workflows/deploy.yaml/dispatches",
+                )
+                const request = githubRequestOptions(deployToken, "POST")
+                request.body = JSON.stringify({
+                    ref,
+                    inputs: { dry_run: "false" },
+                })
+                let response: Response
+                try {
+                    response = await requestGithub(fetcher, url, request)
+                } catch (error) {
+                    if (error instanceof RemoteError) throw error
+                    throw new RemoteError("unavailable")
+                }
+                classifyGithubResponse(response, 204)
+                return
             }
             const result = run("gh", [
                 "workflow",
