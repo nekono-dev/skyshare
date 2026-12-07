@@ -22,10 +22,9 @@ Astro（SSR）を Cloudflare Workers で動かす。画面は Astro のページ
 
 ## Key Libraries
 
-- `@atproto/api`・`@atproto/lex-cbor`・`@atproto/xrpc`: Bluesky の API。予約の実行（Cron）からは読み込まない（後述）
+- `@atproto/api`・`@atproto/lex-cbor`: Bluesky の API。予約の実行（Cron）からは読み込まない（後述）
 - `twitter-text`・`tlds`: 文字数とリンクの扱い
 - `react-easy-crop`・`hls.js`: 画像の切り抜きと動画の再生
-- `multiformats`: CID の計算
 
 ## Development Standards
 

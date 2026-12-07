@@ -95,7 +95,7 @@ export const loadAllowlist = (
         }
         if (!ownerExists(item.owner)) {
             errors.push(
-                `${where}: 所有 spec ${item.owner} が .kiro/specs/ に存在しない`,
+                `${where}: 所有 spec ${item.owner} が .kiro/specs/（archives を含む）に存在しない`,
             )
             return
         }

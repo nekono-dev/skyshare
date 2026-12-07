@@ -1,6 +1,6 @@
 # Roadmap
 
-spec の一覧と進捗の記録。cc-sdd の規約どおり、spec は `.kiro/specs/` 直下に 1 機能 1 ディレクトリの平坦な構成で置き、すべて `spec.json` を持つ（要件を持たない brief のみの spec は置かない）。個々の経緯・決定は、各 spec の `brief.md`・`design.md`・`tasks.md` の記録を正とする。
+spec の一覧と進捗の記録。cc-sdd の規約どおり、進行中の spec は `.kiro/specs/` 直下に 1 機能 1 ディレクトリの平坦な構成で置き、すべて `spec.json` を持つ（要件を持たない brief のみの spec は置かない）。完了した spec は `.kiro/specs/archives/` へ移す。個々の経緯・決定は、各 spec の `brief.md`・`design.md`・`tasks.md` の記録を正とする。
 
 ## 状態の読み方
 
@@ -19,12 +19,12 @@ spec の一覧と進捗の記録。cc-sdd の規約どおり、spec は `.kiro/s
 1. 権限不足時の読み書き応答（403 か 404 か）は未確認。権限を絞った認証手段が要る。それまでは書き込み時の固定文で環境未作成または権限不足として扱う。
 2. 実際の `release/**` と GitHub Environment のブランチ制限の一致は、初回リリースで `release/**` ブランチから手動起動の `dry_run` を行って確認する。一致しなければ `release/*` を試す。
 
-## 完了
+## 完了（`.kiro/specs/archives/` に保管）
+
+撤去した仕組みの spec（`ops-agent-setup`・`codex-mcp-subagent`）は、2026-12-07 に cc-sdd-bootstrap へ移行したため保管せず削除した。
 
 ### 運用と開発基盤
 
-- [x] ops-agent-setup -- エージェントの導入の取り消しと整理（Codex 側の導入の撤去を含む）。2026-12-07 に cc-sdd-bootstrap へ移行し、手元の BRW も撤去した。
-- [x] codex-mcp-subagent -- Codex を MCP の子エージェントとして呼ぶ仕組み（のち、cc-sdd-bootstrap への移行で撤去）。
 - [x] ops-config-secrets・ops-tooling-layout・develop-docs -- 運用のスクリプト・設定・手順書の整理。
 - [x] repo-root-layout -- ルートの設定・文書・生成物を役割ごとに整理。
 - [x] test-foundation・live-tests -- テストの基盤（層・E2E・必須の検査）と、任意の実アカウントのテスト。

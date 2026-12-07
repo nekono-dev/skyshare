@@ -10,4 +10,4 @@
 
 ## 文言の多言語対応
 
-コンポーネントに日本語・英語の文言を直書きしない。文言は `src/lib/i18n/messages/` の辞書に定義し、React では `useT()`、`.astro` では `createTranslator(Astro.locals.locale)` で取得する。直書きは `tests/lib/i18n/noHardcodedText.test.ts` が検出する。手順の詳細は `docs/DEVELOP.md` の「多言語対応（i18n）」を参照。
+コンポーネントに日本語・英語の文言を直書きしない。文言は `src/lib/i18n/messages/` の辞書に定義し、React では `useT()`、`.astro` では `createTranslator(Astro.locals.locale)` で取得する。手順の詳細は `docs/DEVELOP.md` の「多言語対応（i18n）」を参照。

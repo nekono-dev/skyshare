@@ -24,7 +24,7 @@
 - 配備の完了・画面への反映の確認、反映待ちの表示（Decision 5）。
 - 移行の手順（アンケート機能は未公開のため作らない）。
 
-> 2026-11-18 追補: survey-env-config が置き換え。環境ごとの設定と移行手順は `.kiro/specs/survey-env-config/design.md` の要件 6・7 に従う。
+> 2026-11-18 追補: survey-env-config が置き換え。環境ごとの設定と移行手順は `.kiro/specs/archives/survey-env-config/design.md` の要件 6・7 に従う。
 
 ## Boundary Commitments
 
