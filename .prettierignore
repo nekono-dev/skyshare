@@ -5,10 +5,9 @@ node_modules/**
 astro/**
 _legacy/**
 atproto/**
-.claude/worktrees/**
-# CLAUDE.md は cc-sdd の導入では書き換えない（プロジェクトの文書として直接編集する）
-CLAUDE.md
-# cc-sdd の導入物（.gitignore の対象）
+# エージェント用の導入物・手順書は整形の対象にしない
 .kiro/settings/**
 .claude/skills/**
 .agents/skills/**
+.cc-sdd-bootstrap/**
+.codex/**

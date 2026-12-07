@@ -4,7 +4,7 @@
 
 - 技術・構成・テストの方針: `.kiro/steering/`（`product.md`・`tech.md`・`structure.md`・`testing.md`）
 - 機能の段階と仕様: `.kiro/steering/roadmap.md` と `.kiro/specs/<機能>/`
-- エージェント（Claude Code）の規約: `CLAUDE.md`（Codex は Claude Code の子エージェントとして使う。規約は同じ `CLAUDE.md` の「Codex as a Child Agent (MCP)」）
+- エージェントの規約: `.kiro/steering/project-rules.md`（`CLAUDE.md` は cc-sdd-bootstrap が生成する標準文書）
 
 Skyshare v2 は Cloudflare Workers 上で動く。v1 の機能を使う場合だけ、v1 のバックエンドと設定値が要る。
 
@@ -50,18 +50,16 @@ Skyshare v2 は Cloudflare Workers 上で動く。v1 の機能を使う場合だ
    }
    ```
 
-4. エージェントの導入（Claude Code のクラウドセッションでは開始時に自動で行われる）
-   - cc-sdd: SessionStart の `scripts/agent/install-cc-sdd.sh --claude` が、固定版（3.1.0）のスキルと設定の雛形を導入する（受け付ける引数は `--claude` だけ）。これらは MIT のため `.gitignore` の対象で、コミットしない。`CLAUDE.md` は導入で書き換えない（プロジェクトの文書として直接編集する）。
-   - BRW（branch-release-workflow）: `.claude/settings.json` が、取得元（GitHub の `nekono-dev/claude-plugins`）とプラグインの有効化を宣言する。SessionStart の `node scripts/agent/ensure-brw-plugin.mjs` が、無いものだけを導入する。導入した直後のセッションではスキルが使えないため、セッションを開き直す。
-   - BRW の CLI（`brw`）は `npm run brw -- <サブコマンド>`（例: `npm run brw -- check`、`npm run brw -- create 名前`、`npm run brw -- url`）で使える。導入済みのプラグインの CLI を探して呼ぶ入口（`scripts/agent/brw.mjs`）で、見つからなければ導入の手順を示す。BRW の clone を使うときは環境変数 `BRW_DIR` にそのパスを指定する。
-   - 導入に失敗すると、次の入力が止まり、理由に再試行の方法が出る。新しいセッションを開くか、Claude の外（通常のターミナル）で理由に出たコマンドを実行する。
-   - Codex（任意。ローカルだけ）: `codex` を入れてあると、Claude Code が Codex を子エージェントとして呼ぶ（`.mcp.json` の MCP サーバー `codex`。設定は `.codex/config.toml`）。使うには、Codex の対話画面でこのリポジトリを一度信頼し、Claude Code で MCP サーバー `codex` を承認する（承認は追跡しない `.claude/settings.local.json` に入る）。`codex` を入れていて未信頼のあいだは、入力が止まり、理由に手順が出る。`codex` が無い環境（クラウドセッションなど）では、Claude Code だけで作業する。
+4. エージェントの導入（Claude Code・Codex）
+   - cc-sdd は `cc-sdd-bootstrap`（`npx github:nekono-dev/cc-sdd-bootstrap`）で導入する。セッション開始のフック（`.cc-sdd-bootstrap/install.mjs`）が、clone した先でも導入し直す。導入物（スキル・役割別の子・`CLAUDE.md`・`AGENTS.md`・`.codex/config.toml`）は `.gitignore` の対象で、コミットしない。設定は `.cc-sdd-bootstrap/settings.json`。
+   - `CLAUDE.md` は導入ツールの標準文書で、手で編集しない。このプロジェクト固有の決まりは `.kiro/steering/project-rules.md` に置く。
+   - Codex は、プロジェクトの信頼とフックの承認（対話画面で許可）が要る。
 
 ### 1.1 作業ブランチの worktree と新しい clone
 
 Git 管理外のファイル（`node_modules`・`src/client/`・`wrangler.jsonc`・`.dev.vars`）は含まれない。上の 1〜3 を行う。`wrangler.jsonc` は作業元からコピーせず、`npm run setup:local` で作る。
 
-配備の設定は CI が BRW（branch-release-workflow）で生成する（5.2）。手元の開発・テストでは BRW の取得は不要。
+配備の設定は CI が BRW（branch-release-workflow）の `render-wrangler` で生成する（5.2）。手元の開発・テストでは BRW の取得は不要。
 
 ## 2. 日常の開発
 
@@ -274,15 +272,12 @@ gh variable list -R <owner>/<repo> # 登録できたか確認する
 
 ### 5.3 ブランチ宣言と BRW（branch-release-workflow）
 
-- 導入は Claude Code だけが対象で、セッションの開始時に自動で行う（1 の 4）。`.claude/settings.json` の宣言（`extraKnownMarketplaces` の `nekono-dev`、`enabledPlugins` の `branch-release-workflow@nekono-dev`）に従い、無いものだけをプロジェクトのスコープで導入する。端末に BRW の clone は置かない。既存の登録やプラグインを外す操作はしない。
-- 宣言の正本は `.branch-release-workflow.json`（リポジトリのルート）。`.claude/branch-release-workflow.json` は正本へのシンボリックリンク（旧パスを読む利用者向け）。内容を二重に持たない。
-- 宣言の `deploy` が、配備先ごとのブランチ・Worker 名・独自ドメインを決める。ドメインは `${SITE_HOST}`（GitHub の Variables）で参照し、宣言に運用者のドメインを書かない。`preview.target` が develop なので、Preview は develop の Worker に作られ、URL は `preview.urlTemplate`（`https://{alias}.develop.${SITE_HOST}`）になる。手元の `brw url` は GitHub の Variables から `SITE_HOST` を読む（`gh` のログインが要る）。
+- 手元の BRW（CLI・プラグイン・worktree の運用）は使わない。CI の配備とプレビューだけが、BRW の `render-wrangler` を使う。
+- 宣言の正本は `.branch-release-workflow.json`（リポジトリのルート）。CI が読む。
+- 宣言の `deploy` が、配備先ごとのブランチ・Worker 名・独自ドメインを決める。ドメインは `${SITE_HOST}`（GitHub の Variables）で参照し、宣言に運用者のドメインを書かない。`preview.target` が develop なので、Preview は develop の Worker に作られ、URL は `preview.urlTemplate`（`https://{alias}.develop.${SITE_HOST}`）になる。
 - CI 用の BRW の取得元は宣言の `deploy.brwSource`（リポジトリと `ref`）。CI は実行のたびに、その `ref` の最新コミットを取得する。
-- `deploy.yaml`・`preview.yaml` は、BRW の雛形（`brw gen-workflow deploy` / `preview`）を土台に、skyshare 固有の手順を加えたもの。宣言を変えたら `brw check` で workflow との食い違いを確かめる。
-- 共有 skill を更新したら、取得元（`nekono-dev/claude-plugins`）へ反映する。次のセッションの開始時に、プラグインの更新が試される。
-- 作業ブランチの作成・続き・片付けは skill `branch-release-workflow` に従う（作業ブランチへの push は許可を求めない。worktree はマージか PR の後に片付ける）。
-
-- worktree は push では片付けず、`develop` へのマージ後（または `main` への PR 作成後）に `brw finish` で片付ける。
+- `deploy.yaml`・`preview.yaml` は、BRW の雛形を土台に、skyshare 固有の手順を加えたもの。宣言を変えたら、workflow の対応する箇所（ブランチ名の規則・配備先）も直す。
+- 作業ブランチは `dev/<小文字英数字とハイフン>`。`dev/**` への push でプレビューが作られる。
 
 ### 5.4 main への取り込み前のアンケート除去
 

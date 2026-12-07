@@ -43,13 +43,20 @@ _legacy/**/.env.test.*
 !_legacy/**/.env.test.template
 
 
-# brw create が作る作業ブランチの worktree
-.claude/worktrees/
 # 個人の承認（MCP サーバーの有効化など）。共有の設定には書かない
 .claude/settings.local.json
 
-# cc-sdd の導入物（MIT のため本リポジトリには含めない）。SessionStart で固定版を導入し直す（scripts/agent/install-cc-sdd.sh）
-.claude/skills/kiro-*/
-.kiro/settings/
 # テストの実行で生成される計測の出力と変異テストの一時領域
 /.cache/
+/.claude/skills/kiro-*/
+/.claude/agents/cc-sdd-*.md
+/CLAUDE.md
+/.agents/skills/kiro-*/
+/.codex/agents/cc_sdd_*.toml
+/.codex/config.toml
+/AGENTS.md
+/.kiro/settings/
+/.cc-sdd-bootstrap/*
+!/.cc-sdd-bootstrap/settings.json
+!/.cc-sdd-bootstrap/install.mjs
+!/.cc-sdd-bootstrap/require-cc-sdd-agent.mjs
