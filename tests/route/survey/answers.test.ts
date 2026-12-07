@@ -23,6 +23,9 @@ const surveyId = "survey-invalid-option-test"
 
 describe("POST /v2/surveys/{surveyId}/answers", () => {
     beforeEach(() => {
+        // 固定データの開催期間（2026-11 月）の内に現在時刻を固定し、実行日に依存させない
+        vi.useFakeTimers({ toFake: ["Date"] })
+        vi.setSystemTime(new Date("2026-11-15T00:00:00+09:00"))
         vi.stubEnv("PUBLIC_SURVEY_CONFIG_PRESENT", "true")
         state.readSurveyConfig.mockReset()
         state.readSurveyConfig.mockResolvedValue({
@@ -34,6 +37,7 @@ describe("POST /v2/surveys/{surveyId}/answers", () => {
     })
 
     afterEach(() => {
+        vi.useRealTimers()
         vi.unstubAllEnvs()
     })
 
