@@ -1,10 +1,10 @@
 /**
- * ソースのコメントの規則（先頭ヘッダの上限と禁止パターン）を検査するテスト（comment-policy）。
+ * ソースのコメントの規則（先頭ヘッダの上限と禁止パターン）を検査するテスト。
  *
  * 責務と処理概要:
  * - 規則の判定（ヘッダの形・箇条書きの数・禁止パターン・日付の扱い）を、固定の本文で確かめる（負例を含む）。
  * - リポジトリ全体の違反が、許容リスト（`config/comments/allowlist.json`）に記録されていることを確かめる。
- * - 許容リストの項目が、まだ違反しているか（解消済みの項目を残さない）と、所有 spec と理由を持つかを確かめる。
+ * - 許容リストの項目が、まだ違反しているか（解消済みの項目を残さない）と、持ち主と理由を持つかを確かめる。
  */
 import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
@@ -21,13 +21,7 @@ import {
 
 const repoRoot = path.resolve(__dirname, "../../..")
 const allowlistPath = path.join(repoRoot, "config/comments/allowlist.json")
-const OWNERS = [
-    "comments-api-schema",
-    "comments-components-pages",
-    "comments-lib",
-    "comments-scripts-config",
-    "comments-tests",
-]
+const OWNERS = ["quality/comments"]
 
 const rulesOf = (rel: string, text: string) =>
     checkSource(rel, text).map(v => v.rule)
@@ -211,19 +205,16 @@ describe("Forbidden patterns", () => {
 })
 
 describe("Owner assignment", () => {
-    it("selects the responsible owner from a path", () => {
-        expect(ownerOf("src/lib/api/schema/v2/x.ts")).toBe(
-            "comments-api-schema",
-        )
-        expect(ownerOf("src/lib/timeline/posts.ts")).toBe("comments-lib")
-        expect(ownerOf("src/components/x/index.tsx")).toBe(
-            "comments-components-pages",
-        )
-        expect(ownerOf("tests/unit/x.test.ts")).toBe("comments-tests")
-        expect(ownerOf("config/test/vitest.unit.config.ts")).toBe(
-            "comments-tests",
-        )
-        expect(ownerOf("scripts/agent/x.mjs")).toBe("comments-scripts-config")
+    it("uses the comments steering document as the owner for every path", () => {
+        for (const rel of [
+            "src/lib/api/schema/v2/x.ts",
+            "src/lib/timeline/posts.ts",
+            "src/components/x/index.tsx",
+            "tests/unit/x.test.ts",
+            "scripts/agent/x.mjs",
+        ]) {
+            expect(ownerOf(rel)).toBe("quality/comments")
+        }
     })
 })
 
@@ -280,7 +271,7 @@ describe("Allowlist validation with fixed sample entries", () => {
     const sample: AllowEntry = {
         path: "src/lib/x.ts",
         rule: "header-missing",
-        owner: "comments-lib",
+        owner: "quality/comments",
         reason: "理由",
     }
 
@@ -301,7 +292,7 @@ describe("Allowlist validation with fixed sample entries", () => {
     })
 
     it("detects an owner that does not match the path assignment", () => {
-        const wrong = { ...sample, owner: "comments-tests" }
+        const wrong = { ...sample, owner: "someone-else" }
         expect(ownerMismatches([wrong])).toHaveLength(1)
     })
 

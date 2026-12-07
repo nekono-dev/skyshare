@@ -217,7 +217,7 @@ describe("Allowlist", () => {
         ruleId: string,
         from: string,
         specifier: string,
-        owner = "src-cycles",
+        owner = "structure/checks",
     ) => ({
         ruleId: ruleId as "cycle",
         from,
@@ -232,7 +232,7 @@ describe("Allowlist", () => {
         return file
     }
     const ownerExists = (owner: string) =>
-        owner === "src-cycles" || owner === "src-import-style"
+        owner === "structure/checks" || owner === "structure"
 
     it("counts listed violations without treating them as failures", () => {
         const result = checkAllowlist(
@@ -289,7 +289,7 @@ describe("Allowlist", () => {
             ruleId: "cycle",
             from: "src/a.ts",
             specifier: "./b",
-            owner: "src-cycles",
+            owner: "structure/checks",
         }
         const empty = { ...missing, reason: "" }
         const blank = { ...missing, reason: "   " }
@@ -326,8 +326,8 @@ describe("Allowlist", () => {
         const draft = emitAllowlist(violations)
         expect(draft.entries.every(e => e.reason === "")).toBe(true)
         expect(draft.entries.map(e => e.owner).sort()).toEqual([
-            "src-cycles",
-            "src-import-style",
+            "structure",
+            "structure/checks",
         ])
         const result = checkAllowlist(violations, draft.entries)
         expect(result.unlisted).toEqual([])
@@ -337,8 +337,7 @@ describe("Allowlist", () => {
 
 describe("Import check CLI", () => {
     // Owner validation checks configured owners, including built-in owners.
-    const ownerExists = (owner: string) =>
-        owner.startsWith("src-") || owner === "structure-checks"
+    const ownerExists = (owner: string) => owner.startsWith("structure")
     const writeAllowlist = (entries: unknown[]) => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), "import-cli-"))
         const file = path.join(dir, "import-allowlist.json")
@@ -444,7 +443,7 @@ describe("Import check CLI", () => {
             ruleId: "cycle",
             from: "src/lib/gone.ts",
             specifier: "./x",
-            owner: "src-cycles",
+            owner: "structure/checks",
             reason: "テスト用の理由",
         }
         const draft = runImportCheck({
@@ -495,7 +494,7 @@ describe("Import check CLI", () => {
             result.lines.some(
                 line =>
                     line.startsWith("エラー") &&
-                    line.includes("所有 spec no-such-spec"),
+                    line.includes("持ち主 no-such-spec"),
             ),
         ).toBe(true)
         expect(result.lines.some(line => line.includes("reason"))).toBe(false)
@@ -514,7 +513,7 @@ describe("Import check CLI", () => {
             ruleId: "utilShared",
             from: "src/util/lonely.ts",
             specifier: "",
-            owner: "structure-checks",
+            owner: "structure/checks",
             reason: "テスト用の理由",
         }
 
@@ -573,7 +572,7 @@ describe("Import check CLI", () => {
                 expect.objectContaining({
                     ruleId: "utilShared",
                     from: "src/util/lonely.ts",
-                    owner: "structure-checks",
+                    owner: "structure/checks",
                 }),
             )
         })
@@ -592,7 +591,7 @@ describe("Import check CLI", () => {
             ruleId: "typesOnly",
             from: "src/types/bad.ts",
             specifier: "",
-            owner: "structure-checks",
+            owner: "structure/checks",
             reason: "テスト用の理由",
         }
 

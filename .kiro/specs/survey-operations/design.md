@@ -24,7 +24,7 @@
 - 配備の完了・画面への反映の確認、反映待ちの表示（Decision 5）。
 - 移行の手順（アンケート機能は未公開のため作らない）。
 
-> 2026-11-18 追補: survey-env-config が置き換え。環境ごとの設定と移行手順は `.kiro/specs/archives/survey-env-config/design.md` の要件 6・7 に従う。
+> 2026-11-18 追補: survey-env-config が置き換え。環境ごとの設定と移行手順は `.kiro/specs/survey-env-config/design.md` の要件 6・7 に従う。
 
 ## Boundary Commitments
 
@@ -159,7 +159,7 @@ tests/fixtures/survey-operation/drafts/
 - `hack/survey-cli/args.ts` — 要件 11・12 では変更しない。既存の六つのコマンドと指定を使う。
 - import は同じディレクトリ内を `./account`・`./prompt` のように拡張子なしとし、`src/` の参照は `@/` を使う。`remote.ts` は `account.ts` を参照せず、循環を作らない。新規・更新モジュールとテストは、import より前に日本語の `/** … */` で目的を書く。コメントに要件番号・変更履歴を書かない。
 - `tsconfig.json` — `include` に `hack/**/*` を足す（`npm run test:type` が CLI を直接検査するため）。
-- `.kiro/steering/testing.md` — この spec が直すのは、`hack/` のテストの置き場の節（配置の一覧に `tests/unit/hack/` を足し、`hack/` の CLI のテストは P0 ではなく、被覆率の閾値を置かないと書く）だけ。ほかの節には触れない。
+- `.kiro/steering/quality/testing.md` — この spec が直すのは、`hack/` のテストの置き場の節（配置の一覧に `tests/unit/hack/` を足し、`hack/` の CLI のテストは P0 ではなく、被覆率の閾値を置かないと書く）だけ。ほかの節には触れない。
 - `.claude/skills/survey-run/SKILL.md`（と、同じ内容が残っていれば `.agents/skills/survey-run/SKILL.md`）— 新しい体系・聞き取りの変更・下書きの参照先。
 - `docs/DEVELOP.md` — この spec が直す見出しは、3.1 の `hack/` の説明、3.2 アンケート（コマンドの列挙・結果の保管先との関係）、5.1 の配備の節（再配備の起動）、5.4 main への取り込み前のアンケート除去（`prune` の新しい規則と、`develop` の目録が無いときの手順）、6.x の `SURVEY_CONFIG` の行（6.2 の変数の表）だけ。`survey-results-public` は CI/CD の認証情報、R2、プレビューの各節と、6.5 の `SURVEY_RESULTS` の行を直す。重ならないよう、6.5 の表と R2 の節はこの spec では触れない。
 - `tests/fixtures/survey-operation/drafts/*` — 新規（旧い参照先は存在しない）。この spec が作る固定データの置き場はここ（`tests/fixtures/survey-operation/`）だけで、`tests/fixtures/survey/` は `surveys` の担当である。
@@ -962,7 +962,7 @@ export const chooseAccount: (
 
 ## Testing Strategy
 
-`testing.md` の層に従い、CLI は Node で動く純粋な規則と、差し込んだ偽の外部で確かめる（unit 層。`tests/unit/hack/survey-cli/`）。実際の `gh`・`wrangler` は通常のテストで使わない。この CLI は P0 の対象ではなく、被覆率の閾値は置かない。
+`quality/testing.md` の層に従い、CLI は Node で動く純粋な規則と、差し込んだ偽の外部で確かめる（unit 層。`tests/unit/hack/survey-cli/`）。実際の `gh`・`wrangler` は通常のテストで使わない。この CLI は P0 の対象ではなく、被覆率の閾値は置かない。
 
 ### Unit
 
@@ -1054,8 +1054,8 @@ export const chooseAccount: (
 
 ### Decision 1: CLI の置き場は `hack/survey-cli/` のままとする
 
-- **Rationale**: `ops-tooling-layout`（2026-10-31 改訂）は、手作業の道具を `hack/` に置くと決めている。新しい `publish`・`prune`・配備の起動もすべて運用者の手元の操作で、CI や hooks から呼ばれない。`npm run survey` の名前も変わらない。
-- **Trade-off**: `tsconfig.json` の `include` に `hack/` が無いので足す。`scripts/` と違い `hack/` はテストの対象外ではないため、`testing.md` に追記する。
+- **Rationale**: `structure.md` は、手作業の道具を `hack/` に置くと決めている。新しい `publish`・`prune`・配備の起動もすべて運用者の手元の操作で、CI や hooks から呼ばれない。`npm run survey` の名前も変わらない。
+- **Trade-off**: `tsconfig.json` の `include` に `hack/` が無いので足す。`scripts/` と違い `hack/` はテストの対象外ではないため、`quality/testing.md` に追記する。
 
 ### Decision 2: 段階は 6 つ。回答 0 件の段階名は `empty`
 

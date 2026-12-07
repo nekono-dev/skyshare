@@ -9,7 +9,7 @@ export type LibLayer = "基盤" | "業務"
 
 /**
  * 領域 → 層の対応表。キーは `src/lib/` の直下の領域名（フォルダ名と `guestMode.ts` の名前）。
- * 新しい領域を加えたときは、この表と `structure-lib.md` の層の表を同じ変更で更新する。
+ * 新しい領域を加えたときは、この表と `structure/lib.md` の層の表を同じ変更で更新する。
  */
 export const LIB_LAYER = {
     // 基盤: 他の領域が土台にする単位

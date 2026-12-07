@@ -50,7 +50,7 @@
 ## Existing Spec Touchpoints
 
 - **Extends**: `help-privacy`（結果を公開することと範囲をプライバシーポリシーに書くか、設計で判断する）。
-- **Adjacent**: `surveys`（アンケート機能の有効・無効の判定とは別に、結果ページ用のビルド時の読み取りの情報を持つ）、`session-accounts`（login 画面の所有）、`ops-config-secrets`（ビルドに渡す認証情報）、`develop-docs`。
+- **Adjacent**: `surveys`（アンケート機能の有効・無効の判定とは別に、結果ページ用のビルド時の読み取りの情報を持つ）、`session-accounts`（login 画面の所有）、ビルドに渡す認証情報と `docs/DEVELOP.md`。
 
 ## Constraints
 

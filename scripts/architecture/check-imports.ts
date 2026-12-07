@@ -114,8 +114,7 @@ if (isEntry()) {
         ),
         emit,
         ownerExists: owner =>
-            fs.existsSync(path.join(repoRoot, ".kiro/specs", owner)) ||
-            fs.existsSync(path.join(repoRoot, ".kiro/specs/archives", owner)),
+            fs.existsSync(path.join(repoRoot, ".kiro/steering", `${owner}.md`)),
     })
     for (const line of result.lines) console.log(line)
     process.exitCode = result.exitCode

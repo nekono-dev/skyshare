@@ -26,7 +26,7 @@ const collectLogs = (page: Page, label: string) => {
     return lines
 }
 
-test.describe("util-placement behaviors", () => {
+test.describe("moved component behaviors", () => {
     test("(a) language dropdown: keyboard opens, moves, selects and closes", async ({
         page,
     }) => {

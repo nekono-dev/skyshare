@@ -63,15 +63,8 @@ export type AllowEntry = {
     reason: string
 }
 
-/** ファイルのパスから、解消を担当する spec（comments-*）を決める。 */
-export const ownerOf = (rel: string): string => {
-    if (rel.startsWith("src/lib/api/schema/")) return "comments-api-schema"
-    if (rel.startsWith("src/lib/")) return "comments-lib"
-    if (rel.startsWith("src/")) return "comments-components-pages"
-    if (rel.startsWith("tests/") || rel.startsWith("config/test/"))
-        return "comments-tests"
-    return "comments-scripts-config"
-}
+/** 持ち主（steering の文書名）。コメントの基準は `quality/comments.md` にある。 */
+export const ownerOf = (_rel: string): string => "quality/comments"
 
 /** 先頭ヘッダの内容（空行と記号を除いた行）を返す。 */
 const contentOf = (block: string[]): string[] =>

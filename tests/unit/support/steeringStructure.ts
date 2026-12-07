@@ -3,8 +3,8 @@
  *
  *
  * - Joins `structure*.md` contents in name order for checks that look for headings and sentences.
- * - Reads only `structure-checks.md` for dependency table checks, avoiding unrelated tables.
- * - Reads `structure-components.md` for small component area decisions.
+ * - Reads only `structure/checks.md` for dependency table checks, avoiding unrelated tables.
+ * - Reads `structure/components.md` for small component area decisions.
  */
 import { readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
@@ -14,16 +14,20 @@ const steeringDir = path.join(repoRoot, ".kiro/steering")
 
 /** Concatenated structure guidance in name order. */
 export const readSteeringStructure = (): string =>
-    readdirSync(steeringDir)
-        .filter(name => /^structure.*\.md$/.test(name))
-        .sort()
-        .map(name => readFileSync(path.join(steeringDir, name), "utf8"))
+    [
+        ...readdirSync(path.join(steeringDir, "structure"))
+            .filter(name => name.endsWith(".md"))
+            .sort()
+            .map(name => path.join(steeringDir, "structure", name)),
+        path.join(steeringDir, "structure.md"),
+    ]
+        .map(file => readFileSync(file, "utf8"))
         .join("\n\n")
 
-/** Contents of `structure-checks.md`, which contains the dependency table. */
+/** Contents of `structure/checks.md`, which contains the dependency table. */
 export const readStructureChecks = (): string =>
-    readFileSync(path.join(steeringDir, "structure-checks.md"), "utf8")
+    readFileSync(path.join(steeringDir, "structure/checks.md"), "utf8")
 
-/** Contents of `structure-components.md`, which contains small component area decisions. */
+/** Contents of `structure/components.md`, which contains small component area decisions. */
 export const readStructureDecisions = (): string =>
-    readFileSync(path.join(steeringDir, "structure-components.md"), "utf8")
+    readFileSync(path.join(steeringDir, "structure/components.md"), "utf8")

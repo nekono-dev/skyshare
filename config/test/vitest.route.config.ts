@@ -35,7 +35,7 @@ const routeDate = readCompatibilityDate("tests/route/wrangler.jsonc")
 const productionDate = readCompatibilityDate("config/wrangler.template.jsonc")
 if (routeDate !== productionDate) {
     console.warn(
-        `[route] 互換日付が本番と異なります（route: ${routeDate}、本番: ${productionDate}）。差は steering/testing.md に記録する。`,
+        `[route] 互換日付が本番と異なります（route: ${routeDate}、本番: ${productionDate}）。差は steering/quality/testing.md に記録する。`,
     )
 }
 

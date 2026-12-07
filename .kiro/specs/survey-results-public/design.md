@@ -85,7 +85,7 @@ graph TB
 
 - Selected pattern: ビルド時の取り込み。判断（絞り込み・並べ替え・検証の呼び出し）は保管先の読み取りを引数で受ける純粋寄りの関数 `loadPublishedSurveys`、副作用（バインディングの取得・記憶）は薄い `buildData.ts` に分ける。
 - Existing patterns preserved: 旗を `vite.define` で渡す、`lib/*/env.ts` の動的 import、島での言語切り替え、辞書の ja 正本と en の型追随。
-- Steering compliance: `tech.md`（R2 バケットの使い方）（`remote: true` は認証情報が揃うときだけ、バインディングごと）、`structure*.md`（領域・層）、`comments.md`、`testing.md`。
+- Steering compliance: `tech.md`（R2 バケットの使い方）（`remote: true` は認証情報が揃うときだけ、バインディングごと）、`structure*.md`（領域・層）、`quality/comments.md`、`quality/testing.md`。
 
 ### Technology Stack
 
@@ -117,7 +117,7 @@ graph TB
 | 実施時期の表記                                     | 開始日は `YYYY/MM/DD`。終了日は「終了時刻の 1 ミリ秒前」の日付（終了時刻は期間に含まれないため）を、保存されているオフセットの日付のまま `MM/DD`（開始と同じ年）または `YYYY/MM/DD`（年が違う）で表す。区切りは日本語「〜」・英語「–」                                                                                                                                                                                                                                | 合意した画面の `2026/09/01 〜 09/30` に合わせる。時刻の変換でずれない                                                                                                                |
 | 棒の最小幅                                         | 割合が 0 より大きい棒は、数字が入る最小幅（`4.5rem`。最大の棒の数字を太字 `1.25rem` にしたため）を確保する。0% は棒を描かず、数字は下地の上に `--color-text` で出す                                                                                                                                                                                                                                                                                                   | 数字を棒の中に置く合意と、小さな割合の可読性の両立。数字が正確な値を示す                                                                                                             |
 | プライバシーポリシー                               | 更新する。`privacy.external.surveyResults`（結果公表だけを書く。割合や匿名の説明は書かない）・`privacy.retention.surveyAnswer` などを書き換える・足す（日英）                                                                                                                                                                                                                                                                                                         | 回答の削除時期は上流の実装で変わる。公表することと範囲（割合だけ）を書く                                                                                                             |
-| 結果ページの部品の置き場                           | 新しい領域 `components/survey/SurveyResults/`（利用元が `pages/` のため領域の直下）                                                                                                                                                                                                                                                                                                                                                                                   | `structure-components.md` の置き方の規則                                                                                                                                             |
+| 結果ページの部品の置き場                           | 新しい領域 `components/survey/SurveyResults/`（利用元が `pages/` のため領域の直下）                                                                                                                                                                                                                                                                                                                                                                                   | `structure/components.md` の置き方の規則                                                                                                                                             |
 
 ## File Structure Plan
 
@@ -171,7 +171,7 @@ scripts/
 - `package.json` — `build:v2` の `astro build` の後に検査を呼ぶ。
 - `.github/workflows/preview.yaml`・`deploy.yaml` — 「Run build」に認証情報を渡す。
 - `docs/DEVELOP.md` — この機能が編集する節は、「CI/CD の認証情報」（認証情報の渡し方）、「R2 の節」（配備する運用者は結果の保管先が必要で、無効にできるのは認証情報の無い環境（ローカル・テスト）だけであること）、「ローカルの確認」（手元の開発は develop のバケットを読む。手元の開発では `getPublishedSurveys` の記憶が更新されないため、保管先の内容を更新したあとに見直すには開発サーバーを再起動する）、「プレビューの更新」（既存のプレビューは次のプッシュまで更新されない）、「本番バケットの先行作成」（配備の前に本番のバケットを作る必要がある旨の 1 行。この 1 行だけは、上流 `survey-results-aggregation` のリリースが必要とするため、aggregation の配備前に先行してよい）。`survey-operations` が編集する節（3.x・5.x）には手を入れない。6.5 節（D1・R2 の表）は、この機能では `SURVEY_RESULTS` の行だけを編集する。
-- `.kiro/steering/structure-components.md` — 領域 `components/survey` を一覧に追加し、「アンケート（`survey`）…の部品は、利用する親の子に置く」の記述を「結果ページの部品は `pages/` が使うため `components/survey/` の直下に置く。回答の部品は従来どおり親の子」に直す。`.kiro/steering/tech.md（R2 バケットの使い方）` — 追記は不要（既存の規則に従う）。
+- `.kiro/steering/structure/components.md` — 領域 `components/survey` を一覧に追加し、「アンケート（`survey`）…の部品は、利用する親の子に置く」の記述を「結果ページの部品は `pages/` が使うため `components/survey/` の直下に置く。回答の部品は従来どおり親の子」に直す。`.kiro/steering/tech.md（R2 バケットの使い方）` — 追記は不要（既存の規則に従う）。
 - `tests/e2e/flows/login.spec.ts` — 情報が無い環境で、ログイン・設定の両方にリンクが無く、ログインの本文に案内文が無く、`/surveys/` が見つからないことを足す。
 
 ## System Flows
@@ -497,7 +497,7 @@ export const findLinkMismatch: (input: {
 
 ## Testing Strategy
 
-層は `testing.md` に従う。題名は英語で、要件番号を含めない。
+層は `quality/testing.md` に従う。題名は英語で、要件番号を含めない。
 
 ### Unit（`tests/unit/`）
 

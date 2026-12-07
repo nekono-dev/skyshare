@@ -131,5 +131,5 @@
 ## References
 
 - `.kiro/specs/survey-results-public/brief.md` — 合意した画面と PoC の結果。
-- `.kiro/specs/archives/survey-results-aggregation/design.md` — 統計ファイルの形式とキー。
+- `.kiro/specs/survey-results-aggregation/design.md` — 統計ファイルの形式とキー。
 - `.kiro/steering/tech.md（R2 バケットの使い方）` — バケットと `remote: true` の規則。
