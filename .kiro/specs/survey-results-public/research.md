@@ -132,4 +132,4 @@
 
 - `.kiro/specs/survey-results-public/brief.md` — 合意した画面と PoC の結果。
 - `.kiro/specs/survey-results-aggregation/design.md` — 統計ファイルの形式とキー。
-- `.kiro/steering/r2-buckets.md` — バケットと `remote: true` の規則。
+- `.kiro/steering/tech.md（R2 バケットの使い方）` — バケットと `remote: true` の規則。

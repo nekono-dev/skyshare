@@ -1,0 +1,26 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/.cc-sdd-bootstrap/install.mjs\" session-start --tool codex",
+            "timeout": 600
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/.cc-sdd-bootstrap/require-cc-sdd-agent.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

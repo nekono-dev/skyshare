@@ -58,8 +58,8 @@
 
 ## Existing Spec Touchpoints
 
-- **Extends**: `ops-tooling-layout`（`hack/` と `scripts/` の置き方）、`develop-docs`（DEVELOP.md の手順）。
-- **Adjacent**: `ops-config-secrets`（設定と秘密の扱い）、`ops-agent-setup`（skill の導入）。
+- **Extends**: `hack/` と `scripts/` の置き方、`docs/DEVELOP.md` の手順。
+- **Adjacent**: 設定と秘密の扱い（`scripts/secrets/`）。
 
 ## Constraints
 

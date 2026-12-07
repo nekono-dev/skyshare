@@ -27,18 +27,18 @@ export type CheckResult = {
     listedCount: number
 }
 
-/** 規則ごとの既定の所有 spec。 */
+/** 規則ごとの既定の持ち主（steering の文書名）。 */
 export const DEFAULT_OWNERS: Record<RuleId, string> = {
-    layer: "src-pages-thin",
-    uiInLib: "src-lib-ui-boundary",
-    cycle: "src-cycles",
-    crossRegionRelative: "src-import-style",
-    relativeDepth: "src-import-style",
-    jsExtension: "src-import-style",
-    libLayer: "lib-layers",
-    utilShared: "structure-checks",
-    typesLeaf: "structure-checks",
-    typesOnly: "structure-checks",
+    layer: "structure/checks",
+    uiInLib: "structure/checks",
+    cycle: "structure/checks",
+    crossRegionRelative: "structure",
+    relativeDepth: "structure",
+    jsExtension: "structure",
+    libLayer: "structure/lib",
+    utilShared: "structure/checks",
+    typesLeaf: "structure/checks",
+    typesOnly: "structure/checks",
 }
 
 const keyOf = (item: {
@@ -95,7 +95,7 @@ export const loadAllowlist = (
         }
         if (!ownerExists(item.owner)) {
             errors.push(
-                `${where}: 所有 spec ${item.owner} が .kiro/specs/ に存在しない`,
+                `${where}: 持ち主 ${item.owner} が steering に存在しない`,
             )
             return
         }

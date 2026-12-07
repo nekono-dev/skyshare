@@ -1,10 +1,6 @@
 # 開発者ガイド
 
-この文書は、開発者と運用者が行う**手順**だけを書く。設計の理由と規約は次の正本を参照する。
-
-- 技術・構成・テストの方針: `.kiro/steering/`（`product.md`・`tech.md`・`structure.md`・`testing.md`）
-- 機能の段階と仕様: `.kiro/steering/roadmap.md` と `.kiro/specs/<機能>/`
-- エージェント（Claude Code）の規約: `CLAUDE.md`（Codex は Claude Code の子エージェントとして使う。規約は同じ `CLAUDE.md` の「Codex as a Child Agent (MCP)」）
+この文書は、開発者と運用者が行う**手順**だけを書く。
 
 Skyshare v2 は Cloudflare Workers 上で動く。v1 の機能を使う場合だけ、v1 のバックエンドと設定値が要る。
 
@@ -50,18 +46,16 @@ Skyshare v2 は Cloudflare Workers 上で動く。v1 の機能を使う場合だ
    }
    ```
 
-4. エージェントの導入（Claude Code のクラウドセッションでは開始時に自動で行われる）
-   - cc-sdd: SessionStart の `scripts/agent/install-cc-sdd.sh --claude` が、固定版（3.1.0）のスキルと設定の雛形を導入する（受け付ける引数は `--claude` だけ）。これらは MIT のため `.gitignore` の対象で、コミットしない。`CLAUDE.md` は導入で書き換えない（プロジェクトの文書として直接編集する）。
-   - BRW（branch-release-workflow）: `.claude/settings.json` が、取得元（GitHub の `nekono-dev/claude-plugins`）とプラグインの有効化を宣言する。SessionStart の `node scripts/agent/ensure-brw-plugin.mjs` が、無いものだけを導入する。導入した直後のセッションではスキルが使えないため、セッションを開き直す。
-   - BRW の CLI（`brw`）は `npm run brw -- <サブコマンド>`（例: `npm run brw -- check`、`npm run brw -- create 名前`、`npm run brw -- url`）で使える。導入済みのプラグインの CLI を探して呼ぶ入口（`scripts/agent/brw.mjs`）で、見つからなければ導入の手順を示す。BRW の clone を使うときは環境変数 `BRW_DIR` にそのパスを指定する。
-   - 導入に失敗すると、次の入力が止まり、理由に再試行の方法が出る。新しいセッションを開くか、Claude の外（通常のターミナル）で理由に出たコマンドを実行する。
-   - Codex（任意。ローカルだけ）: `codex` を入れてあると、Claude Code が Codex を子エージェントとして呼ぶ（`.mcp.json` の MCP サーバー `codex`。設定は `.codex/config.toml`）。使うには、Codex の対話画面でこのリポジトリを一度信頼し、Claude Code で MCP サーバー `codex` を承認する（承認は追跡しない `.claude/settings.local.json` に入る）。`codex` を入れていて未信頼のあいだは、入力が止まり、理由に手順が出る。`codex` が無い環境（クラウドセッションなど）では、Claude Code だけで作業する。
+4. エージェントの導入（Claude Code・Codex）
+   - cc-sdd は `cc-sdd-bootstrap`（`npx github:nekono-dev/cc-sdd-bootstrap`）で導入する。セッション開始のフック（`.cc-sdd-bootstrap/install.mjs`）が、clone した先でも導入し直す。導入物（スキル・役割別の子・`CLAUDE.md`・`AGENTS.md`・`.codex/config.toml`）は `.gitignore` の対象で、コミットしない。設定は `.cc-sdd-bootstrap/settings.json`。
+   - `CLAUDE.md` は導入ツールの標準文書で、手で編集しない。
+   - Codex は、プロジェクトの信頼とフックの承認（対話画面で許可）が要る。
 
 ### 1.1 作業ブランチの worktree と新しい clone
 
 Git 管理外のファイル（`node_modules`・`src/client/`・`wrangler.jsonc`・`.dev.vars`）は含まれない。上の 1〜3 を行う。`wrangler.jsonc` は作業元からコピーせず、`npm run setup:local` で作る。
 
-配備の設定は CI が BRW（branch-release-workflow）で生成する（5.2）。手元の開発・テストでは BRW の取得は不要。
+配備の設定は CI が `scripts/config/render-deploy-config.mjs` で生成する（5.2）。手元の開発・テストでは使わない。
 
 ## 2. 日常の開発
 
@@ -121,7 +115,7 @@ Git 管理外のファイル（`node_modules`・`src/client/`・`wrangler.jsonc`
 
 ### 3.2 アンケート（ログイン時）
 
-アンケートの質問・選択肢・文言・期間は、コードに持たず、GitHub Environments の `production`・`develop` ごとの変数 `SURVEY_CONFIG`（JSON 文字列）で渡す。設定の構造と規則は `.kiro/specs/surveys/` を参照する。運用 CLI の `add`・`status`・`publish`・`unpublish`・`prune`・`remove` はすべて `--env production` または `--env develop` の指定が必要で、登録・除去は指定環境の目録だけで判断する。
+アンケートの質問・選択肢・文言・期間は、コードに持たず、GitHub Environments の `production`・`develop` ごとの変数 `SURVEY_CONFIG`（JSON 文字列）で渡す。設定の構造と検証の規則は `src/lib/survey/definition.ts` を参照する。運用 CLI の `add`・`status`・`publish`・`unpublish`・`prune`・`remove` はすべて `--env production` または `--env develop` の指定が必要で、登録・除去は指定環境の目録だけで判断する。
 
 - `npm run survey:render` が `SURVEY_CONFIG` を検証して `public/surveys/index.json` を作る。未設定なら作らず、以前の生成物を消す。不正な値なら、不正な項目の位置だけを示して失敗する（値は表示しない）。
 - ビルドは、設定があるとき `PUBLIC_SURVEY_CONFIG_PRESENT` を `"true"` にして埋め込む（`astro.config.mjs`）。偽のときは設定を取得しない。
@@ -198,7 +192,7 @@ npm run test:live
 
 ### 4.3 多言語対応（i18n）
 
-表示言語は日本語（`ja`）と英語（`en`）。設定画面の「表示言語」で選ぶ。選択は localStorage の `uiLocale` に保存され、未選択時はブラウザの言語（`navigator.languages`）を使い、一致しなければ日本語になる。仕様は `.kiro/specs/i18n/`。
+表示言語は日本語（`ja`）と英語（`en`）。設定画面の「表示言語」で選ぶ。選択は localStorage の `uiLocale` に保存され、未選択時はブラウザの言語（`navigator.languages`）を使い、一致しなければ日本語になる。実装は `src/lib/i18n/`。
 
 辞書は `src/lib/i18n/messages/{ja,en}/<ドメイン>.ts`。型検査（`npm run test:type`）が、英語辞書の欠落とパラメータの過不足を検出する。
 
@@ -255,34 +249,27 @@ gh variable list -R <owner>/<repo> # 登録できたか確認する
 
 - `dev/**` への push で `.github/workflows/preview.yaml` が develop 用の Worker の Preview を作る（`wrangler preview`。ブランチ名は 54 文字以内で、XXXX は 50 文字以内。develop が一度配備済みであること）。同じブランチへ再 push しても URL は変わらない。
 - `dev/**` のプレビューは `develop` の環境の設定を使う。
-- ブランチと配備先の Worker・ドメインの対応の正本は `.branch-release-workflow.json` の `deploy.targets` と `preview`（5.3）。この表はその写しで、変えるときは宣言を先に直す。
+- ブランチと配備先の Worker・ドメインの対応は、`deploy.yaml` の `resolve` ジョブ（ブランチ名の規則）と `scripts/config/render-deploy-config.mjs`（Worker 名・ドメイン）にある（5.3）。変えるときは両方を直す。
 - `release/**` はすべて同じ本番の Worker・D1・R2 に配備するため、配備は直列化している。古いリリースへの再 push で本番を巻き戻さないよう、新しい名前でリリースを切る。本番へのリリースは明示的な依頼に基づいて行う。
 - `wrangler preview` では Cron が動かない。予約の自動投稿は develop 環境（`https://develop.<SITE_HOST>`）で確認する。D1・R2 は本番と別なので、本番の予約には触れない。
 
 ### 5.2 CI の流れ（deploy.yaml）
 
 1. 先に配備先を決める `resolve`、テストと型検査の `verify`、E2E の `e2e`、共有設定を調べる `survey-config-guard` が動く。`resolve` は `release/**` を `production`、`develop` を `develop` とし、それ以外は配備先なしにする。門番は環境の設定を使わず、リポジトリまたは組織の変数に `SURVEY_CONFIG` が残っていれば失敗する。これらがすべて成功し、配備先がある場合だけ、同じ名前の GitHub Environment を使う `deploy` に進む。
-2. 宣言の `deploy.brwSource`（`nekono-dev/branch-release-workflow` の `main`）から BRW を取得する。
-3. `brw render-wrangler --target <配備先> --write` が、`config/wrangler.template.jsonc` から `wrangler.jsonc` を作る。BRW は宣言どおりに Worker 名（`skyshare` / `skyshare-develop`）・独自ドメイン（`<SITE_HOST>` / `develop.<SITE_HOST>`。develop はプレビュー用に `previews_enabled`）・`workers_dev` / `preview_urls` を書く。続けて renderHook の `scripts/config/render-deploy-config.mjs` が、GitHub の Variables から `config/production.json` と vars・develop 用の D1・R2（名前と ID）・`_legacy/frontend/.env.production` を加える。必須の値が無ければ異常終了する（誤配備の防止）。
-4. ビルドする。対象の GitHub Environment の `SURVEY_CONFIG` だけをビルドに渡す（`release/**` は `production`、`develop` は `develop`）。ビルドには設定生成と、結果ページ用に R2 から公開済みの統計を読む処理も含む。
-5. `npx wrangler deploy --dry-run` で Cloudflare への配備を検証する。手動実行で `dry_run` が `true` の場合は、ここまでで終了し、D1 マイグレーション・Worker の配備・シークレット登録は行わない。
-6. D1 のマイグレーション（`migrations/`）を、その D1 に適用する。プレビューは develop の D1 を使うため、スキーマを変えるブランチは develop へ取り込んでから確認する。手動実行では `dry_run` が `false` のときだけ適用する。
-7. Worker を配備する。push では実行し、手動実行では `dry_run` が `false` のときだけ実行する。
-8. `scripts/secrets/ensure-worker-secrets.mjs` が、未登録の Worker のシークレットだけを生成して登録する（6.4）。push と `dry_run` が `false` の手動実行で動き、登録済みの値は上書きしない。
+2. `node scripts/config/render-deploy-config.mjs <配備先>` が、`config/wrangler.template.jsonc` から `wrangler.jsonc` を作る。Worker 名（`skyshare` / `skyshare-develop`）・独自ドメイン（`<SITE_HOST>` / `develop.<SITE_HOST>`。develop はプレビュー用に `previews_enabled`）に加え、GitHub の Variables から `config/production.json` と vars・develop 用の D1・R2（名前と ID）・`_legacy/frontend/.env.production` を作る。必須の値が無ければ異常終了する（誤配備の防止）。
+3. ビルドする。対象の GitHub Environment の `SURVEY_CONFIG` だけをビルドに渡す（`release/**` は `production`、`develop` は `develop`）。ビルドには設定生成と、結果ページ用に R2 から公開済みの統計を読む処理も含む。
+4. `npx wrangler deploy --dry-run` で Cloudflare への配備を検証する。手動実行で `dry_run` が `true` の場合は、ここまでで終了し、D1 マイグレーション・Worker の配備・シークレット登録は行わない。
+5. D1 のマイグレーション（`migrations/`）を、その D1 に適用する。プレビューは develop の D1 を使うため、スキーマを変えるブランチは develop へ取り込んでから確認する。手動実行では `dry_run` が `false` のときだけ適用する。
+6. Worker を配備する。push では実行し、手動実行では `dry_run` が `false` のときだけ実行する。
+7. `scripts/secrets/ensure-worker-secrets.mjs` が、未登録の Worker のシークレットだけを生成して登録する（6.4）。push と `dry_run` が `false` の手動実行で動き、登録済みの値は上書きしない。
 
 ローカルでマイグレーションを試すには `npx wrangler d1 migrations apply DB --local` を実行する（`.dev.vars` の鍵は `npm run setup:local` が作る）。マイグレーションは、`release/**` 以外のブランチ（develop・main・dev/*）では `migrations/0001_initial.sql` だけにする。develop と main は運用の追加を考慮せず、始めの状態から構築できるようにしておく。構造を変えるときは `0001` を直接編集し、develop の D1（とプレビューが使う同じ D1）を作り直す。`0002` 以降を積んでよいのは `release/**` だけで、develop・main へは持ち込まない（`scripts/git/check-migrations.mjs`、`npm run test:migrations` が、コミット前・`test:all`・CI の `e2e` で検査する）。本番の D1 は未作成で、初回の `release/*` は空の DB へ `0001` を適用する。過去の分割マイグレーションや編集前の `0001` を適用した DB は、新規 DB に作り直してから適用する。
 
-### 5.3 ブランチ宣言と BRW（branch-release-workflow）
+### 5.3 ブランチの規則
 
-- 導入は Claude Code だけが対象で、セッションの開始時に自動で行う（1 の 4）。`.claude/settings.json` の宣言（`extraKnownMarketplaces` の `nekono-dev`、`enabledPlugins` の `branch-release-workflow@nekono-dev`）に従い、無いものだけをプロジェクトのスコープで導入する。端末に BRW の clone は置かない。既存の登録やプラグインを外す操作はしない。
-- 宣言の正本は `.branch-release-workflow.json`（リポジトリのルート）。`.claude/branch-release-workflow.json` は正本へのシンボリックリンク（旧パスを読む利用者向け）。内容を二重に持たない。
-- 宣言の `deploy` が、配備先ごとのブランチ・Worker 名・独自ドメインを決める。ドメインは `${SITE_HOST}`（GitHub の Variables）で参照し、宣言に運用者のドメインを書かない。`preview.target` が develop なので、Preview は develop の Worker に作られ、URL は `preview.urlTemplate`（`https://{alias}.develop.${SITE_HOST}`）になる。手元の `brw url` は GitHub の Variables から `SITE_HOST` を読む（`gh` のログインが要る）。
-- CI 用の BRW の取得元は宣言の `deploy.brwSource`（リポジトリと `ref`）。CI は実行のたびに、その `ref` の最新コミットを取得する。
-- `deploy.yaml`・`preview.yaml` は、BRW の雛形（`brw gen-workflow deploy` / `preview`）を土台に、skyshare 固有の手順を加えたもの。宣言を変えたら `brw check` で workflow との食い違いを確かめる。
-- 共有 skill を更新したら、取得元（`nekono-dev/claude-plugins`）へ反映する。次のセッションの開始時に、プラグインの更新が試される。
-- 作業ブランチの作成・続き・片付けは skill `branch-release-workflow` に従う（作業ブランチへの push は許可を求めない。worktree はマージか PR の後に片付ける）。
-
-- worktree は push では片付けず、`develop` へのマージ後（または `main` への PR 作成後）に `brw finish` で片付ける。
+- 配備先は `deploy.yaml` の `resolve` ジョブが決める（`release/**` → `production`、`develop` → `develop`）。Worker 名と独自ドメインは `scripts/config/render-deploy-config.mjs` が `<SITE_HOST>`（GitHub の Variables）から作るため、リポジトリに運用者のドメインを書かない。
+- Preview は develop の Worker に作られ、URL は `https://<名前>.develop.<SITE_HOST>` になる（`preview.yaml`）。
+- 作業ブランチは `dev/<小文字英数字とハイフン>`（54 文字以内）。`dev/**` への push でプレビューが作られる。ブランチ名の規則を変えるときは `preview.yaml` の判定を直す。
 
 ### 5.4 main への取り込み前のアンケート除去
 

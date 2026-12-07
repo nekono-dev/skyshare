@@ -133,10 +133,10 @@ describe("buildWranglerConfig", () => {
     })
 })
 
-// 配備（CI）では branch-release-workflow が Worker 名・routes・workers_dev / preview_urls を書き、renderHook が実行時の設定だけを加える
+// 配備（CI）の設定の生成は、組み立て済みの設定に実行時の設定だけを加える
 describe("applyRuntimeConfig", () => {
-    // branch-release-workflow の render-wrangler が develop 用に書いた設定を模したもの
-    const brwDevelop = {
+    // develop 用に組み立てた設定を模したもの
+    const developBase = {
         ...template,
         name: "skyshare-develop",
         routes: [
@@ -150,15 +150,15 @@ describe("applyRuntimeConfig", () => {
         preview_urls: false,
     }
 
-    it("keeps the worker name, routes and workers.dev keys written by branch-release-workflow", () => {
-        const out = applyRuntimeConfig(brwDevelop, {
+    it("keeps the worker name, routes and workers.dev keys of the base config", () => {
+        const out = applyRuntimeConfig(developBase, {
             template,
             config,
             develop: true,
             d1Ids: { "skyshare-develop": D1_ID },
         })
         expect(out.name).toBe("skyshare-develop")
-        expect(out.routes).toEqual(brwDevelop.routes)
+        expect(out.routes).toEqual(developBase.routes)
         expect([out.workers_dev, out.preview_urls]).toEqual([false, false])
     })
 
@@ -169,7 +169,7 @@ describe("applyRuntimeConfig", () => {
             develop: true,
             d1Ids: { "skyshare-develop": D1_ID },
         }
-        const out = applyRuntimeConfig(brwDevelop, args)
+        const out = applyRuntimeConfig(developBase, args)
         const local = buildWranglerConfig(args)
         expect(out.vars).toEqual(config.vars)
         expect(out.d1_databases).toEqual(local.d1_databases)
@@ -178,9 +178,9 @@ describe("applyRuntimeConfig", () => {
     })
 
     it("does not change the base object", () => {
-        const before = structuredClone(brwDevelop)
-        applyRuntimeConfig(brwDevelop, { template, config, develop: true })
-        expect(brwDevelop).toEqual(before)
+        const before = structuredClone(developBase)
+        applyRuntimeConfig(developBase, { template, config, develop: true })
+        expect(developBase).toEqual(before)
     })
 })
 

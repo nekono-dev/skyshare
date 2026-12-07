@@ -93,7 +93,7 @@ flowchart LR
 
 - Selected pattern: 現行の分離を保ち、環境を「変数の置き場の名前」として一貫して渡す。CLI は `SurveyEnv`（`production` | `develop`）をそのまま GitHub の環境名と結果の保管先の環境に使う（名前の変換表を持たない）。
 - 追加する構成: ワークフロー 2 本に環境なしの門番ジョブ `survey-config-guard` を追加する。新規のテストファイルは 2 つ（ワークフローの構造の検査、`survey-run` の 2 つの複製の一致の検査）。既存の CLI の 5 ファイル（`config.ts` は上限の 1 行だけ）、ワークフロー 2 本、skill の複製 2 つ、実行許可と手順書を変更する。
-- Steering compliance: 判断・規則は `.kiro/` に残す（`spec-practices.md`）。`docs/` は人が読む手順だけ。CLI のテストは `tests/unit/hack/survey-cli/`（`testing.md` の unit 層、P0 外）。
+- Steering compliance: 判断・規則は `.kiro/` に残す（`tech.md` の作業の方針）。`docs/` は人が読む手順だけ。CLI のテストは `tests/unit/hack/survey-cli/`（`quality/testing.md` の unit 層、P0 外）。
 
 ### Technology Stack
 
@@ -509,7 +509,7 @@ export type SurveyRemote = {
 
 ## Testing Strategy
 
-`testing.md` の unit 層。実際の `gh`・`wrangler` は通常のテストで使わない。ワークフローには YAML の構文解析の依存がなく、既存に同じ種類の構造検査もない（`privacyDates.test.ts` がワークフローを読むのは、特定の語が残らないことの確認だけ）。ここでは同じ方式（ファイルを文字列で読む）で、構造を最小限だけ検査する。
+`quality/testing.md` の unit 層。実際の `gh`・`wrangler` は通常のテストで使わない。ワークフローには YAML の構文解析の依存がなく、既存に同じ種類の構造検査もない（`privacyDates.test.ts` がワークフローを読むのは、特定の語が残らないことの確認だけ）。ここでは同じ方式（ファイルを文字列で読む）で、構造を最小限だけ検査する。
 
 ### Unit（偽の `SurveyRemote` と偽の `RunCommand`）
 

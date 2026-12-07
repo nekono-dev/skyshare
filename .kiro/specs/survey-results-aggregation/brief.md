@@ -50,7 +50,7 @@ Worker の日次の後片付けの枠（既存の `runSurveyRetention` に代わ
 ## Existing Spec Touchpoints
 
 - **Extends**: `surveys`（保持期限の規則を「集計の保存の成功後の削除」に置き換える。提示・回答の API は R2 が無いと無効になる）。
-- **Adjacent**: `ops-config-secrets`・`ops-tooling-layout`（`wrangler` の設定・R2 バケットの設定の同期）、`platform-runtime`。
+- **Adjacent**: `wrangler` の設定・R2 バケットの設定の同期、`platform-runtime`。
 
 ## Constraints
 

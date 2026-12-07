@@ -8,7 +8,7 @@
   - 現行の CLI は `cli.ts`（引数と流れ）・`config.ts`（設定の変換）・`lifecycle.ts`（段階の判定と除去の判定）・`remote.ts`（`gh` と `wrangler` の呼び出し）に分かれ、依存を差し込める（`SurveyRemote`・時刻・ファイル読み込み）。この構造を保てば、外部ツールなしで流れをテストできる。
   - 現行の `lifecycle.ts` は `@/lib/survey/period` の `retentionExpired` に依存し、`remote.ts` は `wrangler d1 execute` で回答の行を読む。どちらも `survey-results-aggregation` が廃止するため、段階の判定と除去の判定を作り直す必要がある。`survey-results-aggregation` の tasks 3.5 は、この CLI から `retentionExpired` の参照が消えるまで待ち状態になる。
   - ブリーフが言う「CLI のテスト」と「下書きの固定データ `tests/fixtures/survey-operation/drafts/`」は、いまのリポジトリに無い（git の履歴にだけある。test-foundation で `tests/` を作り直したときに消えた）。`survey-run` skill は存在しない `tests/fixtures/survey-operation/drafts/without-id.json` を参照している。更新するのではなく、新しく作る。
-  - `.kiro/steering/testing.md` は `scripts/`（運用ツール）をテストの対象外とし、`tests/unit/` の配置も `src/` に対応する形しか書いていない。`hack/` は未言及。`tsconfig.json` の `include` にも `hack/` が無く、`npm run test:type` は `hack/` を直接は見ない。
+  - `.kiro/steering/quality/testing.md` は `scripts/`（運用ツール）をテストの対象外とし、`tests/unit/` の配置も `src/` に対応する形しか書いていない。`hack/` は未言及。`tsconfig.json` の `include` にも `hack/` が無く、`npm run test:type` は `hack/` を直接は見ない。
   - `wrangler r2 object get|put|delete` がある（`--remote` で実際のバケット、`--file` でファイル、`--content-type`）。`list` は無いが、目録 `index.json` を読めばよい。wrangler 4.147.0 で確認。
   - `gh workflow run <ファイル> --ref <ブランチ> -f dry_run=false -R <repo>` で `workflow_dispatch` を起動できる。`deploy.yaml` の入力は `dry_run`（真偽。既定は真）だけで、`release/**` と `develop` 以外の参照では `deploy` ジョブが動かない。同時実行の制御は環境ごと（`develop` と本番）で直列化され、`cancel-in-progress: false`。
   - リリースブランチの名前に決まった方式は無い（`release/XXX`。DEVELOP.md は「新しい名前でリリースを切る」とだけ書く）。ブランチ名の並べ替えでは最新を決められない。

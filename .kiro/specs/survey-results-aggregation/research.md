@@ -74,7 +74,7 @@
 
 ### Decision: R2 のオブジェクトの構成
 
-- **Context**: `r2-buckets.md` は用途ごとにバケットを分け、接頭辞は 1 用途の中の整理に使うと定める。
+- **Context**: `tech.md`（R2 バケットの使い方） は用途ごとにバケットを分け、接頭辞は 1 用途の中の整理に使うと定める。
 - **Selected Approach**: バケット `skyshare-survey-results`、バインディング `SURVEY_RESULTS`。`index.json`（目録）・`surveys/<id>.json`（結果）・`visibility/<id>.json`（可視フラグ）。
 - **Rationale**: 3 種は寿命・書き手が違う（目録＝Worker が追記、結果＝Worker が 1 回作成、旗＝CLI だけ）。書き手ごとにオブジェクトを分けると、競合する書き手が目録だけになり、目録は比較交換で守れる。
 - **Trade-offs**: オブジェクトが増える。1 バケット内の接頭辞は同じ機微さ・寿命・公開範囲（運用者だけが読む）なので、規則の「例外」ではなく「接頭辞での整理」の範囲に収まる。
@@ -115,6 +115,6 @@
 
 ## References
 
-- `.kiro/steering/r2-buckets.md` — バケットの規則。
+- `.kiro/steering/tech.md（R2 バケットの使い方）` — バケットの規則。
 - `.kiro/specs/survey-results-public/brief.md` — PoC の結果（`remote: true`、ビルド時の取得）。
-- `.kiro/steering/testing.md` — テストの層。
+- `.kiro/steering/quality/testing.md` — テストの層。

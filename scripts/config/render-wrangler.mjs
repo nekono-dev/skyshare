@@ -77,8 +77,7 @@ export const readConfig = (name, { requireSiteHost = false } = {}) => {
 
 /**
  * テンプレートから wrangler の設定（オブジェクト）を組み立てる（手元の開発・E2E で使う）。
- * 配備（CI）では Worker 名と独自ドメインを branch-release-workflow の render-wrangler が決め、
- * この後の applyRuntimeConfig だけを scripts/config/render-deploy-config.mjs（renderHook）が行う。
+ * 配備（CI）も scripts/config/render-deploy-config.mjs がこの関数で作る。
  *
  * Input: テンプレートの値、設定、`develop`（true なら develop 用の配備）、`d1Ids`（develop の配備とプレビューに使う D1 の ID）
  * Output: wrangler の設定（JSON にできるオブジェクト）

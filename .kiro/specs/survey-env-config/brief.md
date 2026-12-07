@@ -56,7 +56,7 @@ GitHub Environments（`production`・`develop`）を作り、同じ名前 `SURVE
 ## Existing Spec Touchpoints
 
 - **Extends**: `survey-operations`（要件の「prune・remove は設定の変数が両環境で共有されるため `--env` を取らない」「CI の設定・`deploy.yaml` の変更は対象外」を改める。`roadmap.md` の同じ記述も追補）。
-- **Adjacent**: `survey-results-aggregation`（目録・可視フラグ）、`survey-results-public`（ビルド時の R2 の取得）、`ops-config-secrets`（変数の同期。`scripts/secrets/sync-github-variables.mjs` が `SURVEY_CONFIG` を扱っていないかを確かめる）。
+- **Adjacent**: `survey-results-aggregation`（目録・可視フラグ）、`survey-results-public`（ビルド時の R2 の取得）、変数の同期（`scripts/secrets/sync-github-variables.mjs` が `SURVEY_CONFIG` を扱っていないかを確かめる）。
 
 ## Constraints
 

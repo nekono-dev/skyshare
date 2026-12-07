@@ -1,11 +1,4 @@
 {
   "version": 1,
-  "entries": [
-    {
-      "path": "scripts/agent/kiro-gate.mjs",
-      "rule": "forbidden:kiro",
-      "owner": "comments-scripts-config",
-      "reason": "許容する例外: 起動例の実行コマンドのパス（kiro-gate.mjs）に含まれる語で、言い換えると使い方が伝わらない"
-    }
-  ]
+  "entries": []
 }

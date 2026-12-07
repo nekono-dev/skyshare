@@ -85,7 +85,7 @@ graph TB
 - Selected pattern: 日次の枠から呼ばれる 1 本の手順（Batch / Job）。判断（集計・形式）は純粋関数と zod スキーマ、副作用（R2・D1）は薄い保管の部品に分ける。
 - Domain/feature boundaries: 形式（`results/schema.ts`）は読み手と共有、保管（`results/store.ts`）と手順（`daily.ts`）は Worker だけが使う。
 - Existing patterns preserved: `waitUntil` を分けた日次の枠、失敗を記録して握りつぶす、ログに本文を出さない、`cfTypes.ts` の構造的な型。
-- Steering compliance: `r2-buckets.md`（専用バケット・名前・バインディング名）、`comments.md`（ファイル先頭の説明・日本語のコメント）、`testing.md`（層の選択）。
+- Steering compliance: `tech.md`（R2 バケットの使い方）（専用バケット・名前・バインディング名）、`quality/comments.md`（ファイル先頭の説明・日本語のコメント）、`quality/testing.md`（層の選択）。
 
 ### Technology Stack
 
@@ -125,7 +125,7 @@ src/lib/survey/
 - `tests/route/wrangler.jsonc` — `SURVEY_RESULTS` のテスト用バケット（`skyshare-survey-results-test`）を足す。
 - `config/test/vitest.route.config.ts` — 分岐被覆率の対象を `retention.ts` から `daily.ts`・`results/store.ts` に置き換える。
 - `tests/route/survey/retention.test.ts` — 削除（`daily.test.ts` に置き換え）。`tests/fixtures/survey/config.ts` はコメント行（保持期限の記述）だけを更新する（題・説明の廃止はこの spec ではなく `surveys` の更新が担当）。
-- `.kiro/steering/testing.md`・`tech.md` — 保持期限に関する節だけ（`survey-operations` は `hack/` の配置の節を編集する）。保持期限の記述（P0 のモジュール一覧・アーキテクチャの要約）を、`daily.ts`・集計に合わせて直す（実装と同じ変更で行う）。
+- `.kiro/steering/quality/testing.md`・`tech.md` — 保持期限に関する節だけ（`survey-operations` は `hack/` の配置の節を編集する）。保持期限の記述（P0 のモジュール一覧・アーキテクチャの要約）を、`daily.ts`・集計に合わせて直す（実装と同じ変更で行う）。
 - `hack/survey-cli/lifecycle.ts` — `retentionExpired` の参照は `survey-operations` が置き換える（本 spec は触れない。実装順は tasks の依存で扱う）。
 
 ## System Flows
@@ -498,7 +498,7 @@ export const isSurveyFeatureEnabled = (env: {
 
 ## Testing Strategy
 
-層は `testing.md` に従う。題名は英語で、受入基準の識別子を含めない。
+層は `quality/testing.md` に従う。題名は英語で、受入基準の識別子を含めない。
 
 ### Unit（Node。`config/test/vitest.unit.config.ts`）
 

@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "ccSdd": {
+    "version": "3.1.0",
+    "lang": "ja"
+  },
+  "agents": [
+    "claude",
+    "codex"
+  ],
+  "bootstrap": {
+    "source": "github:nekono-dev/cc-sdd-bootstrap",
+    "ref": "a62a92751d775f97e5e9a579de5255eac33905c0"
+  },
+  "hooks": {
+    "agentGuard": true
+  }
+}

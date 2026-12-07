@@ -18,7 +18,7 @@ const realAllowlistPath = path.join(
 )
 
 const ownerExists = (owner: string) =>
-    fs.existsSync(path.join(repoRoot, ".kiro/specs", owner))
+    fs.existsSync(path.join(repoRoot, ".kiro/steering", `${owner}.md`))
 
 /** Import rules that must not remain in the completed allowlist. */
 const FORBIDDEN_AT_COMPLETION = [
@@ -66,7 +66,7 @@ describe("Completed import allowlist", () => {
                         ruleId: "utilShared",
                         from: "src/util/x.ts",
                         specifier: "",
-                        owner: "structure-checks",
+                        owner: "structure/checks",
                         reason: "負例",
                     },
                 ],
