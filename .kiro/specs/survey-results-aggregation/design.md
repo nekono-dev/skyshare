@@ -85,7 +85,7 @@ graph TB
 - Selected pattern: 日次の枠から呼ばれる 1 本の手順（Batch / Job）。判断（集計・形式）は純粋関数と zod スキーマ、副作用（R2・D1）は薄い保管の部品に分ける。
 - Domain/feature boundaries: 形式（`results/schema.ts`）は読み手と共有、保管（`results/store.ts`）と手順（`daily.ts`）は Worker だけが使う。
 - Existing patterns preserved: `waitUntil` を分けた日次の枠、失敗を記録して握りつぶす、ログに本文を出さない、`cfTypes.ts` の構造的な型。
-- Steering compliance: `r2-buckets.md`（専用バケット・名前・バインディング名）、`comments.md`（ファイル先頭の説明・日本語のコメント）、`testing.md`（層の選択）。
+- Steering compliance: `tech.md`（R2 バケットの使い方）（専用バケット・名前・バインディング名）、`comments.md`（ファイル先頭の説明・日本語のコメント）、`testing.md`（層の選択）。
 
 ### Technology Stack
 

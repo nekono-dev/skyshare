@@ -1,14 +1,15 @@
-/** branch-release-workflow（BRW）の renderHook。BRW が生成した wrangler 設定に、GitHub Actions の環境変数から skyshare 固有の設定を加える。
- * BRW の `render-wrangler --target <配備先> --write` が、Worker 名・独自ドメイン・workers_dev / preview_urls・previews を宣言
- * （.branch-release-workflow.json の deploy）どおりに書いた後で呼ぶ。ここでは vars、develop 用の D1・R2 の名前と ID、
- * _legacy/frontend/.env.production を扱う。必須値が欠けると設定漏れの配備を防ぐため異常終了する。
- * 使い方: BRW が環境変数 BRW_TARGET（production / develop）と BRW_OUTPUT（生成先の絶対パス）を渡して呼ぶ。
+/** 配備（CI）の設定の生成。GitHub Actions の環境変数から config/production.json と wrangler.jsonc を作る。
+ * 配備先（production / develop）の Worker 名・独自ドメイン・プレビューの許可は buildWranglerConfig が決め、
+ * ここでは vars、develop 用の D1・R2 の名前と ID、_legacy/frontend/.env.production を扱う。
+ * 必須値が欠けると設定漏れの配備を防ぐため異常終了する。
+ * 使い方: node scripts/config/render-deploy-config.mjs <production|develop>
  * 必要な環境変数: docs/DEVELOP.md の「CI/CD（GitHub Actions）」を参照。
  */
-import { readFileSync, writeFileSync } from "node:fs"
-import { parseJsonc } from "../lib/jsonc.mjs"
+import { writeFileSync } from "node:fs"
+import { join } from "node:path"
+import { fileURLToPath } from "node:url"
 import {
-  applyRuntimeConfig,
+  buildWranglerConfig,
   hasReadCredentials,
   readConfig,
   readTemplate,
@@ -39,7 +40,12 @@ const LEGACY_VARS = [
   "PUBLIC_OGP_EXTRACTOR_API",
 ]
 
-// BRW の宣言（deploy.targets）の配備先の名前
+const OUTPUT = join(
+  fileURLToPath(new URL("../..", import.meta.url)),
+  "wrangler.jsonc",
+)
+
+// 配備先の名前
 const TARGETS = ["production", "develop"]
 
 /**
@@ -66,11 +72,10 @@ const requireEnv = name => {
   return value
 }
 
-const target = process.env.BRW_TARGET ?? ""
-const output = process.env.BRW_OUTPUT ?? ""
-if (!TARGETS.includes(target) || output === "") {
+const target = process.argv[2] ?? ""
+if (!TARGETS.includes(target)) {
   console.error(
-    "branch-release-workflow の render-wrangler から呼んでください（BRW_TARGET は production / develop、BRW_OUTPUT は生成先）",
+    "使い方: node scripts/config/render-deploy-config.mjs <production|develop>",
   )
   process.exit(1)
 }
@@ -93,7 +98,7 @@ for (const name of OPTIONAL_CONFIG_VARS) {
   }
 }
 
-// 配備の設定（config/production.json）を作る。develop の配備も同じ値を使い、違いは BRW の宣言と applyRuntimeConfig が決める
+// 配備の設定（config/production.json）を作る。develop の配備も同じ値を使い、違いは buildWranglerConfig が決める
 writeFileSync(
   "config/production.json",
   `${JSON.stringify({ siteHost, vars }, null, 2)}\n`,
@@ -101,17 +106,15 @@ writeFileSync(
 const develop = target === "develop"
 try {
   const template = readTemplate()
-  const out = applyRuntimeConfig(parseJsonc(readFileSync(output, "utf8")), {
+  const out = buildWranglerConfig({
     template,
     config: readConfig("production", { requireSiteHost: true }),
     develop,
     d1Ids: develop ? resolveD1Ids(template) : {},
     remote: hasReadCredentials(process.env),
   })
-  writeFileSync(output, `${JSON.stringify(out, null, 2)}\n`)
-  console.log(
-    `${output} に config/production.json の設定を加えました（配備先: ${target}）`,
-  )
+  writeFileSync(OUTPUT, `${JSON.stringify(out, null, 2)}\n`)
+  console.log(`${OUTPUT} を生成しました（配備先: ${target}）`)
 } catch (err) {
   if (!(err instanceof RenderError)) throw err
   console.error(err.message)

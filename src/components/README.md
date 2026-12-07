@@ -1,6 +1,6 @@
 # components 領域の構成
 
-`src/components/` は React と Astro の部品の置き場。領域（機能の単位）の一覧は `.kiro/steering/structure.md` の「領域の一覧」を正とする。各領域の内部の関係は、その領域の `README.md` を参照（`common/`・`entry/`・`image/`）。
+`src/components/` は React と Astro の部品の置き場。領域（機能の単位）は `src/components/` 直下のフォルダ 1 つにつき 1 つ。各領域の内部の関係は、その領域の `README.md` を参照（`common/`・`entry/`・`image/`）。
 
 ## 置き方の規則
 

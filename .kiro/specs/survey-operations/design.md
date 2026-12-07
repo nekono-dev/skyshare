@@ -106,7 +106,7 @@ flowchart LR
 - Selected pattern: 現行の「流れ（cli）・純粋な変換（config・lifecycle）・外部の操作（remote）」の分離を保つ。
 - 設定・R2・配備の操作は `SurveyRemote`、アカウントの決定と記録は `SurveyAccountService` の背後に置く。流れのテストは両方の偽の実装を使う。
 - `remote.ts` は偽の `RunCommand` と `fetch`、`account.ts` は偽の実行・共有行 IO・選択、`deploy-token.ts` は偽の環境・行 IO・stderr、`prompt.ts` は偽の端末判定・入出力で検証する。
-- Steering compliance: R2 バケットは用途ごとに分ける（`r2-buckets.md`）。この CLI は `skyshare-survey-results` を読み書きするだけで、バケットを増やさない。
+- Steering compliance: R2 バケットは用途ごとに分ける（`tech.md`（R2 バケットの使い方））。この CLI は `skyshare-survey-results` を読み書きするだけで、バケットを増やさない。
 
 ### Technology Stack
 

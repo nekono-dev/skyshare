@@ -34,13 +34,13 @@
 
 ### 章ごとの正本
 
-| 章                 | 手順の正本                                           | 設計の正本                        |
-| ------------------ | ---------------------------------------------------- | --------------------------------- |
-| 準備・エージェント | `package.json`（`prepare`）・`.claude/settings.json` | `.kiro/specs/ops-agent-setup/`    |
-| 設定と生成物       | `scripts/config/`                                    | `.kiro/specs/ops-config-secrets/` |
-| 品質（E2E）        | `scripts/e2e/`・`.github/workflows/e2e.yaml`         | `.kiro/specs/test-foundation/`    |
-| 運用（CI/CD）      | `.github/workflows/`                                 | `.kiro/specs/ops-tooling-layout/` |
-| i18n               | `src/lib/i18n/`                                      | `.kiro/specs/i18n/`               |
+| 章                 | 手順の正本                                           | 設計の正本                         |
+| ------------------ | ---------------------------------------------------- | ---------------------------------- |
+| 準備・エージェント | `package.json`（`prepare`）・`.claude/settings.json` | `.kiro/specs/ops-agent-setup/`     |
+| 設定と生成物       | `scripts/config/`                                    | `.kiro/specs/ops-config-secrets/`  |
+| 品質（E2E）        | `scripts/e2e/`・`.github/workflows/e2e.yaml`         | `.kiro/specs/test-foundation/`     |
+| 運用（CI/CD）      | `.github/workflows/`                                 | `.kiro/specs/ops-tooling-layout/`  |
+| i18n               | `src/lib/i18n/`                                      | （専用の spec なし。本文書が正本） |
 
 ## Components and Interfaces
 

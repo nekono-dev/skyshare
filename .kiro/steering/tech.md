@@ -4,7 +4,7 @@
 
 Astro（SSR）を Cloudflare Workers で動かす。画面は Astro のページと React の島（`client:load`）で作り、利用者向けの API は `src/pages/v2/` の Astro エンドポイント（`APIRoute`）として実装する。Workers の定期実行（`scheduled`）は `src/worker.ts` で受け、予約投稿とアンケートの日次集計を行う。日次処理は結果と目録の記録を確認した後に回答を削除する。
 
-- 永続化: D1（`migrations/` の SQL。予約の 3 表・アンケートの 2 表）と R2（用途ごとにバケットを分ける。予約の添付画像 `SCHEDULE_IMAGES`、アンケートの公開用の統計 `SURVEY_RESULTS`。規則は [r2-buckets.md](r2-buckets.md)）
+- 永続化: D1（`migrations/` の SQL。予約の 3 表・アンケートの 2 表）と R2（用途ごとにバケットを分ける。予約の添付画像 `SCHEDULE_IMAGES`、アンケートの公開用の統計 `SURVEY_RESULTS`。規則は本文書の「R2 バケットの使い方」）
 - 外部: Bluesky の PDS・AppView・認可サーバー、OGP 抽出サービス、旧バックエンド（pageDB）、GitHub API（Issue 作成）
 - 送信の間隔制限: Workers の Rate Limiter（フィードバックの送信。ログイン中のアカウントの DID をキーにする。`src/lib/feedback/submitFeedback.ts`）
 - アクセス解析（任意）: 測定 ID（`PUBLIC_GA_MEASUREMENT_ID`）を設定したときだけ Google Analytics のタグを出す。タグは Partytown で Web Worker 上で動かし、画面の処理を妨げない（`src/components/layout/AnalyticsTag/`）
@@ -77,6 +77,24 @@ npm run build
 - **D1 のマイグレーション**: `release/**` 以外のブランチ（develop・main・dev/*）では、`migrations/` は `0001_initial.sql` だけにする。develop と main は、運用の追加を考慮せず、始めの状態から構築できるようにしておく。構造を変えるときは `0001` を直接編集し、develop の D1 を作り直す（作り直しは利用者の作業。配備は空の DB に `0001` を適用する）。`0002` 以降を積んでよいのは `release/**` だけで、develop・main へは持ち込まない。`scripts/git/check-migrations.mjs`（`npm run test:migrations`。コミット前・`test:all`・CI の `e2e`）と、Claude のフック `scripts/agent/migration-gate.mjs`（`0002` 以降の作成・書き込みを拒否）が守る。
 - **予約の認可**: 予約用の更新トークンと DPoP の鍵は AES-GCM で暗号化して D1 に置き、DID を追加認証データにする（`src/lib/schedule/credentialCrypto.ts`）。
 - **アンケートの匿名性**: 回答者は `HMAC-SHA256(鍵, surveyId + did)` の値だけで表し、回答の行には識別子を持たせない（`src/lib/survey/respondentHash.ts`）。
+
+## R2 バケットの使い方
+
+R2（Cloudflare のオブジェクトストレージ）を使うときの、プロジェクト全体の規則。
+
+### 規則
+
+- **用途ごとにバケットを分ける。** 1 つのバケットを、複数の用途で共有しない。バインディングはバケット全体への権限になり、接頭辞（ディレクトリ）での分離は約束事にすぎないため、データの機微さ・寿命・公開範囲が違うものを同じバケットに入れない。
+- **名前は `skyshare-<用途>`。** `<用途>` は英小文字と数字で、2 語まで（ハイフンは 1 つまで）にし、長くしすぎない。例: `skyshare-schedule-images`・`skyshare-survey-results`。
+- **環境の区別は末尾の `-develop`。** テンプレート（`config/wrangler.template.jsonc`）には本番の名前を書き、develop は `scripts/config/render-wrangler.mjs` が `-develop` を付ける。プレビュー（`dev/*`）は develop のバケットを使う（D1 と同じ）。
+- **接頭辞は、1 つの用途の中の整理に使う。** 例: 統計ファイルの `index.json` と `surveys/<id>.json`。同じ機微さ・寿命・公開範囲の小さなデータをまとめる例外は、spec の設計で理由を書いて認める。
+- **バインディングの名前は、用途を表す大文字の名前にする。** 例: `SCHEDULE_IMAGES`・`SURVEY_RESULTS`。
+- **ビルドや dev が実際のバケットを読む `remote: true` は、バインディングごとに、認証情報（`CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID`）があるときだけ `render-wrangler` が付ける。** 無いときは接続せず、その機能が無い前提で動く（PoC の結果は `.kiro/specs/survey-results-public/brief.md`）。
+
+### 既存のバケット
+
+- `skyshare-schedule-images`（予約の添付画像の一時保管）。
+- アカウントにある `skyshare` は、用途が不明のため触らない。
 
 ---
 

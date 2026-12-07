@@ -1,12 +1,30 @@
 # プロジェクトの決まり
 
-旧 `CLAUDE.md` にあった、このプロジェクト固有の決まり。`CLAUDE.md` は cc-sdd-bootstrap が標準文書で上書きして git の管理から外すため、ここ（`.kiro/steering/`）に置く。
+このプロジェクト固有の作業の決まり。`CLAUDE.md` は cc-sdd-bootstrap が標準文書で上書きして git の管理から外すため、ここに置く。
 
 ## 作業の合意（判断の基準）
 
 - Spec-Driven Development は一貫性と明確さのための仕組みで、spec の外の作業を禁じない。spec の規則として強制するのは「spec に書いたものが存在する」こと（spec → 実装）だけで、「すべてのコードが spec に現れる」こと（実装 → spec）は強制しない。
 - v2 は未公開のため、差分を小さくすることや後方互換の包みより、名前と設計の一貫性を優先する。ただし外部へ公開している API の関数・型の署名は、他者が使うため壊さない（呼び出し側に影響する変更は確認する）。
 - 作業ブランチへのコミットと push は、許可を求めずに行う。
-- 複数の spec にまたがる作業は、discovery の成果物（`.kiro/steering/roadmap.md` と新規 spec ごとの `brief.md`）を先に書く。分割を会話や記録だけに残さない。既存 spec の旧様式（旧 ID・関数名を書いたタスクなど）を真似ず、cc-sdd の規則で作る。
-- D1 マイグレーション: `release/**` 以外のブランチでは、`migrations/` に置くのは `0001_initial.sql` だけにする。`develop` と `main` は、運用中の更新経路を考えず、常に初期状態からビルドできるようにする。スキーマを変えるときは `0001_initial.sql` を直接直し、`develop` の D1 を作り直す（作り直しは利用者が行い、配備が空のデータベースへ `0001` を適用する）。`0002` 以降は `release/**` ブランチにだけ追加し、`develop`・`main` へ持ち込まない。検査は `scripts/git/check-migrations.mjs`（`npm run test:migrations`。pre-commit・`test:all`・`e2e` の CI で実行）と、`0002` 以降の作成・書き込みを拒否する PreToolUse フック `scripts/agent/migration-gate.mjs`。フックを迂回しない（パスをシェル変数で組み立てるなど）。git フックと CI がやはり拒否する。
-- 決定は `.kiro/`（機能の brief・steering・roadmap）に記録する。`docs/` は人間向けの文章（DEVELOP.md など）だけに使い、AI 向けの決定や規則は置かない。AI の作業記録（自動メモリ）は使わず、すべてリポジトリに置く。
+- D1 のマイグレーションは `release/**` 以外では `0001_initial.sql` だけにする（規則と検査は `tech.md`「D1 のマイグレーション」）。`scripts/agent/migration-gate.mjs` のフックを迂回しない（パスをシェル変数で組み立てるなど）。
+- 決定は `.kiro/`（spec の brief・steering・roadmap）に記録する。`docs/` は人間向けの文章（DEVELOP.md など）だけに使い、AI 向けの決定や規則を置かず、`.kiro/` へのリンクも書かない。AI の作業記録（自動メモリ）は使わず、すべてリポジトリに置く。
+
+## spec を作る・直すとき
+
+- cc-sdd の skill の `rules/`（EARS・レビューのゲート・タスクの書式）を先に読む。機械的な検査（ID の網羅・EARS・境界の節）を通してからレビューに出す。
+- 複数の spec にまたがる作業は、discovery の成果物（`roadmap.md` と新規 spec ごとの `brief.md`）を先に書く。会話や記録だけに分割を残さない。`kiro-discovery` は `disable-model-invocation` なので、その手順の書式で自分で書く。
+- spec は `.kiro/specs/` 直下に 1 機能 1 ディレクトリで置く（入れ子にしない）。`spec.json` を持たない brief だけの spec は残さない。
+- 既存の旧様式を引き継がない。
+  - コンポーネントに `D-1` のような旧 ID を付けない。
+  - tasks に関数名・ファイルパスを書かない。
+  - tasks にドキュメント更新のタスクを置かない（design の Modified Files に書く）。
+  - テストを別タスクにせず、実装タスクに含める。
+  - 「テストが〜する」という要件を作らない（検査は design の Testing Strategy と tasks）。
+  - 設計の追跡表は、要件 ID を範囲（1.1–1.10）でなく 1 つずつ書く。
+- タスクグラフのサニティレビューは、独立したサブエージェントで行う。
+- develop に取り込む圧縮コミットの題は 1 行にする（本文なし）。
+
+## 承認方針
+
+レビューのゲート（独立サブエージェント・機械検査・spec 間の整合レビュー）は省略しない。詳細設計へのこだわりは、要件とアーキテクチャに齟齬がなければ求めない（自動承認 `-y`・`kiro-spec-batch` を使う）。
