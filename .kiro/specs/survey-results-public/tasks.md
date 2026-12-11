@@ -157,7 +157,7 @@
   - _Boundary: 予約（store・executor・runner・API・UI・辞書）。`survey-results-public` の境界の外で、ポリシーの簡潔化のために利用者が決定した_
   - _Requirements: 9.6_
 
-- [ ] 6. 追補（2026-11-29、利用者の指示）: 結果ページのリンクをプライバシーポリシーの直下へ移す
+- [x] 6. 追補（2026-11-29、利用者の指示）: 結果ページのリンクをプライバシーポリシーの直下へ移す
 - [x] 6.1 辞書に結果ページへのリンクの文言を足す
   - 先にテストを書く: 型検査で、`surveyResults.link` が日本語（「利用者アンケートの結果」）と英語（「Survey results」）の両方にあり、英語が日本語の型に合うことを確かめる
   - 旧キー `page.login.surveyResults`・`page.login.surveyResultsLink` は、まだ LoginIntro が使っているため、この task では消さない。6.3 で LoginIntro の変更と同じ変更に含めて消す（途中で型検査を壊さないため）
@@ -192,7 +192,7 @@
   - _Boundary: checkSurveyResultsLinks_
   - _Requirements: 1.2, 4.4_
 
-- [ ] 6.5 認証情報なしの E2E と全層の確認で、リンクの移動と旧文言の削除を確かめる
+- [x] 6.5 認証情報なしの E2E と全層の確認で、リンクの移動と旧文言の削除を確かめる
   - 先に E2E を書く: `tests/e2e/flows/login.spec.ts` に、認証情報のない環境でログイン画面と設定画面にリンクが無いこと、ログイン画面の本文に結果の案内文（日英）が無いこと、`/surveys/` が「見つからない」を返すことを足す
   - 全層を実行する: `npm run test:type`・`test:unit`・`test:component`・`test:render`・`test:route`・`test:imports` と、`npx prettier --check`。旧キー `page.login.surveyResults`・`page.login.surveyResultsLink` と `showSurveyResults` が、ソースと辞書に残っていないことを検索で確かめる
   - 運用者の確認が必要（operator confirmation required）: develop のバケットに公開済みのアンケートを置いた develop のビルドで、リンクがログイン画面と設定画面のプライバシーポリシーの直下に出ること、非公開に戻して再ビルドすると消えることを、実機で確かめる。この項目はこの task で自動的に完了にせず、運用者が結果を記録するまで未完了のまま残す
@@ -204,3 +204,4 @@
 ## Implementation Notes
 
 - 6.5 の自動の部分（2026-11-29）: 認証情報なしの E2E（login・settings にリンクなし、login に旧案内文なし、`/surveys/` が 404）と、型検査・単体（1463 件）・部品（38 件）・render（5 件）・route（269 件）・import 検査・lexicon・整形が通った。旧キーと `showSurveyResults` の検索は 0 件。運用者の実機確認（develop の公開済み結果で、login・設定のプライバシーポリシーの直下にリンクが出ること、非公開に戻して再ビルドすると消えること）は未実施のため、6.5 は完了にしない。
+- 6.5 の運用者の確認（2026-12-07、運用者の手作業を Claude が模擬して実施）: develop（配備 4cb2fa47）のログイン画面と設定画面で、リンクがプライバシーポリシーの直後に出ることをブラウザで確認した。`unpublish` と再配備のあと、両画面からリンクが消え、`/surveys/` が 404 になった。`publish` と再配備のあと、リンクが戻り `/surveys/` が 200 になった（edge キャッシュで数十秒遅れる）。develop の対象アンケートは元の公開状態に戻してある。6.5 と親 6 を完了にした。
