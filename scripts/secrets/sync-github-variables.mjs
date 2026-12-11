@@ -9,7 +9,11 @@ import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { repositoryFromRemote } from "../lib/github.mjs"
-import { parseDotenv } from "../lib/dotenv.mjs"
+import {
+  WRANGLER_CREDENTIAL_NAMES,
+  readDevVarsFile,
+  withDevVars,
+} from "../lib/dev-vars.mjs"
 import { workerNameFrom } from "../lib/wrangler.mjs"
 import { RenderError, readConfig } from "../config/render-wrangler.mjs"
 
@@ -187,10 +191,7 @@ const hasAdminAccess = repo => {
 }
 
 /** .dev.vars を読む。無ければ空 */
-const readDevVars = () => {
-  const file = path.join(ROOT, ".dev.vars")
-  return existsSync(file) ? parseDotenv(readFileSync(file, "utf8")) : {}
-}
+const readDevVars = () => readDevVarsFile(path.join(ROOT, ".dev.vars"))
 
 /** 本番の Worker の名前を config/wrangler.template.jsonc の先頭の "name" から読む */
 const readWorkerName = () =>
@@ -201,13 +202,8 @@ const readWorkerName = () =>
 /**
  * wrangler の認証に使う環境変数。シェルの値を優先し、無ければ .dev.vars の値を渡す（ファイルには書き戻さない）。
  */
-const cloudflareEnv = devVars => {
-  const env = { ...process.env }
-  for (const name of ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"]) {
-    if (!env[name] && devVars[name]) env[name] = devVars[name]
-  }
-  return env
-}
+const cloudflareEnv = devVars =>
+  withDevVars(process.env, devVars, WRANGLER_CREDENTIAL_NAMES)
 
 /** 値を標準入力で渡す登録。結果を表示し、失敗数を返す */
 const setWithStdin = ({ label, name, command, args, value, dryRun, env }) => {

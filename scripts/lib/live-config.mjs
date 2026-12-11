@@ -3,7 +3,7 @@
  * 秘密値をエラーに含めず、設定不足はテストをスキップする理由として返す。
  */
 import { existsSync, readFileSync } from "node:fs"
-import { parseDotenv } from "./dotenv.mjs"
+import { readDevVarsFile, withDevVars } from "./dev-vars.mjs"
 
 /** PDS の既定の接続先（config/live.json で省略したときに使う） */
 export const DEFAULT_SERVICE = "https://bsky.social"
@@ -16,11 +16,15 @@ export const PUBLIC_APPVIEW = "https://public.api.bsky.app"
 /**
  * live テストの設定を読む。
  *
- * Input: `configPath`（config/live.json）、`devVarsPath`（.dev.vars）
+ * Input: `configPath`（config/live.json）、`devVarsPath`（.dev.vars）、`env`（環境変数。既定は process.env。値があれば .dev.vars より優先）
  * Output: 揃っているとき `{ identifier, service, appPassword }`。揃っていないとき `{ skip: "理由" }`
  * 失敗: 形式が不正なとき Error（項目名だけを示す）
  */
-export const readLiveConfig = ({ configPath, devVarsPath }) => {
+export const readLiveConfig = ({
+  configPath,
+  devVarsPath,
+  env = process.env,
+}) => {
   if (!existsSync(configPath)) {
     return {
       skip: "config/live.json がありません（config/live.example.json をコピーして作成する）",
@@ -43,10 +47,10 @@ export const readLiveConfig = ({ configPath, devVarsPath }) => {
   if (config.service !== undefined && typeof config.service !== "string") {
     throw new Error("config/live.json の service は文字列で指定してください")
   }
-  const devVars = existsSync(devVarsPath)
-    ? parseDotenv(readFileSync(devVarsPath, "utf8"))
-    : {}
-  const appPassword = (devVars.SKYSHARE_E2E_APP_PASSWORD ?? "").trim()
+  const merged = withDevVars(env, readDevVarsFile(devVarsPath), [
+    "SKYSHARE_E2E_APP_PASSWORD",
+  ])
+  const appPassword = (merged.SKYSHARE_E2E_APP_PASSWORD ?? "").trim()
   if (appPassword === "") {
     return { skip: ".dev.vars に SKYSHARE_E2E_APP_PASSWORD がありません" }
   }

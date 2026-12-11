@@ -9,6 +9,11 @@
 import { spawnSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import { pathToFileURL } from "node:url"
+import {
+  WRANGLER_CREDENTIAL_NAMES,
+  readDevVarsFile,
+  withDevVars,
+} from "../lib/dev-vars.mjs"
 import { workerNameFrom } from "../lib/wrangler.mjs"
 import { GENERATORS } from "./generators.mjs"
 
@@ -62,12 +67,17 @@ export const planSecretWrites = (names, present, regeneratable) => {
 export const missingInPreview = (names, preview) =>
   preview ? names.filter(name => !preview.has(name)) : []
 
+/** wrangler に渡す環境変数。Cloudflare の認証情報は、環境変数が無いとき `.dev.vars` で補う */
+const wranglerEnv = () =>
+  withDevVars(process.env, readDevVarsFile(), WRANGLER_CREDENTIAL_NAMES)
+
 /** wrangler を実行する。失敗したら標準エラーを添えて例外にする（標準出力は秘密を含まないものだけ返す） */
 const wrangler = (args, input) => {
   const res = spawnSync("npx", ["wrangler", ...args], {
     input,
     encoding: "utf8",
     stdio: ["pipe", "pipe", "pipe"],
+    env: wranglerEnv(),
   })
   if (res.status !== 0) {
     throw new Error(
@@ -82,6 +92,7 @@ const tryWrangler = args =>
   spawnSync("npx", ["wrangler", ...args], {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
+    env: wranglerEnv(),
   })
 
 /**

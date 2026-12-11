@@ -110,6 +110,7 @@ Git 管理外のファイル（`node_modules`・`src/client/`・`wrangler.jsonc`
 
 - 設定の生成（`config/<名前>.json` → `wrangler.jsonc`）は `scripts/config/render-wrangler.mjs` が行う。生成の入口は `renderWranglerFile`（同じプロセスで呼べる）。
 - 秘密の準備（`.dev.vars` の空の値を埋める）は `scripts/secrets/prepare-local-env.mjs`、GitHub と Worker への登録は `scripts/secrets/sync-github-variables.mjs` と `scripts/secrets/ensure-worker-secrets.mjs` が行う。
+- 認証情報（`CLOUDFLARE_API_TOKEN`・`CLOUDFLARE_ACCOUNT_ID`・`SKYSHARE_E2E_APP_PASSWORD`）は、起動時に `.dev.vars` から環境変数へ補う（`scripts/lib/dev-vars.mjs`）。シェルの環境変数が先で、未設定または空の名前だけを補い、値は出力せず書き戻さない。対象は `npm run sync:github`、`scripts/secrets/ensure-worker-secrets.mjs`、`npm run test:live`、wrangler を呼ぶ `deploy`・`prev`・`dev:build`（`scripts/dev/with-dev-vars.mjs` 経由）。`npm run survey` は空の環境変数や空行に独自の決まりがあるため別で、[survey-operation.md](./survey-operation.md) に従う。
 - 自動化に使う資材は `scripts/` に置く（npm スクリプト・CI・hooks・設定ファイルから呼ばれるもの）。`scripts/` の領域は `agent`・`config`・`secrets`・`survey`（アンケートの設定の生成）・`e2e`・`dev`・`build`・`git`・`lib`。
 - `hack/` は手作業のための便利ツール置き場。無くても自動化は動く。現在は `hack/survey-cli/`（`npm run survey`。アンケートの登録・状態確認・除去の CLI）だけ。状態確認は指定環境の設定と目録を合わせた表全体を返し、それ以外は固定の 1 行を返す。
 
