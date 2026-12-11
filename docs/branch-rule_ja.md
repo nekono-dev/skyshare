@@ -30,6 +30,7 @@
 | `develop`                 | 不可     | `main`                      | -                |
 | `dev/*`（`start` の既定） | 可       | `develop`                   | 必ず作る         |
 | `fix/*`                   | 可       | `main`                      | 必ず作る         |
+| `release/*`               | 可       | `main`                      | 作らない         |
 
 各線がブランチ、丸がコミット、合流が PR によるマージです（パターンのブランチは例）。
 
@@ -57,6 +58,11 @@ gitGraph
   commit
   checkout "main"
   merge "fix/example" tag: "PR"
+  checkout "main"
+  branch "release/example"
+  checkout "release/example"
+  commit
+  commit
 ```
 
 ## ルール

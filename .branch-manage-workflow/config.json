@@ -4,6 +4,7 @@
     "main": { "protected": true },
     "develop": { "parent": "main", "protected": true },
     "dev/*": { "parent": "develop" },
-    "fix/*": { "parent": "main" }
+    "fix/*": { "parent": "main" },
+    "release/*": { "parent": "main", "pr": "none" }
   }
 }

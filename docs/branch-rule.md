@@ -30,6 +30,7 @@ To pause work, run `git push -u origin <branch>` inside the workspace. To resume
 | `develop`                     | Not allowed    | `main`                        | -              |
 | `dev/*` (default for `start`) | Allowed        | `develop`                     | Always         |
 | `fix/*`                       | Allowed        | `main`                        | Always         |
+| `release/*`                   | Allowed        | `main`                        | Never          |
 
 Each line is a branch, each dot is a commit, and a merge is a merge by PR (pattern branches are examples).
 
@@ -57,6 +58,11 @@ gitGraph
   commit
   checkout "main"
   merge "fix/example" tag: "PR"
+  checkout "main"
+  branch "release/example"
+  checkout "release/example"
+  commit
+  commit
 ```
 
 ## Rules
