@@ -115,45 +115,13 @@ Git 管理外のファイル（`node_modules`・`src/client/`・`wrangler.jsonc`
 
 ### 3.2 アンケート（ログイン時）
 
-アンケートの質問・選択肢・文言・期間は、コードに持たず、GitHub Environments の `production`・`develop` ごとの変数 `SURVEY_CONFIG`（JSON 文字列）で渡す。設定の構造と検証の規則は `src/lib/survey/definition.ts` を参照する。運用 CLI の `add`・`status`・`publish`・`unpublish`・`prune`・`remove` はすべて `--env production` または `--env develop` の指定が必要で、登録・除去は指定環境の目録だけで判断する。
+アンケートの登録・公開・除去などの運用手順は [survey-operation.md](./survey-operation.md) にまとめた（再配備トークン・Cloudflare アカウントの決まり方・環境の作り方を含む）。ここには、開発者が知っておく点だけを残す。
 
-- `npm run survey:render` が `SURVEY_CONFIG` を検証して `public/surveys/index.json` を作る。未設定なら作らず、以前の生成物を消す。不正な値なら、不正な項目の位置だけを示して失敗する（値は表示しない）。
+- アンケートの質問・選択肢・文言・期間は、コードに持たず、GitHub Environments の `production`・`develop` ごとの変数 `SURVEY_CONFIG`（JSON 文字列）で渡す。構造と検証の規則は `src/lib/survey/definition.ts`。
+- `npm run survey:render` が `SURVEY_CONFIG` を検証して `public/surveys/index.json` を作る。未設定なら作らず、以前の生成物を消す。
 - ビルドは、設定があるとき `PUBLIC_SURVEY_CONFIG_PRESENT` を `"true"` にして埋め込む（`astro.config.mjs`）。偽のときは設定を取得しない。
-- 手元で試す:
-
-  ```sh
-  SURVEY_CONFIG="$(cat my-survey.json)" npm run dev
-  # 設定なしで確認する: 変数を渡さず public/surveys/ を消して起動する
-  rm -rf public/surveys && npm run dev
-  ```
-
 - `release/**`・`develop`・`dev/**` のビルドには、それぞれ対象の GitHub Environment の `SURVEY_CONFIG` を渡す（検証と E2E のジョブには渡さない）。
-- アンケートの登録・状態確認・公開切り替え・除去は専用 CLI だけで行う。例: `npm run survey -- add --file <一時ファイル> --env develop [--dry-run]`、`npm run survey -- status --env production`、`npm run survey -- publish <ID> --env production [--no-deploy] [--dry-run]`、`npm run survey -- unpublish <ID> --env develop [--no-deploy] [--dry-run]`、`npm run survey -- prune --env production [--dry-run]`、`npm run survey -- remove <ID> --env develop [--dry-run]`。状態確認は指定環境の設定と目録を合わせた表全体で、設定だけ・目録だけにある記録も表示する。それ以外は固定の 1 行を返す。
-- 公開切り替え後の再配備には専用変数 `SURVEY_DEPLOY_TOKEN` を使える。対象リポジトリだけに制限した fine-grained PAT を使い、権限は `Actions: Read and write` と `Contents: Read` に限る。非公開リポジトリでも使える。環境変数が未設定で `.dev.vars` にも非空のトークンがないときだけ `gh` で起動し、トークンを選んだ状態で認証に失敗しても `gh` へ切り替えない。設定の読み書き・削除には別途 `gh` の認証が必要である。`GITHUB_TOKEN`・`GH_TOKEN` は代用せず、作業ブランチの作成・切り替え・push も不要。配備の完了は運用者が GitHub Actions で確認する。
-
-  `Contents: Read` は本番の配備先を選ぶためのブランチ参照とコミット日時の取得に必要である。`Actions: Read and write` は特定の workflow だけに権限を制限することを保証しない。非公開リポジトリでも使える。値は出力・エラー・会話・下書き・結果に含めず、`.dev.vars` を見せるよう求めない。例には `TOKEN_PLACEHOLDER` だけを使う。
-
-  認証元は環境変数 `SURVEY_DEPLOY_TOKEN`、この作業ツリー直下の `.dev.vars` の同名行、未設定（`gh`）の順。空の環境変数は設定済みとして扱い、トークン認証が必要な場合は認証失敗となり、ファイルや `gh` に切り替えない。環境変数の有無にかかわらずファイル行を検証する。ファイルの空行・行なし・ファイルなしはトークン未設定だが、空行は存在する行なので自動保存で上書きしない。重複行や不正な引用符・値は、値を含まない固定の `error: invalid` で変更前に失敗する。
-
-  環境変数由来のトークンを保存するのは、対象行がなく、実際の token route で起動要求が HTTP 204 で受理された場合だけ。`--dry-run`・`--no-deploy`・`gh` route・拒否や失敗では保存しない。ブランチ一覧の取得成功、保存可否の事前確認、配備完了は保存条件ではない。既存行は同じ値・異なる値・空値のいずれでも自動変更しない。保存先は実行した作業ツリーの gitignore 対象 `.dev.vars` のみで、作業ツリー間では共有しない。PAT の平文保存リスクを受け入れる方式である。新規ファイルは `0600`、既存ファイルの権限は広げず、ほかの行は変更しない。保存を止めるには行を削除し、差し替えるには行を編集する（環境変数が設定されていればそちらが優先）。行を消しても PAT は失効しない。ローテーションは GitHub で旧 PAT を失効して再発行し、行または環境変数を更新する。
-
-  保存成功時は stderr に `再配備トークンを .dev.vars に記録しました。` とだけ表示する。操作と起動要求の成功後に保存だけ失敗した場合、操作は完了済みなので再実行せず、権限と対象行を確認して手動設定する。失敗通知は値を含まない固定の `error: unavailable: 操作と再配備の起動要求は完了しましたが、再配備トークンを .dev.vars に記録できません。書き込み権限と対象行を確認し、必要なら SURVEY_DEPLOY_TOKEN を手動で設定してください。保存のための再配備は不要です。`。
-
-  `npm run sync:github` はこのトークンを GitHub Variables・Secrets や Worker secrets に登録せず、未管理として警告もしない。これは同期対象になる Cloudflare アカウント ID とは異なる。設定操作には引き続き `gh` 認証が必要。
-
-  ```sh
-  SURVEY_DEPLOY_TOKEN=TOKEN_PLACEHOLDER npm run survey -- publish ID_PLACEHOLDER --env production
-  ```
-
-- Cloudflare アカウントは、環境変数 `CLOUDFLARE_ACCOUNT_ID`、実行した作業ツリー直下の `.dev.vars`、`wrangler` の単一候補、対話での選択の順に決まる。複数候補があるのに非対話で選べない場合は `error: unavailable` となるため、環境変数または `.dev.vars` の `CLOUDFLARE_ACCOUNT_ID` で指定する。対話で選んだ ID だけを、操作成功後に実行した作業ツリーの `.dev.vars` へ記録する。`--dry-run` は質問と検証を行うが記録しない。新規ファイルは `0600` で作成し、既存ファイルの権限を広げず、対象行以外は変更しない。`npm run sync:github` は記録した ID を CI 用 GitHub Secrets へ同期する。CLI 自身は GitHub へ登録しない。
-
-  Cloudflare アカウント ID 自体は秘密ではないが、同じファイルや出力に含まれる認証情報は表示・共有しない。
-
-- CLI は外部コマンドのエラー本文を出さない。`wrangler` のログイン先に Cloudflare アカウントが複数あり、非対話で選べない場合は `error: unavailable` になる。シェルの環境変数 `CLOUDFLARE_ACCOUNT_ID`（Cloudflare ダッシュボードのアカウント ID）または実行した作業ツリーの `.dev.vars` で指定する。例: `CLOUDFLARE_ACCOUNT_ID=<アカウントID> npm run survey -- status --env develop`。
-- 新規登録の識別子は UUID として CLI が自動発行するため、下書きに手入力しない。アンケート全体の題・説明はなく、質問の題・選択肢と締切日だけを登録する。締切日は実在する `YYYY-MM-DD` で指定し、日本時間 0 時を表す。
-- 次の新規登録は、指定環境の設定にあるすべての ID が同じ環境の目録に記録されるまで拒否する。開始前のアンケートも対象で、設定に残る集計済みの過去分は対象外。拒否時は `error: refused: この環境に未集計のアンケートがあります。集計を待つか、開始前なら remove、開催中なら締切を前倒しして配備し、集計を待ってください。` の 1 行だけを返す。未集計の環境へ設定を配備し、日次集計を待ってから同じ環境の `status` で確認する。目録の取得失敗は認証・接続・形式の問題を直して再実行する。
-- 既存アンケートは `status --env <環境>` に表示された ID を下書きに入れて更新する。開催中は締切を前倒しし、指定環境へ設定を配備して日次集計を待つ。前倒しできない場合は `error: refused: 前倒しできません。自然な終了と集計を待ってください。` を返す。手順は `.claude/skills/survey-run/SKILL.md`（Codex は `.agents/skills/survey-run/`）。
-- 日次集計が繰り返し失敗した場合、develop 用 R2 バケット `skyshare-survey-results-develop` が先に作成済みであることを確認する。運用者は R2 の結果本体と目録を退避してから直接調査・修正する。本体の形式不正、目録との内容不一致、目録が `result` を示すのに本体が無い状態を確認する。修正後は共有スキーマ（`src/lib/survey/results/schema.ts`）で検証し、本体と目録が一致することを確かめてから集計を再実行する。最後に `status --env production` と `status --env develop` で復旧を確認する。強制して処理を進める CLI 指定はない。
+- 手元で試す: `SURVEY_CONFIG="$(cat my-survey.json)" npm run dev`。設定なしで確認するときは `rm -rf public/surveys && npm run dev`。
 
 ## 4. 品質
 
@@ -237,15 +205,7 @@ gh variable list -R <owner>/<repo> # 登録できたか確認する
 - `release/**` と `develop` への push で `.github/workflows/deploy.yaml` が起動し、テスト・型検査・E2E を通った場合だけ配備する。手動実行（Actions → deploy → Run workflow）は既定で `dry_run`（ビルドと `wrangler deploy --dry-run` のみ）になる。
 - `release/**` の配備は `production`、`develop` ブランチの配備は `develop` の環境の設定を使う。
 - `publish`・`unpublish` は可視フラグを切り替えた後に画面へ反映するため、再配備を起動する。手動起動は `gh workflow run deploy.yaml --ref <ブランチ> -f dry_run=false`。本番は最新の `release/**` ブランチ、develop は `develop` を指定する。CLI は配備の完了を確認しないため、運用者が完了を確認する。
-- CLI では環境変数 `SURVEY_DEPLOY_TOKEN` に専用トークンを設定して再配備を起動できる。対象リポジトリに限定した fine-grained PAT に `Actions: Read and write` と `Contents: Read` だけを許可する。非公開リポジトリでも利用できる。設定例は次のとおり。
-
-  ```sh
-  SURVEY_DEPLOY_TOKEN=TOKEN_PLACEHOLDER
-  ```
-
-  環境変数が未設定で `.dev.vars` にも非空のトークンがないときだけ `gh` を使い、トークンを選んだ状態での認証失敗では切り替えない。設定操作には別途 `gh` の認証が必要である。`GITHUB_TOKEN`・`GH_TOKEN` は代用しない。作業ブランチの作成・切り替え・push は不要で、配備の完了は運用者が GitHub Actions で確認する。
-
-  `Contents: Read` は本番の配備先を選ぶ参照とコミット日時の取得に必要である。Actions 権限は特定の workflow だけに権限を制限することを保証しない。トークンの保存・優先順位・rotation と出力の扱いは 3.2 の規則に従う。アカウント ID 自体は秘密ではないが、併せて扱う認証情報を表示しない。
+- CLI から再配備を起動するための専用トークン `SURVEY_DEPLOY_TOKEN`（権限・保存・優先順位）は [survey-operation.md](./survey-operation.md) の「5. 再配備トークン」に従う。
 
 - `dev/**` への push で `.github/workflows/preview.yaml` が develop 用の Worker の Preview を作る（`wrangler preview`。ブランチ名は 54 文字以内で、XXXX は 50 文字以内。develop が一度配備済みであること）。同じブランチへ再 push しても URL は変わらない。
 - `dev/**` のプレビューは `develop` の環境の設定を使う。
@@ -273,11 +233,7 @@ gh variable list -R <owner>/<repo> # 登録できたか確認する
 
 ### 5.4 main への取り込み前のアンケート除去
 
-main へのマージまたは取り込み（PR の作成を含む）を依頼されたら、本番の取り込み前に `npm run survey -- prune --env production --dry-run` で対象を確認し、`npm run survey -- prune --env production` で除去して結果の 1 行を報告する（手順は `.claude/skills/survey-run/SKILL.md`。Codex は `.agents/skills/survey-run/`）。`prune` は指定環境の目録に記録がある終了済みアンケートだけを、その環境の設定から除く。指定環境の目録に記録がない項目は残り、開始前・開催中のアンケートも除去しない。`remove <ID> --env <環境>` は個別の除去で、開始前は除去でき、開催中は拒否され、終了済みは指定環境の目録に記録があるときだけ除去できる。develop の設定の除去は本番の取り込みと独立している。
-
-除去は、終了の翌日以降（日次の枠が 1 回以上動いた後）に行う。除去の前に、Worker の日次の記録（Cloudflare のログ）に、アンケートの回答の削除の失敗が出ていないことを確かめる。これは削除の失敗に早く気づくための補助で、除去の安全性の前提ではない（設定から外れた終了済みの識別子の残存回答は、翌日以降の日次の枠が片付ける）。除去後に設定が空なら、指定した環境の `SURVEY_CONFIG` 変数を削除する。
-
-未集計で `kept` または拒否になった場合は、未集計と表示された環境へその環境の設定を配備し、翌日の日次集計を待ってから同じ環境の `status --env <環境>` で確認する。目録の取得失敗は認証・接続・形式を直して再実行する。除去には運用者のローカル認証済み CLI を使い、CI に変数の書き込み権限は与えない。除去に失敗したとき、または対象を確認できず保持したときは、その結果を利用者に伝える。
+main へのマージまたは取り込み（PR の作成を含む）を依頼されたら、本番の取り込み前に、終了済みのアンケートを `npm run survey -- prune --env production` で除去する。手順（dry-run での確認、除去のタイミング、未集計で残ったときの対処）は [survey-operation.md](./survey-operation.md) の「7. main へ取り込む前の除去」と `.claude/skills/survey-run/SKILL.md`（Codex は `.agents/skills/survey-run/`）に従う。
 
 ### 5.5 本番の CPU 時間・エラーの確認
 
@@ -331,39 +287,19 @@ $EDITOR config/production.json
 | `PUBLIC_GA_MEASUREMENT_ID`       | 任意 | Google アナリティクスの測定 ID（`G-XXXX`）。未登録ならタグを出さない                    |
 | `SURVEY_CONFIG`                  | 任意 | GitHub Environments の `production`・`develop` に個別に置き、専用 CLI で管理する（3.2） |
 
-再配備用の `SURVEY_DEPLOY_TOKEN` は GitHub Variables・Secrets や Worker secrets に登録しない。`npm run sync:github` はこの値を同期せず、未管理変数として警告もしない。`.dev.vars` に保存する場合の優先順位・条件・平文保存リスクは 3.2 のとおり。アカウント ID は同期対象であり、トークンとは異なる。
+再配備用の `SURVEY_DEPLOY_TOKEN` は GitHub Variables・Secrets や Worker secrets に登録しない。`npm run sync:github` はこの値を同期せず、未管理変数として警告もしない（詳細は [survey-operation.md](./survey-operation.md) の 5 章）。アカウント ID は同期対象であり、トークンとは異なる。
 
 Worker・D1・R2 の名前は固定（6.5）。D1 は `database_id` をリポジトリに書かず名前で解決する（develop の配備は、生成する設定に名前から引いた ID を入れる。D1 を作り直しても、古い ID を引き継がない）。プライバシーポリシーの本文（`src/lib/i18n/messages/*/privacy.ts`）は実装に合わせて書いてあるため、実装を変えたら本文も見直す。lexicon の NSID（`dev.nekono.skyshare.*`）は、運用者が違っても Entry を相互に読めるよう変えない。
 
 #### 6.2.1 アンケートの設定（環境ごとの変数）
 
-アンケートの設定 `SURVEY_CONFIG` は GitHub Environments の変数として環境ごとに管理する。`production` は `release/**`、`develop` は `develop` と `dev/**` の配備ブランチに制限する。`release/**` のビルドは `production`、`develop` と `dev/**` のプレビューは `develop` の設定を使う。環境作成と変数の登録は、運用者が手元で認証済みの `gh` を使って行う。
+`SURVEY_CONFIG` は GitHub Environments の `production`（配備ブランチ `release/**`）・`develop`（`develop` と `dev/**`）ごとの変数として管理する。環境の作り方、共有設定（リポジトリ・組織の変数）を残さない理由と削除手順、移行の経緯、環境が未作成のときの対処は [survey-operation.md](./survey-operation.md) の「8. 環境（GitHub Environments）の作り方」にある。
 
-登録・状態確認・公開状態の変更・除去には専用 CLI（`npm run survey -- ... --env <環境>`）を使う。設定や公開状態を CLI 以外で直接変更しない。例外は、この移行時の production への設定登録、develop の旧データ削除、共有設定の削除である。環境の設定値は秘密ではなく、通常のビルドログの `Run build` ステップの `env:` 見出しに表示される。門番は値を出力せず、共有設定がある場合は次の固定文だけを出してビルドと配備を止める。
+CI は、共有設定が残っているとビルド前に次の固定文を出して止める。
 
 ```text
 error: shared-config: リポジトリ（または組織）の変数 SURVEY_CONFIG が残っています。削除してください（DEVELOP.md 6.2.1）
 ```
-
-共有設定は環境が無いジョブからも見え、対象環境の変数が無いときビルドへ渡る可能性がある。そのため新しい配備の仕組みはビルド前に門番で検出して停止する。共有設定を残さず、リポジトリ変数と参照できる組織の同名変数を削除する。
-
-共有設定からの移行は次の順に行う（2026-11-19 にすべて実施済み）。production への登録と一致確認、develop 環境の作成・ブランチ制限が共有設定削除の前提である。環境の設定がまだ無い状態では共有設定がどのジョブにも見えるため、削除より先に設定を production に置かなければ本番の設定を失うおそれがある。develop 環境も先に作成して制限し、取り込み後の最初のプレビューが誤った環境を自動作成しないようにする。
-
-1. **(a) 設定の退避（実施済み）**: 現在の設定を権限を絞ったリポジトリ外の一時ファイルへ退避する。本文を端末やコマンド出力に表示せず、退避後の確認にも本文を出さない。
-2. **(b) production 環境の作成（実施済み）**: 環境を作り、配備ブランチを `release/**` に制限する。
-3. **(c) production 登録と develop 環境の作成（実施済み）**: 退避した設定を production の `SURVEY_CONFIG` に登録し、削除前に旧リポジトリ変数との一致をハッシュで確認する。本文やハッシュの実値は記録しない。続けて develop 環境を作成し、配備ブランチを `develop`・`dev/**` に制限する。production の設定は最初のリリースから使う。本番にはアンケート機能をまだ配備していない。
-4. **(d) 共有設定の削除、develop の再配備と旧データ確認、新しい実装の develop への取り込み（実施済み。取り込みは 2026-11-19 の #137）**: リポジトリの共有変数を削除し、このリポジトリから参照できる組織の同名変数も無いことを確かめる。続けて旧ワークフローで develop を手動再配備し、設定なしで成功することを確認する。再配備後、develop の環境設定が残っていれば削除し、`skyshare-survey-results-develop` の旧データを確認する。本番の設定と `skyshare-survey-results` には触れない。
-   - wrangler にオブジェクト一覧機能はない。R2 の目録と退避した設定の識別子の和集合から対象を導く。キーは目録が `index.json`、結果が `surveys/<id>.json`、可視フラグが `visibility/<id>.json`。目録が無い場合も退避設定の識別子を確認し、識別子と対象を照合してから目録を削除する。対象オブジェクトは `wrangler r2 object delete <bucket>/<key> --remote` で削除し、取りこぼしがないか Cloudflare ダッシュボードの画面でも確認する。今回の確認では目録がなく、設定の識別子に対応する結果・可視フラグもなかったため、削除対象はなかった。
-   - 上の再配備・旧データ確認までを、新しい門番付きワークフローと CLI の develop への取り込み前に行った（実施済み）。続けて、これらの実装を develop に取り込んだ（2026-11-19、#137）。共有設定の削除後から取り込みまでは develop にアンケート機能が載らないが、共有設定によってビルドが停止するのを避けられる。
-5. **(e) 取り込み後の状態確認と退避削除（実施済み。2026-11-19 に #137 の取り込み後、`status --env production` で移行したアンケート 1 件、`status --env develop` で `no surveys` を確認し、退避ファイルを削除した）**: 新しい実装の取り込み後、`npm run survey -- status --env production` で移行したアンケートが表示され、`npm run survey -- status --env develop` で `no surveys` となることを確認する。その後に退避ファイルを削除する。結果が食い違う場合は環境の設定と develop の削除対象を調べる。本番の復旧が必要なら退避から production へ戻し、共有設定は復活させない。退避削除後、develop に `npm run survey -- add --file <下書きファイル> --env develop` でサンプルを登録し、`survey-operations` 4.2 の実機確認を行う。
-
-環境未作成時の書き込みは、何も変更せず次の固定文で失敗する。
-
-```text
-error: no-environment: GitHub の環境が未作成か、権限が足りません。DEVELOP.md 6.2.1 の手順で環境を作り、gh auth status で権限を確かめてください
-```
-
-環境が未作成なら GitHub で環境を作成し、上記の配備ブランチ制限を設定する。環境と制限を確認したうえで `gh auth status` を実行し、認証と権限を確かめて再実行する。リリース時に権限不足時の応答と実際の `release/**` との一致を確認する。
 
 ### 6.3 Secrets（CI が配備に使う）
 
