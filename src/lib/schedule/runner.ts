@@ -3,7 +3,7 @@
  *
  * - Cron の経路は `@atproto/*` を読み込まず WebCrypto と fetch を使い、Workers Free の CPU 上限 10 ms に収める。
  * - 1 件の失敗で実行全体を止めず、通信予算の枯渇または rate limit 後は残りを進捗付きで待機へ戻す。
- * - 後片付けは日次で行う。毎分の全件走査は利用者数に比例して D1 Free の行読み取り枠を消費する。
+ * - D1 の行読み取り枠を守るため、毎分は読み取りだけの1文で対象の有無を調べて対象があるときだけ UPDATE を流し、全件を見る後片付けは日次で行う。
  */
 import type { ScheduleEnv } from "@/lib/platform/cfTypes"
 import { executeSchedule } from "./executor"
@@ -13,6 +13,8 @@ import {
     FINISHED_RETENTION_SECONDS,
     STALE_SECONDS,
     claimDueSchedules,
+    claimSchedulesByIds,
+    findRunnable,
     parseKeys,
     purgeFinished,
     purgeIdleCredentials,
@@ -38,8 +40,20 @@ export const runScheduledPosts = async (
 
     let claimed
     try {
-        await requeueStale(env.DB, now, STALE_SECONDS)
-        claimed = await claimDueSchedules(env.DB, now, CLAIM_LIMIT)
+        // 予約が無い回は、読み取りだけのこの1文で終える（何も変えない UPDATE でも D1 は数行読んだと数えるため）
+        const { dueIds, hasStale } = await findRunnable(
+            env.DB,
+            now,
+            STALE_SECONDS,
+            CLAIM_LIMIT,
+        )
+        if (hasStale) {
+            // 回収した予約も実行時刻が来ていれば同じ回に取り出せるよう、回収してから取り出し直す
+            await requeueStale(env.DB, now, STALE_SECONDS)
+            claimed = await claimDueSchedules(env.DB, now, CLAIM_LIMIT)
+        } else {
+            claimed = await claimSchedulesByIds(env.DB, dueIds, now)
+        }
     } catch {
         console.error("runScheduledPosts: claim failed")
         return
