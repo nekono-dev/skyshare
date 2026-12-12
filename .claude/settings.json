@@ -1,6 +1,9 @@
 {
   "permissions": {
-    "allow": ["Bash(npm run survey:*)"]
+    "allow": [
+      "Bash(npm run survey:*)",
+      "Bash(node .branch-manage-workflow/bmw.mjs finish:*)"
+    ]
   },
   "hooks": {
     "SessionStart": [

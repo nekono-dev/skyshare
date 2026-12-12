@@ -16,7 +16,7 @@ A workspace (worktree) is a separate working folder, prepared per branch, alongs
 2. **Work**: commit as often as you like inside the workspace. The tool does not touch the remote in the meantime.
 3. **Finish**: `node .branch-manage-workflow/bmw.mjs finish`
    - Pushes all accumulated commits at once.
-   - For kinds that need a PR (see the table below), creates a PR to the parent branch.
+   - For kinds that need a PR (see the table below), creates a PR to its PR target.
    - Deletes the workspace and the local branch. Everything is already pushed, so the content stays on the remote.
 4. **Continue**: run `start` again. Work resumes from the remote branch.
 
@@ -52,6 +52,7 @@ gitGraph
   checkout "main"
   merge "develop" tag: "PR"
   checkout "main"
+  commit
   branch "fix/example"
   checkout "fix/example"
   commit
@@ -59,6 +60,7 @@ gitGraph
   checkout "main"
   merge "fix/example" tag: "PR"
   checkout "main"
+  commit
   branch "release/example"
   checkout "release/example"
   commit
@@ -68,8 +70,8 @@ gitGraph
 ## Rules
 
 - Never commit, merge, or push directly to a protected branch (those marked "Not allowed" above).
-- A branch with a fixed name pattern (e.g. `dev/*`) can only be cut from its designated parent. A direct-commit branch (one that creates no PR) cannot be cut from another direct-commit branch.
-- Work branches may be merged into each other freely. For example, a `fix/` branch may be merged into a `dev/` branch.
+- A branch with a fixed name pattern (e.g. `feature/*`) can only be cut from its designated parent. A direct-commit branch (one that creates no PR) cannot be cut from another direct-commit branch.
+- Work branches may be merged into each other freely.
 - These rules are enforced by the agent hook. Operations that violate them are rejected before they run.
 
 ## Merging the parent into a branch
@@ -84,6 +86,15 @@ To merge the parent into such a branch, do not create a work branch. On that bra
 
 The hook allows only this operation (and only when the change consists of nothing but merging the parent).
 
+## Catching up with the remote
+
+On a protected branch, you can pull in the remote's new commits with the following (no history is created, and it simply fails if there are local-only commits).
+
+- `git pull --ff-only` (optionally with `origin <branch>`)
+- `git merge --ff-only origin/<branch>`
+
+`git pull` without `--ff-only`, `--rebase` and `--no-ff` are rejected on a protected branch.
+
 ## Troubleshooting
 
 | Message                                                                     | Meaning and fix                                                                                                                                                |
@@ -93,10 +104,10 @@ The hook allows only this operation (and only when the change consists of nothin
 | `local <branch> diverged from origin/<branch>`                              | Both the local and the remote have commits the other lacks. Inside the workspace, run `git pull --rebase` (or `git merge origin/<branch>`) and resolve by hand |
 | `cannot fast-forward`                                                       | Uncommitted changes conflict with bringing the branch up to the remote. Commit or stash them, then run `start` again                                           |
 | `uncommitted changes`                                                       | Commit or stash your uncommitted changes before `finish`                                                                                                       |
-| A branch that should be merged was resumed by `start`                       | The remote branch was left behind after the PR was merged. Enable "Automatically delete head branches" in the GitHub settings to prevent this                  |
+| A branch that should be merged was resumed by `start`                       | The remote branch was left behind after the PR was merged. Use a different branch name for new work                                                            |
 
 ## Glossary
 
-- **Parent**: the branch that a branch was cut from. It is also the PR target.
+- **Parent**: the branch that a branch was cut from. It is also the PR target unless another one is specified.
 - **Protected**: no direct commits, merges, or pushes.
 - **Workspace (worktree)**: a separate working folder dedicated to one branch, created alongside the original folder.

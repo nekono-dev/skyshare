@@ -1,6 +1,11 @@
 // PreToolUse 用の判定ロジック（純粋関数）。入出力は持たない。
 // 保護ブランチへの直接マージ・コミット・push、および設定に反するブランチ作成を招くコマンドを検出し、拒否理由を返す。
-import { isDirectType, resolveBranch } from "./config.mjs"
+import {
+  isDirectType,
+  nestedNameRule,
+  parentCandidates,
+  resolveBranch,
+} from "./config.mjs"
 
 // コマンド文字列を ; && || | 改行で分割する（引用符内は考慮しない簡易実装）
 const splitSegments = cmd =>
@@ -101,6 +106,7 @@ const normalizeRef = r =>
 // ブランチ作成の規則:
 //  - 固定名のブランチ（main 等）から切るなら、名前はその親を持つ設定（dev/* 等）に一致しなければならない
 //  - 直接コミット型のパターン（release/* 等）は、親からしか切れない（作業ブランチ等から切るのは不可）
+//  - 親がパターンの枝（feature/<ID>/<名前>）は、名前に合う親か、同じ ID の兄弟の枝からしか切れない
 function checkCreation(created, branch, cfg) {
   const startName =
     created.start && created.start !== "HEAD"
@@ -108,6 +114,16 @@ function checkCreation(created, branch, cfg) {
       : branch
   const startEntry = cfg.branches[startName] // 固定名でなければ undefined（作業ブランチ等から切るのは原則自由）
   const entry = resolveBranch(cfg, created.name)
+  if (entry?.nested) {
+    const candidates = parentCandidates(cfg, entry, created.name)
+    if (!candidates.length)
+      return `branch "${created.name}": ${nestedNameRule(entry)}`
+    const sibling =
+      resolveBranch(cfg, startName) === entry &&
+      parentCandidates(cfg, entry, startName).some(c => candidates.includes(c))
+    if (candidates.includes(startName) || sibling) return null
+    return `branch "${created.name}" must be cut from ${candidates.join(" or ")}, not ${startName || "a detached HEAD"}`
+  }
   if (startEntry) {
     if (entry?.parent === startName) return null
     const names = Object.values(cfg.branches)
@@ -135,9 +151,8 @@ const VALUE_FLAGS = new Set([
   "--strategy",
   "--strategy-option",
 ])
-function isUpstreamSync(sub, args, branch, cfg, ctx) {
-  const upper = cfg.branches[branch]?.parent
-  if (!upper) return false
+// オプションと値を除いた位置引数を返す
+function positional(args) {
   const pos = []
   for (let i = 0; i < args.length; i++) {
     if (VALUE_FLAGS.has(args[i])) {
@@ -152,6 +167,49 @@ function isUpstreamSync(sub, args, branch, cfg, ctx) {
     } else if (!args[i].startsWith("-") && !/^\d*[<>]/.test(args[i]))
       pos.push(args[i]) // リダイレクト（2>&1 等）は引数ではない
   }
+  return pos
+}
+
+// 例外: 保護されたブランチが自身のリモート（origin/<自分>）を fast-forward だけで取り込む操作は許可する。
+// 履歴を作らず、ローカルにだけコミットがあれば失敗するので、保護の目的を損なわない
+//  - git merge --ff-only origin/<自分>
+//  - git pull --ff-only [origin [<自分>]]（--no-ff / --rebase / --no-rebase は不可）
+function isFastForwardSelf(sub, args, branch) {
+  if (!args.includes("--ff-only")) return false
+  const pos = positional(args)
+  if (sub === "merge")
+    return (
+      pos.length === 1 &&
+      [`origin/${branch}`, `refs/remotes/origin/${branch}`].includes(pos[0])
+    )
+  if (sub === "pull") {
+    if (
+      args.some(
+        a =>
+          a === "--no-ff" ||
+          a === "--rebase" ||
+          a === "-r" ||
+          a === "--no-rebase" ||
+          a.startsWith("--rebase="),
+      )
+    )
+      return false
+    return (
+      pos.length === 0 ||
+      (pos[0] === "origin" &&
+        pos.length <= 2 &&
+        (pos[1] === undefined ||
+          pos[1] === branch ||
+          pos[1] === `refs/heads/${branch}`))
+    )
+  }
+  return false
+}
+
+function isUpstreamSync(sub, args, branch, cfg, ctx) {
+  const upper = resolveBranch(cfg, branch)?.parent
+  if (!upper) return false
+  const pos = positional(args)
   if (sub === "merge") {
     if (args.some(a => a === "--continue" || a === "--abort")) return true
     const ok = [
@@ -202,7 +260,12 @@ export function judge(command, branch, cfg, ctx = {}) {
     if (t[0] === "gh" && t[1] === "pr" && t[2] === "merge") return "gh pr merge"
     if (t[0] !== "git") continue
     const { sub, args } = gitSub(t)
-    if (onProtected && isUpstreamSync(sub, args, branch, cfg, ctx)) continue
+    if (
+      onProtected &&
+      (isFastForwardSelf(sub, args, branch) ||
+        isUpstreamSync(sub, args, branch, cfg, ctx))
+    )
+      continue
     if (sub === "push") {
       const noTarget = !args.some(a => !a.startsWith("-") && a !== "origin") // git push / git push origin など宛先なし
       const prot = pushTargets(args, cfg, e => e.protected)
@@ -216,7 +279,10 @@ export function judge(command, branch, cfg, ctx = {}) {
       )
         return `force push to direct branch`
     }
-    if (onProtected && ["merge", "commit", "cherry-pick", "push"].includes(sub))
+    if (
+      onProtected &&
+      ["merge", "commit", "cherry-pick", "push", "pull"].includes(sub)
+    )
       return `git ${sub} on protected branch ${branch}`
     const created = createdBranch(sub, args)
     const bad = created && checkCreation(created, branch, cfg)
@@ -226,4 +292,4 @@ export function judge(command, branch, cfg, ctx = {}) {
 }
 
 export const denyMessage = (what, tool) =>
-  `blocked: ${what}. Use \`node ${tool} start <name>\` (a short name uses the default series; a full name such as release/v1 picks the series; it creates the correctly named branch and a worktree), commit there, then \`node ${tool} finish\` (opens a PR when the branch requires one). Do not change protected branches directly.`
+  `blocked: ${what}. Use \`node ${tool} start <name>\` (a short name uses the default series; a full name such as release/v1 picks the series; it creates the correctly named branch and a worktree), commit there, then \`node ${tool} finish\` (opens a PR when the branch requires one). Do not change protected branches directly. To only catch up with the remote, use \`git pull --ff-only\`.`

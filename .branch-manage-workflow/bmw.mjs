@@ -16,11 +16,14 @@ import { fileURLToPath } from "node:url"
 import { denyMessage, judge } from "./guard.mjs"
 import {
   DEFAULT_MANUAL_FILE,
-  INITIAL_CONFIG,
+  DEFAULT_TEMPLATE,
+  TEMPLATES,
   loadConfig,
+  nestedNameRule,
+  parentCandidates,
   resolveBranch,
 } from "./config.mjs"
-import { addHook } from "./install.mjs"
+import { addHook, addPermission } from "./install.mjs"
 import { LANGS, manual, manualFiles } from "./manual.mjs"
 
 const run = (cmd, args, opts = {}) =>
@@ -109,6 +112,30 @@ function checkedOutAt(branch, root) {
   return ""
 }
 
+// ブランチの実際の親。パターン型の親は名前の ID で決まる（feature/blog/api → develop/blog）。origin にあるものを正とする
+function parentOf(entry, branch) {
+  if (!entry.nested) return entry.parent
+  const candidates = parentCandidates(cfg, entry, branch)
+  if (!candidates.length) die(nestedNameRule(entry))
+  const found = candidates.filter(c => {
+    const r = spawnSync(
+      "git",
+      ["ls-remote", "--exit-code", "--heads", "origin", `refs/heads/${c}`],
+      { cwd: gitRoot(), encoding: "utf8" },
+    )
+    if (r.status !== 0 && r.status !== 2)
+      die(`cannot reach origin to look up ${c}; ${(r.stderr || "").trim()}`)
+    return r.status === 0
+  })
+  if (found.length > 1)
+    die(`ambiguous parent for ${branch}: ${found.join(", ")} both exist`)
+  if (!found.length)
+    die(
+      `no parent for ${branch} on origin; start ${candidates.join(" or ")} first`,
+    )
+  return found[0]
+}
+
 // 作業場所を用意する: ブランチがあれば開き（再開）、なければ親から新規に切る。出力は created / resumed
 function start(args) {
   const root = gitRoot()
@@ -120,7 +147,7 @@ function start(args) {
   if (!name) die("usage: bmw start <name|branch>")
   const branch = branchNameOf(name)
   const entry = resolveBranch(cfg, branch)
-  if (entry.protected)
+  if (entry.protected && !entry.pattern)
     die(
       `${branch} is protected; start a branch cut from it (${
         Object.values(cfg.branches)
@@ -182,12 +209,12 @@ function start(args) {
   if (existsSync(dir)) die(`already exists: ${dir}`)
   const local = ok(["rev-parse", "--verify", "-q", `refs/heads/${branch}`])
   // 親の参照: origin の最新を優先し、取れなければローカルの親（警告する）
-  const parentRef = () => {
-    if (ok(["fetch", "origin", entry.parent])) return `origin/${entry.parent}`
+  const parentRef = parent => {
+    if (ok(["fetch", "origin", parent])) return `origin/${parent}`
     console.error(
-      `warning: failed to fetch origin/${entry.parent}; using local ${entry.parent}`,
+      `warning: failed to fetch origin/${parent}; using local ${parent}`,
     )
-    return entry.parent
+    return parent
   }
   let state
   if (remote) {
@@ -205,9 +232,10 @@ function start(args) {
     state = "resumed"
   } else {
     // リモートに無い: 親の最新 HEAD から作る。親のない固定名は作れない
-    if (!entry.pattern || !entry.parent)
+    if (!entry.pattern)
       die(`branch ${branch} does not exist and cannot be created (no parent)`)
-    const base = parentRef()
+    const parent = parentOf(entry, branch)
+    const base = parentRef(parent)
     if (local) {
       // 親に無い独自コミットを持つローカルは未 push の作業とみなして止める。無ければ残骸なので消して作り直す
       const own = Number(
@@ -215,12 +243,15 @@ function start(args) {
       )
       if (own > 0)
         die(
-          `local ${branch} has ${own} commit(s) not in ${entry.parent} and origin has no ${branch}; push it (git push -u origin ${branch}) or delete it (git branch -D ${branch}) first`,
+          `local ${branch} has ${own} commit(s) not in ${parent} and origin has no ${branch}; push it (git push -u origin ${branch}) or delete it (git branch -D ${branch}) first`,
         )
       run("git", ["branch", "-D", branch], { cwd: root })
     }
     run("git", ["worktree", "add", "-b", branch, dir, base], { cwd: root })
-    state = `created from ${entry.parent}`
+    // 保護されたパターン（develop/* など）は直接 commit しないので、子を切れるようにすぐ push する
+    if (entry.protected)
+      run("git", ["push", "-u", "origin", branch], { cwd: dir })
+    state = `created from ${parent}`
   }
   console.error(
     `${state === "resumed" ? "resumed" : "created"}: ${branch}${state === "resumed" ? "" : ` (${state.slice(8)})`}`,
@@ -228,6 +259,48 @@ function start(args) {
   const copied = copyIgnored(dir)
   if (copied.length) console.error(`copied ignored: ${copied.join(", ")}`)
   console.log(dir)
+}
+
+// 宛先（target）ごとに PR を1つ用意する。同じ比較元・比較先の PR が既にあればそのまま使う（push したコミットは PR に反映される）。
+// 宛先に無いコミットが1つも無ければ PR は作れないので飛ばす。途中で失敗しても、再実行すれば残りを作れる
+function openPrs(targets, branch, cwd) {
+  for (const base of targets) {
+    console.error(`base: ${base}`)
+    const existing = run(
+      "gh",
+      [
+        "pr",
+        "list",
+        "--head",
+        branch,
+        "--base",
+        base,
+        "--json",
+        "url",
+        "--jq",
+        ".[0].url",
+      ],
+      { cwd },
+    )
+    if (existing) {
+      console.log(existing)
+      continue
+    }
+    run("git", ["fetch", "origin", base], { cwd, stdio: "pipe" })
+    if (
+      run("git", ["rev-list", "--count", `origin/${base}..HEAD`], { cwd }) ===
+      "0"
+    )
+      console.error(`skipped: no commits to merge into ${base}`)
+    else
+      console.log(
+        run(
+          "gh",
+          ["pr", "create", "--base", base, "--head", branch, "--fill"],
+          { cwd },
+        ),
+      )
+  }
 }
 
 // 取り込む: 居るブランチの設定に従う。PR は required なら必ず、optional は --pr のときだけ、none は作らない（push のみ）
@@ -244,7 +317,8 @@ function finish(args) {
     die(
       `branch ${branch} matches no entry of branches (${Object.keys(cfg.branches).join(", ")})`,
     )
-  if (entry.protected) die(`${branch} is protected; there is nothing to finish`)
+  if (entry.protected && !entry.pattern)
+    die(`${branch} is protected; there is nothing to finish`)
   if (flags.has("--pr") && flags.has("--no-pr"))
     die("--pr and --no-pr conflict")
   if (flags.has("--no-pr") && entry.pr === "required")
@@ -253,38 +327,17 @@ function finish(args) {
     die(`${entry.key} does not create PRs (pr: none)`)
   const doPr =
     entry.pr === "required" || (entry.pr === "optional" && flags.has("--pr"))
-  if (doPr && !entry.parent)
+  const targets = !doPr
+    ? []
+    : entry.nested
+      ? [parentOf(entry, branch)]
+      : entry.target
+  if (doPr && !targets.length)
     die(`${entry.key} has no parent to open a PR against`)
   if (run("git", ["status", "--porcelain"], { cwd })) die("uncommitted changes")
   run("git", ["push", "-u", "origin", branch], { cwd })
-  if (doPr) {
-    // PR の宛先は親。同じ比較元・比較先のPRが既にあれば再利用（再試行できるように）
-    console.error(`base: ${entry.parent}`)
-    const existing = run(
-      "gh",
-      [
-        "pr",
-        "list",
-        "--head",
-        branch,
-        "--base",
-        entry.parent,
-        "--json",
-        "url",
-        "--jq",
-        ".[0].url",
-      ],
-      { cwd },
-    )
-    console.log(
-      existing ||
-        run(
-          "gh",
-          ["pr", "create", "--base", entry.parent, "--head", branch, "--fill"],
-          { cwd },
-        ),
-    )
-  } else console.error(`pushed: ${branch} (no PR)`)
+  if (doPr) openPrs(targets, branch, cwd)
+  else console.error(`pushed: ${branch} (no PR)`)
   // .worktree 配下の作業場所だけ片付ける（メインの作業コピーや他の場所は残す）。
   // 片付けた場合は、push 済み（origin と同じ位置）のローカルブランチも消す。再開は常にリモートから行う
   const rel = path.relative(path.join(root, ".worktree"), cwd)
@@ -365,9 +418,36 @@ function hook() {
   )
 }
 
+// エージェント向け SKILL。クライアントごとにシェルの作業フォルダの扱いが違うため文面を分け、それぞれが読む場所へ置く
+const SKILLS = [
+  {
+    src: "skills/claude/SKILL.md",
+    dest: ".claude/skills/bmw-workflow/SKILL.md",
+  },
+  {
+    src: "skills/codex/SKILL.md",
+    dest: ".agents/skills/bmw-workflow/SKILL.md",
+  },
+]
+
 // 導入先リポジトリへスクリプトを配備し、Claude Code / Codex の設定にフックを追加する（既存設定は保持）
-// 使い方: bmw install [導入先リポジトリ]（省略時は現在のリポジトリ）
-function install(target) {
+// 使い方: bmw install [導入先リポジトリ] [--template <雛形>] [--no-allow-finish]（導入先は省略時、現在のリポジトリ）
+function install(args) {
+  // 引数の誤りは、何も書き込む前に止める
+  let target
+  let template = null
+  let allowFinish = true
+  const names = Object.keys(TEMPLATES).join(", ")
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--template") {
+      template = args[++i]
+      if (!template || !Object.hasOwn(TEMPLATES, template))
+        die(`--template must be one of ${names}`)
+    } else if (args[i] === "--no-allow-finish") allowFinish = false
+    else if (args[i].startsWith("--") || target)
+      die(`unknown argument: ${args[i]}`)
+    else target = args[i]
+  }
   const root = target
     ? run("git", ["rev-parse", "--show-toplevel"], {
         cwd: path.resolve(target),
@@ -378,17 +458,41 @@ function install(target) {
   mkdirSync(dest, { recursive: true })
   if (realpathSync(srcDir) !== realpathSync(dest)) {
     for (const f of SCRIPTS) cpSync(path.join(srcDir, f), path.join(dest, f))
+    // SKILL はスクリプトと同じく配布物なので、更新のたびに上書きする
+    for (const s of SKILLS) {
+      const out = path.join(root, s.dest)
+      mkdirSync(path.dirname(out), { recursive: true })
+      cpSync(path.join(srcDir, s.src), out)
+      console.log(`${s.dest}: deployed`)
+    }
   } else {
     console.error(
-      "note: running from the deployed copy; scripts were not updated. To update, run: npx -y github:nekono-dev/branch-manage-workflow install",
+      "note: running from the deployed copy; scripts and skills were not updated. To update, run: npx -y github:nekono-dev/branch-manage-workflow install",
     )
   }
   console.log(`${DIR}/: ${SCRIPTS.join(", ")} deployed`)
   const cfgFile = path.join(dest, "config.json")
   if (!existsSync(cfgFile)) {
-    writeFileSync(cfgFile, JSON.stringify(INITIAL_CONFIG, null, 2) + "\n")
-    console.log(`${DIR}/config.json: created (edit branches, default)`)
-  } else console.log(`${DIR}/config.json: kept`)
+    const name = template ?? DEFAULT_TEMPLATE
+    writeFileSync(cfgFile, JSON.stringify(TEMPLATES[name], null, 2) + "\n")
+    console.log(`${DIR}/config.json: created (template: ${name})`)
+    // 雛形の固定名（develop など）がまだ無いと start できないので、作り方を案内する
+    for (const [key, v] of Object.entries(TEMPLATES[name].branches)) {
+      if (key.includes("*") || !v.parent) continue
+      const exists = [`refs/heads/${key}`, `refs/remotes/origin/${key}`].some(
+        ref =>
+          spawnSync("git", ["rev-parse", "--verify", "-q", ref], { cwd: root })
+            .status === 0,
+      )
+      if (!exists)
+        console.error(
+          `note: branch ${key} does not exist; after committing these files to ${v.parent}, run: git branch ${key} ${v.parent} && git push -u origin ${key}`,
+        )
+    }
+  } else
+    console.log(
+      `${DIR}/config.json: kept${template ? " (--template ignored; config.json already exists)" : ""}`,
+    )
   // 配備先の設定からマニュアルを生成する（install と更新のたびに最新にする）。
   // 英語版の出力先は設定の manualFile（既定 docs/branch-rule.md）、日本語版は同じ場所の _ja 付き。互いに切り替えリンクを持つ
   let files = manualFiles(DEFAULT_MANUAL_FILE)
@@ -407,6 +511,26 @@ function install(target) {
   } catch (e) {
     console.log(`${files.en}, ${files.ja}: skipped (${e.message})`)
   }
+  // 作業用 worktree の置き場（.worktree/）を git の管理対象外にする。既に書いてあれば何もしない
+  const giFile = path.join(root, ".gitignore")
+  const giText = existsSync(giFile) ? readFileSync(giFile, "utf8") : ""
+  if (
+    giText
+      .split(/\r?\n/)
+      .some(l =>
+        [".worktree", ".worktree/", "/.worktree", "/.worktree/"].includes(
+          l.trim(),
+        ),
+      )
+  ) {
+    console.log(".gitignore: kept (.worktree/ already ignored)")
+  } else {
+    writeFileSync(
+      giFile,
+      `${giText}${giText && !giText.endsWith("\n") ? "\n" : ""}.worktree/\n`,
+    )
+    console.log(".gitignore: added .worktree/")
+  }
   // worktree でも、どのクライアントでも同じ形で解決できるよう git からルートを引く
   // node が無い環境ではフックが静かに無効化されないよう、終了コード 2（ブロック）で理由を出して止める
   const command = `command -v node >/dev/null 2>&1 || { echo "node not found: bmw hook disabled" >&2; exit 2; }; node "$(git rev-parse --show-toplevel)/${DIR}/bmw.mjs" hook`
@@ -417,6 +541,19 @@ function install(target) {
       console.log(`${f}: skipped (${e.message})`)
     }
   }
+  // Claude Code の自動判定に finish（push と PR 作成）が止められないよう、許可ルールを足す
+  if (!allowFinish)
+    console.log(
+      ".claude/settings.json permissions: skipped (--no-allow-finish)",
+    )
+  else
+    try {
+      console.log(
+        `.claude/settings.json permissions: ${addPermission(path.join(root, ".claude/settings.json"), `Bash(node ${DIR}/bmw.mjs finish:*)`)}`,
+      )
+    } catch (e) {
+      console.log(`.claude/settings.json permissions: skipped (${e.message})`)
+    }
   try {
     run("gh", ["--version"], { stdio: "pipe" })
   } catch {
@@ -425,7 +562,7 @@ function install(target) {
     )
   }
   console.error(
-    `note: commit ${DIR}/ and the hook settings so worktrees contain them. Codex requires trusting the hook manually.`,
+    `note: commit ${DIR}/, the hook settings and the skills so worktrees contain them. Codex requires trusting the hook manually.`,
   )
 }
 
@@ -464,10 +601,10 @@ function manualCmd(args) {
     )
 }
 
-const [cmd, arg] = process.argv.slice(2)
+const [cmd] = process.argv.slice(2)
 if (cmd === "start") start(process.argv.slice(3))
 else if (cmd === "finish") finish(process.argv.slice(3))
 else if (cmd === "hook") hook()
-else if (cmd === "install") install(arg)
+else if (cmd === "install") install(process.argv.slice(3))
 else if (cmd === "manual") manualCmd(process.argv.slice(3))
 else die("usage: bmw <start|finish|hook|install|manual> [name] [--pr|--no-pr]")

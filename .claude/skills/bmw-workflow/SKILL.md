@@ -1,0 +1,45 @@
+---
+name: bmw-workflow
+description: Use before changing files in this repo, and for commit, push, or PR requests. Run finish as soon as the work is done, without being asked.
+---
+# bmw workflow
+Make branch changes in a dedicated worktree.
+Flow: start → edit and commit → finish. **A task is not done until `finish` has run.**
+Command: `node .branch-manage-workflow/bmw.mjs` (no `bmw` on PATH). For this work use only `start` and `finish`. Skip for read-only tasks.
+
+## 1. Start (from the original checkout)
+`node .branch-manage-workflow/bmw.mjs start <branch>`
+- Read `.branch-manage-workflow/config.json` first. `<branch>` must match a key in `branches` (e.g. `feature/<topic>` for `feature/*`).
+- If the key's `parent` is a pattern (e.g. `develop/*`), name the branch `<prefix><id>/<topic>`, where `<id>` is the `*` part of the parent, any string (`feature/blog/api` is cut from `develop/blog` or `hotfix/blog`). If that parent does not exist, `start` it first (this also pushes it).
+- Never commit on a `protected` branch. Run `finish` on a protected pattern branch (`develop/<id>`) only when the user asks to open its PR.
+- The last output line is the worktree path.
+- If `start` fails, never edit the original checkout instead. Fix the cause or stop and report.
+- Run `cd <path>` once, as a standalone Bash call. It carries over to later calls.
+- Read and edit files by absolute paths under that path.
+- `cd <path> && git ...` and `git -C <path> ...` can be blocked.
+- Subagents do not keep `cd`: commit and finish yourself. Give subagents absolute worktree paths.
+- `node_modules` is not copied; install dependencies if needed.
+
+## 2. Work
+Test and commit in the worktree. No child branches.
+
+## 3. Finish (immediately when the work is done)
+Once the requested change is complete and verified, run `finish` **before ending your reply**. Do not wait for the user to say they are done, and do not ask for permission.
+1. Commit everything (`finish` fails on uncommitted changes).
+2. `cd <original checkout>` as a standalone Bash call.
+3. `node .branch-manage-workflow/bmw.mjs finish <branch>`
+4. Report every PR URL (or the pushed branch if there is no PR).
+
+`finish` pushes, opens the PR if required, and removes the worktree. Do not run `git push`, `gh pr create`, or `git worktree remove` yourself.
+Add `--pr` when a PR is optional and wanted.
+If `start` returned a path outside `.worktree/`, run `finish` with no name inside it.
+
+Skip `finish` only if the work is incomplete (failing tests, need the user's answer) or the user asked to keep it open. Say why.
+
+## After finish
+- Follow-ups or review fixes: `start` the same branch again, then `finish` again.
+- If its PRs are already merged, use a new branch name.
+- bmw does not merge; leave merging to the user.
+
+## If blocked
+On `blocked:`, do not retry variants; follow the steps above. To only catch up a protected branch: `git pull --ff-only`.

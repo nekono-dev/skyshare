@@ -38,6 +38,19 @@ export function addHook(file, command, matcher = "Bash") {
   return "added"
 }
 
+/** permissions.allow に許可ルールを追加する（既存のルールは保持）。戻り値: "added" | "unchanged" */
+export function addPermission(file, rule) {
+  const conf = readJson(file)
+  conf.permissions ??= {}
+  const allow = (conf.permissions.allow ??= [])
+  if (!Array.isArray(allow))
+    throw new Error(`permissions.allow is not an array, not modified: ${file}`)
+  if (allow.includes(rule)) return "unchanged"
+  allow.push(rule)
+  write(file, conf)
+  return "added"
+}
+
 function write(file, conf) {
   mkdirSync(path.dirname(file), { recursive: true })
   writeFileSync(file, JSON.stringify(conf, null, 2) + "\n")
