@@ -60,3 +60,5 @@ _legacy/**/.env.test.*
 !/.cc-sdd-bootstrap/settings.json
 !/.cc-sdd-bootstrap/install.mjs
 !/.cc-sdd-bootstrap/require-cc-sdd-agent.mjs
+# branch-manage-workflow が作る作業ブランチの worktree
+.worktree/

@@ -5,9 +5,9 @@
 Astro（SSR）を Cloudflare Workers で動かす。画面は Astro のページと React の島（`client:load`）で作り、利用者向けの API は `src/pages/v2/` の Astro エンドポイント（`APIRoute`）として実装する。Workers の定期実行（`scheduled`）は `src/worker.ts` で受け、予約投稿とアンケートの日次集計を行う。日次処理は結果と目録の記録を確認した後に回答を削除する。
 
 - 永続化: D1（`migrations/`）と R2（用途ごとにバケットを分ける。下の「R2 バケットの使い方」）。外部: Bluesky、OGP 抽出サービス、旧バックエンド（pageDB）、GitHub API（Issue 作成）。フィードバックの送信間隔は Workers の Rate Limiter（アカウントの DID がキー）で制限する。
-- 設定と秘密: 非秘密の値は `config/<名前>.json`（`develop`・`production`・`e2e`。雛形は `*.example.json`）に置き、`scripts/config/render-wrangler.mjs` が `config/wrangler.template.jsonc` から `wrangler.jsonc` を生成する（生成物と `config/*.json` は gitignore 対象。手で編集しない）。秘密は `.dev.vars` と Worker のシークレットに置く（`scripts/secrets/`）。
+- 設定と秘密: 非秘密の値は `config/<名前>.json`（`develop`・`production`・`e2e`。雛形は `*.example.json`）に置き、`scripts/config/render-wrangler.mjs` が `config/wrangler.template.jsonc` から `wrangler.jsonc` を生成する（生成物と `config/*.json` は gitignore 対象。手で編集しない）。秘密は `.dev.vars` と Worker のシークレットに置く（`scripts/secrets/`）。wrangler を呼ぶ道具（`sync:github`・`ensure-worker-secrets`・`test:live`、`deploy`・`prev`・`dev:build`）は、`scripts/lib/dev-vars.mjs` が `.dev.vars` の Cloudflare 認証情報を、環境変数が未設定の名前だけ補う（シェルの環境変数が先。npm スクリプトからは `scripts/dev/with-dev-vars.mjs` 経由）。`npm run survey` は独自の決まりがあるため対象外。
 - 配備: GitHub Actions（`.github/workflows/`）がビルドと `wrangler deploy` を行い、必須の値が欠けると止める。develop の Worker・D1・R2 は名前の末尾に `-develop` を付ける（手順は `docs/DEVELOP.md`）。
-- アンケート: 日次処理が集計を R2 に書き、ビルド時に `src/pages/surveys/[...slug].astro` が結果を静的ページにする（ログインページのリンクとの照合は `scripts/build/check-survey-results-links.mjs`）。運用者は `npm run survey`（`hack/survey-cli/`）で、環境ごとの設定（GitHub Environments の変数 `SURVEY_CONFIG`）を操作する。環境は `--env` で必ず指定する。Claude からは `survey-run` の skill 経由で使い、`npm run survey:*` は許可済み。
+- アンケート: 日次処理が集計を R2 に書き、ビルド時に `src/pages/surveys/[...slug].astro` が結果を静的ページにする（ログインページのリンクとの照合は `scripts/build/check-survey-results-links.mjs`）。運用者は（手順は `docs/survey-operation.md`）`npm run survey`（`hack/survey-cli/`）で、環境ごとの設定（GitHub Environments の変数 `SURVEY_CONFIG`）を操作する。環境は `--env` で必ず指定する。Claude からは `survey-run` の skill 経由で使い、`npm run survey:*` は許可済み。
 - 生成物: `scripts/build/build-openapi-document.ts` が OpenAPI を作り、`orval` が `src/client/openapi/` を作る（手で編集しない）。
 - アクセス解析（任意）: `PUBLIC_GA_MEASUREMENT_ID` を設定したときだけタグを出す。
 
@@ -56,11 +56,11 @@ R2（Cloudflare のオブジェクトストレージ）を使うときの、プ�
 - spec は機能の開発に紐づくものだけに使う。文書・コメント・ディレクトリ構造の見直しのような機能に直結しない改修は、spec にせずその場で直す。spec の規則として強制するのは「spec に書いたものが存在する」こと（spec → 実装）だけで、「すべてのコードが spec に現れる」こと（実装 → spec）は求めない。
 - v2 は未公開のため、差分の小ささや後方互換の包みより、名前と設計の一貫性を優先する。ただし外部へ公開している API の関数・型の署名は、他者が使うため壊さない（呼び出し側に影響する変更は確認する）。
 - 決定は `.kiro/`（spec の brief・steering）に記録する。`docs/` は人間向けの文章（`DEVELOP.md` など）だけに使い、AI 向けの規則や `.kiro/` へのリンクは置かない。AI の作業記録（自動メモリ）は使わず、すべてリポジトリに置く。
-- 作業は `dev/*`、取り込み先は `develop`、本番は `release/**`（規則は `docs/DEVELOP.md` の 5 章）。develop に取り込む圧縮コミットの題は 1 行にする（本文なし）。
+- 作業は `dev/*`、取り込み先は `develop`、本番は `release/**`（規則は `docs/DEVELOP.md` の 5 章）。ブランチの作成と取り込みは `.branch-manage-workflow/`（`node .branch-manage-workflow/bmw.mjs start|finish`、設定は `config.json`）で行い、作業ブランチの worktree は `.worktree/` 配下に作られる。develop に取り込む圧縮コミットの題は 1 行にする（本文なし）。
 - 整形は pre-commit フックがリポジトリ全体に行う（`build:prepare` は整形しない）。
 - spec のレビューのゲート（独立サブエージェント・機械検査・spec 間の整合）は省略しない。詳細設計へのこだわりは、要件とアーキテクチャに齟齬がなければ求めない。
 
 ---
 
 _Document standards and patterns, not every dependency._
-_updated_at: 2026-12-07（要点だけに圧縮）_
+_updated_at: 2026-12-12（dev-vars 補完・branch-manage-workflow・survey-operation を反映）_
