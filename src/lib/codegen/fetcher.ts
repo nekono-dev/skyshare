@@ -1,3 +1,6 @@
+/**
+ * OpenAPI クライアントの URL とレスポンスを、接続先ごとの契約に合わせて処理する。
+ */
 import { extractorApi } from "@/vars"
 import { v1Endpoint } from "@/env"
 
@@ -8,8 +11,7 @@ import { v1Endpoint } from "@/env"
  * - openapi 上のパスは本アプリ自身のルーティング（`trailingSlash: "always"`）に
  *   合わせて末尾スラッシュ付きで定義しているが、転送先の外部サービス
  *   （legacy backend / OGP 抽出サービス）はこの設定と無関係であり、
- *   末尾スラッシュ付きのパスを受け取る保証がない。転送直前に取り除くことで、
- *   外部サービスへのリクエスト形状を変更前と同じに保つ。
+ *   末尾スラッシュ付きのパスを受け取る保証がないため、転送直前に取り除く。
  */
 const stripPathTrailingSlash = (path: string): string => {
     const queryIndex = path.indexOf("?")
@@ -67,7 +69,7 @@ const stripPathTrailingSlash = (path: string): string => {
  * - 出力: `extractorApi` を先頭に付与したリクエスト結果
  * - 入力: `url="/v1/page/0/did:plc:abc@3lxyz"`
  * - 出力: `${v1Endpoint}/page/0/did:plc:abc@3lxyz` へのリクエスト結果
- * - 入力: `url="/v2/bsky/images?cid=bafkre..."`
+ * - 入力: `url="/v2/bsky/images?cid=bafkre..."`（応答が `image/*`）
  * - 出力: `data` が画像 `Blob` であるリクエスト結果
  */
 export const customFetcher = async <T>(
@@ -81,9 +83,13 @@ export const customFetcher = async <T>(
     }
     const res = await fetch(url, options)
 
-    if (url.startsWith("/v2/bsky/images")) {
-        // 画像バイナリを Blob のまま返す（base64/JSON化はメモリ・CPUコストが増えるだけで
-        // メリットが無いため行わない）。
+    // 画像の応答は、バイナリを Blob のまま返す（base64/JSON化はメモリ・CPUコストが増えるだけで
+    // メリットが無いため行わない）。PDS の画像は上流の content-type が画像と限らないため URL で、
+    // 予約の画像の取得はエラーの応答が JSON のため content-type で判定する。
+    if (
+        url.startsWith("/v2/bsky/images") ||
+        (res.headers.get("content-type") ?? "").startsWith("image/")
+    ) {
         return {
             data: await res.blob(),
             status: res.status,

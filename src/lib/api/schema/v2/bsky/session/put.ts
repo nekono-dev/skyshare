@@ -1,11 +1,10 @@
 /**
  * PUT /v2/bsky/session/ — アクティブセッションを、プールされたアカウントのセッションで上書きする(アカウント切り替え)。
  *
- * バリデーションとOpenAPIドキュメント生成の両方から参照される単一の真実の源。
  */
 import { z } from "zod/v4"
 import type { ZodOpenApiOperationObject } from "zod-openapi"
-import * as Common from "../../../common"
+import * as Common from "@/lib/api/schema/common"
 
 export const RequestBodySchema = z.object({ did: z.string() }).strict()
 export type RequestBodyType = z.infer<typeof RequestBodySchema>

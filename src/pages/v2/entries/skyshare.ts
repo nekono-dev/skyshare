@@ -1,28 +1,20 @@
+/**
+ * Skyshare v2 entries/skyshare API。自分の `dev.nekono.skyshare.entry` レコードを一覧取得する、entry 中心の API。
+ *
+ * - 各 entry に、紐づく Bluesky 投稿（source）が削除済みで存在しないかを `orphaned` として付け、絞り込まず常に全件を返す。
+ * - Cloudflare Workers 環境で動作するため、Node.js 固有 API は使用しない。
+ */
 import type { APIRoute } from "astro"
 
-import { AtpAgent } from "@atproto/api"
-import {
-    errorResponseFromStatus,
-    resolveXrpcStatus,
-} from "@/lib/api/response.js"
+import { Agent } from "@atproto/api"
+import { resolveXrpcStatus } from "@/lib/api/response"
+import { errorResponseFromStatus } from "@/util/http"
 import { parseLimit } from "@/util/http"
 import { ENTRY_COLLECTION } from "@/lib/atproto/nsid"
 import {
     normalizeTimelineEntry,
     type TimelineSkyshareEntry,
-} from "@/lib/entry/posts"
-
-/**
- * Skyshare v2 entries/skyshare API。
- *
- * 責務と処理概要:
- * - 自分の `dev.nekono.skyshare.entry` レコードを一覧取得する、entry 中心の API。
- * - 各entryについて、紐づく Bluesky 投稿（source）が既に削除され存在しないかどうかを
- *   `orphaned` フラグとして付与して返す。絞り込みは行わず、常に全件を返す。
- *
- * 実装上の制約:
- * - Cloudflare Workers 環境で動作するため、Node.js 固有 API は使用しない。
- */
+} from "@/lib/timeline/posts"
 
 /**
  * `app.bsky.feed.getPosts` の `uris` に一度に渡せる最大件数。
@@ -38,7 +30,7 @@ const GET_POSTS_BATCH_SIZE = 25
  *   `posts[].uri` の集合に含まれない URI が「孤立（source投稿が削除済み）」と判定できる。
  *
  * Input:
- * - `agent`: 認証済み AtpAgent
+ * - `agent`: 認証済み Agent
  * - `sourceUris`: 生存確認したい Bluesky 投稿の AT URI 配列
  *
  * Output:
@@ -49,7 +41,7 @@ const GET_POSTS_BATCH_SIZE = 25
  * - 出力: `Set(["at://did/app.bsky.feed.post/a"])`
  */
 const fetchAliveSourceUris = async (
-    agent: AtpAgent,
+    agent: Agent,
     sourceUris: string[],
 ): Promise<Set<string>> => {
     const alive = new Set<string>()
@@ -77,7 +69,7 @@ const fetchAliveSourceUris = async (
  *   生存していないものに `orphaned: true` を付与する（絞り込みは行わない）。
  *
  * Input:
- * - `agent`: 認証済み AtpAgent
+ * - `agent`: 認証済み Agent
  * - `did`: 対象 repo DID（自分自身）
  * - `limit`: 呼び出し元が要求する件数
  * - `cursor`: ページング開始位置（未指定可）
@@ -87,7 +79,7 @@ const fetchAliveSourceUris = async (
  * - `cursor`: 次ページ用 cursor（存在する場合のみ）
  */
 const fetchSkyshareEntries = async (
-    agent: AtpAgent,
+    agent: Agent,
     did: string,
     limit: number,
     cursor: string | undefined,

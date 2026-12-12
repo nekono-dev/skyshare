@@ -1,13 +1,15 @@
 /** 投稿・タイムライン関連の文言（英語）。キー集合・スロット名は日本語辞書と一致させる。 */
-import type { MessageEntries } from "../../translate"
+import type { MessageEntries } from "../../messageEntries"
 
 export const post = {
     "post.guestUnavailable": "Not available in guest mode",
     "post.guestNotice":
-        "This is guest mode, which doesn't require logging in. Posting to Bluesky is skipped, but you can try the popup, the share sheet, and the post buttons for X, Taittsuu, and Mastodon by pressing the post button.",
+        "This is guest mode, which doesn't require logging in. Posting to Bluesky is skipped, but you can try the popup, the share sheet, and the post buttons for X, Taittsuu, Mastodon, and Misskey by pressing the post button.",
     "post.launcher.new": "New post",
 
     "post.card.openBluesky": "Open in Bluesky",
+    "post.quote.open": "Open the quoted post in Bluesky",
+    "post.quote.unavailable": "The quoted post is unavailable",
     "post.card.webShare": "Share with the Web Share API",
     "post.card.openEntry": "Open Entry",
     "post.card.creatingEntry": "Creating Entry...",
@@ -25,7 +27,6 @@ export const post = {
     "post.entryActions.deletePost": "Delete post",
     "post.entryActions.creating": "Creating…",
     "post.entryActions.create": "Create Skyshare Entry",
-    "post.entryActions.notEligible": "Not eligible for a Skyshare link",
     "post.stats.aria": "Reactions on Bluesky",
     "post.stats.like": "Likes",
     "post.stats.repost": "Reposts",
@@ -56,10 +57,12 @@ export const post = {
     "post.autoPopupTarget.x": "X",
     "post.autoPopupTarget.taittsuu": "Taittsuu",
     "post.autoPopupTarget.mastodon": "Mastodon",
+    "post.autoPopupTarget.misskey": "Misskey",
     "post.shareDialog.aria": "Choose where to share",
     "post.shareDialog.x": "Post to X",
     "post.shareDialog.taittsuu": "Post to Taittsuu",
     "post.shareDialog.mastodon": "Post to Mastodon",
+    "post.shareDialog.misskey": "Post to Misskey",
 
     "post.gate.title": "Reply and quote settings",
     "post.gate.mentioned": "People you mention",
@@ -90,16 +93,19 @@ export const post = {
     "post.composer.sending": "Sending…",
     "post.composer.guestProcessing": "Processing…",
     "post.composer.loadingDrafts": "Loading drafts...",
-    "post.composer.draftListTitle": "Drafts",
+    "post.composer.draftListTitle": "Drafts & scheduled",
     "post.composer.formAria": "Post form",
     "post.composer.posting": "Posting...",
-    "post.composer.drafts": "Drafts",
+    "post.composer.drafts": "Drafts & scheduled",
+    "post.composer.draftsTab": "Drafts",
+    "post.composer.schedulesTab": "Scheduled",
     "post.composer.guestSubmitNotice":
         "In guest mode, posting to Bluesky is skipped",
     "post.composer.submitAll": "Post all",
     "post.composer.submit": "Post",
     "post.composer.popupInstead": "Open a popup {popup} instead of {share}",
     "post.composer.manualImageAttach": "Attach images manually (no URL)",
+    "post.composer.linkCardPriority": "Prefer the Skyshare link card",
     "post.composer.counterLabel.taittsuu": "Taittsuu",
     "post.composer.truncateIntentText": "Truncate long text when sharing",
     "post.composer.moreOptions": "More options",
@@ -115,6 +121,7 @@ export const post = {
         "Skipped posting to Bluesky because this is guest mode",
     "post.share.service.taittsuu": "Taittsuu",
     "post.share.service.mastodon": "Mastodon",
+    "post.share.service.misskey": "Misskey",
     "post.share.service.x": "x.com",
     "post.share.chooseTarget": "{result}. Choose where to share.",
     "post.share.popupOpened": "{result}. Opened the {service} post screen.",

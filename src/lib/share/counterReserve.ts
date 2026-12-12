@@ -6,9 +6,9 @@
  *   宛先SNSで何文字ぶんに換算されるかを求め、カウンタ単位で返す。
  * - 自動ポップアップ先の設定から、表示すべきカウンタ（X / タイッツー）を決める。
  */
-import type { AutoPopupTarget } from "@/lib/settings/shareSettings"
-import { buildIntentSuffix } from "@/util/share/intent"
-import { resolveIntentMeasure } from "@/util/share/intentLength"
+import type { AutoPopupTarget } from "@/lib/share/autoPopupTarget"
+import { buildIntentSuffix } from "./intent"
+import { halfUnitLength, resolveIntentMeasure } from "./intentLength"
 
 /** 字数カウンタを持つ共有先 */
 export type CounterTarget = "x" | "taittsuu"
@@ -17,8 +17,8 @@ export type CounterTarget = "x" | "taittsuu"
  * 表示すべき共有先カウンタを決める。
  *
  * 処理の趣旨:
- * - WebShareAPI利用時は共有先を特定できないため、従来どおりXのみとする。
- * - ポップアップ利用時は自動ポップアップ先に従う。Mastodonは字数制限が緩いため無し、
+ * - WebShareAPI利用時は共有先を特定できないため、Xのみとする。
+ * - ポップアップ利用時は自動ポップアップ先に従う。Mastodon・Misskeyは字数制限が緩いため無し、
  *   「投稿時に選択する」はXとタイッツーの両方を出す。
  *
  * Input:
@@ -43,6 +43,7 @@ export const resolveCounterTargets = (
         case "taittsuu":
             return ["taittsuu"]
         case "mastodon":
+        case "misskey":
             return []
         case "ask":
             return ["x", "taittsuu"]
@@ -78,5 +79,5 @@ export const resolveCounterReserve = (params: {
     const { target, body, entryUrl, linkCardUrl } = params
     const suffix = buildIntentSuffix(body.trim(), entryUrl ?? "", linkCardUrl)
     if (suffix.length === 0) return 0
-    return Math.ceil(resolveIntentMeasure(target)(`\n${suffix}`) / 2)
+    return halfUnitLength(resolveIntentMeasure(target), `\n${suffix}`)
 }

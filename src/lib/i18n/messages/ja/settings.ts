@@ -1,9 +1,10 @@
 /**
  * 設定画面の文言（日本語）。
- * `{share}`/`{popup}`/`{taittsuu}`/`{mastodon}` は `renderSlots` が差し込むアイコン要素のスロット。
+ * `{share}`/`{popup}`/`{taittsuu}`/`{mastodon}`/`{misskey}` は `renderSlots` が差し込むアイコン要素のスロット。
  */
 export const settings = {
     "settings.helpLink": "困った時のヘルプはこちら。",
+    "settings.feedbackLink": "不具合の報告・新機能の提案はこちら。",
     "settings.display.title": "表示",
     "settings.theme.label": "表示テーマ",
     "settings.theme.system": "システム設定に従う",
@@ -11,16 +12,23 @@ export const settings = {
     "settings.theme.dark": "ダーク",
     "settings.locale.label": "表示言語",
     "settings.locale.system": "システム設定に従う",
-    "settings.postForm.title": "投稿フォーム",
+    "settings.timelineHidden.label": "タイムラインを表示しない",
+    "settings.timelineHidden.description":
+        "オンにすると、投稿フォームのみを表示し、タイムラインの読み込みを省略します。",
+    "settings.post.title": "投稿",
+    "settings.crossPost.title": "クロスポスト",
     "settings.pinnedFormDisabled.label": "投稿フォームを固定表示しない",
     "settings.pinnedFormDisabled.description":
         "オンにすると、投稿フォームが画面上部に固定表示されなくなります。投稿フォームはサイドバーまたはフローティングの新規投稿ボタンを押して表示してください。",
     "settings.popupIntent.label": "{share}の代わりにポップアップを開く",
     "settings.popupIntent.description":
-        "オンにすると、投稿後の共有をWebshareAPI（{share}で表示できる共有メニュー ）を使わず、投稿インテントをポップアップ{popup}します。",
+        "{share}（共有メニュー）の代わりに{popup}（ポップアップ）を開きます。X等をアプリでなくブラウザで使ってる場合に設定してください。",
     "settings.manualImageAttach.label": "画像を自分で添付する",
     "settings.manualImageAttach.description":
-        "オンにすると、SkyshareのURLを発行しません。{share}を使用する場合は、共有先へ画像データを共有します。投稿インテント（ポップアップ{popup}） を使う場合は、対象SNSの投稿フォーム側で画像を設定してください。",
+        "オンにすると、SkyshareのURLを発行しません。投稿インテント（{popup}ポップアップ） を使う場合は、対象SNSの投稿フォーム側で画像を設定してください。",
+    "settings.linkCardPriority.label": "Skyshareのリンクカードを優先表示",
+    "settings.linkCardPriority.description":
+        "Skyshareのリンクカードを作成する場合に、他のサイトのリンクカードを除外します。",
     "settings.truncateIntentText.label": "長文を省略して共有する",
     "settings.truncateIntentText.description":
         "オンにすると、X・タイッツーへ共有する際に、140字に収まるよう本文を「...」で省略します。「画像を自分で添付する」がオンの間は使えません。",
@@ -30,7 +38,7 @@ export const settings = {
     "settings.mentionSuggest.label": "メンション候補を表示",
     "settings.mentionSuggest.description":
         "オンにすると、投稿本文で「@」を入力した際にメンション候補一覧を表示します。",
-    "settings.gate.title": "返信・引用のデフォルト設定",
+    "settings.gate.label": "返信・引用のデフォルト設定",
     "settings.gate.description":
         "新規投稿時の初期値として使われる、返信可能ユーザー・引用許可のデフォルト設定です。",
     "settings.gate.editButton": "返信・引用のデフォルト設定を編集",
@@ -43,5 +51,10 @@ export const settings = {
     "settings.mastodon.instance.description":
         "Mastodon への共有で使うインスタンスのドメインです。未設定の場合は mastodon.social を使います。",
     "settings.mastodon.domainError":
+        "ドメインの形式が正しくありません。スキーム（https://等）やパス（/以降）を含めず、ドメイン名のみを入力してください。",
+    "settings.misskey.instance.label": "Misskey{misskey}のインスタンス",
+    "settings.misskey.instance.description":
+        "Misskey への共有で使うインスタンスのドメインです。未設定の場合は misskey.io を使います。",
+    "settings.misskey.domainError":
         "ドメインの形式が正しくありません。スキーム（https://等）やパス（/以降）を含めず、ドメイン名のみを入力してください。",
 } as const

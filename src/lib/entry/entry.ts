@@ -1,15 +1,13 @@
 /**
- * Entry 関連ユーティリティ
+ * Skyshare Entry と Bluesky 投稿の URL・添付データを扱う共通機能を提供する。
  *
- * 責務:
- * - エントリ識別子の解析
- * - Blob/CID の抽出
- * - レコード内画像埋め込みの展開
- *
- * Cloudflare Workers 環境制約を遵守すること。
+ * - Cloudflare Workers 環境で動作する。
  */
 import { AppBskyFeedPost } from "@atproto/api"
-import { bskyCdnUrlgen } from "@/lib/entry/url"
+import { bskyCdnUrlgen, blobToCdnUrl, toCidString } from "@/lib/entry/url"
+
+// 互換のため、これらの関数は URL を扱うモジュールから再エクスポートする
+export { blobToCdnUrl, toCidString }
 import { parseEntryAtUri } from "@/lib/atproto/nsid"
 import { VIDEO_WATCH_BASE_URL } from "@/lib/video/postVideoLimits"
 
@@ -36,13 +34,10 @@ export type EntryLike = {
     createdAt?: string
 }
 
-export type SourceImage = {
-    url: string
-    alt: string
-    cid: string
-    /** 画像レコードの `aspectRatio`。未設定・不正値の場合は `undefined` */
-    aspectRatio?: { width: number; height: number }
-}
+// 画像の素材の型は image 側に置く（image は entry を import しないため）。ここから再エクスポートする。
+import type { SourceImage } from "@/lib/image/sourceImage"
+
+export type { SourceImage }
 
 /**
  * 動画投稿の再生・表示に必要な情報。AppView の `embed.view` には依存せず、
@@ -98,40 +93,6 @@ export const parseEntryLocator = (
         return { actor: compact[1], rkey: compact[2] }
     }
     return
-}
-
-export const toCidString = (ref: unknown): string | undefined => {
-    if (typeof ref === "string") return ref
-    if (ref && typeof ref === "object") {
-        const maybeLink = (ref as Record<string, unknown>)["$link"]
-        if (typeof maybeLink === "string") return maybeLink
-        if (
-            typeof (ref as { toString?: () => string }).toString === "function"
-        ) {
-            const value = (ref as { toString: () => string }).toString()
-            if (
-                typeof value === "string" &&
-                value.length > 0 &&
-                value !== "[object Object]"
-            ) {
-                return value
-            }
-        }
-    }
-    return
-}
-
-export const blobToCdnUrl = (
-    repoDid: string,
-    blob?: {
-        ref?: unknown
-        mimeType?: string
-    },
-): string | undefined => {
-    if (!blob) return
-    const ref = toCidString(blob.ref)
-    if (!ref) return
-    return bskyCdnUrlgen(repoDid, ref)
 }
 
 /**

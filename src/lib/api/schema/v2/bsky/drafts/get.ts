@@ -1,12 +1,11 @@
 /**
  * GET /v2/bsky/drafts/ — Blueskyの下書き一覧を取得する。
  *
- * バリデーションとOpenAPIドキュメント生成の両方から参照される単一の真実の源。
  */
 import { z } from "zod/v4"
 import type { ZodOpenApiOperationObject } from "zod-openapi"
-import { MAX_THREAD_POST_COUNT } from "../../../../../atproto/threadLimit"
-import * as Common from "../../../common"
+import { MAX_THREAD_POST_COUNT } from "@/lib/atproto/threadLimit"
+import * as Common from "@/lib/api/schema/common"
 import { DraftPostSchema } from "./post"
 
 export const RequestHeaderSchema = z.object({

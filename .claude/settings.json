@@ -1,7 +1,23 @@
 {
+  "permissions": {
+    "allow": [
+      "Bash(npm run survey:*)",
+      "Bash(node .branch-manage-workflow/bmw.mjs finish:*)"
+    ]
+  },
   "hooks": {
     "SessionStart": [
       {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.cc-sdd-bootstrap/install.mjs\" session-start --tool claude",
+            "timeout": 600
+          }
+        ]
+      },
+      {
+        "matcher": "startup",
         "hooks": [
           {
             "type": "command",
@@ -12,14 +28,36 @@
     ],
     "PreToolUse": [
       {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.cc-sdd-bootstrap/require-cc-sdd-agent.mjs\"",
+            "timeout": 10
+          }
+        ],
+        "matcher": "Agent|Task"
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/agent/migration-gate.mjs\" pre-tool-use",
+            "timeout": 10
+          }
+        ]
+      },
+      {
         "matcher": "Bash",
         "hooks": [
           {
             "type": "command",
-            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/skills/branch-release-workflow/scripts/brw.mjs\"; [ -f \"$f\" ] || exit 0; node \"$f\" hook"
+            "command": "command -v node >/dev/null 2>&1 || { echo \"node not found: bmw hook disabled\" >&2; exit 2; }; node \"$(git rev-parse --show-toplevel)/.branch-manage-workflow/bmw.mjs\" hook",
+            "timeout": 10
           }
         ]
       }
     ]
-  }
+  },
+  "autoMemoryEnabled": false
 }

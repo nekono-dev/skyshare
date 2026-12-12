@@ -1,12 +1,4 @@
-/**
- * HTTP リクエスト/レスポンス補助の汎用ユーティリティ群。
- *
- * 責務と処理概要:
- * - `Headers` を通常のオブジェクトへ変換し、ログ出力やJSON化を扱いやすくする。
- * - `limit` クエリパラメータの妥当性を検証する。
- * - cookie ヘッダの有無、Content-Type が multipart/form-data かどうかを判定する。
- * - いずれもskyshare固有のドメイン知識を持たない、Fetch API標準の型のみを扱う処理。
- */
+/** HTTP API が使う Fetch API の値を検証・変換し、共通レスポンスを生成する。 */
 
 /**
  * limit クエリを検証する。
@@ -32,9 +24,6 @@ export const parseLimit = (value: string | null) => {
 
 /**
  * `Headers` をプレーンオブジェクトへ変換する。
- *
- * 処理の趣旨:
- * - `Headers` はそのまま JSON 化しづらいため、key/value の通常オブジェクトへ展開する。
  *
  * Input:
  * - `headers`: Fetch API の `Headers` インスタンス
@@ -91,4 +80,92 @@ export const hasCookieHeader = (request: Request): boolean => {
  */
 export const isMultipartFormData = (contentType: string | null): boolean => {
     return (contentType ?? "").includes("multipart/form-data")
+}
+
+/**
+ * JSON の応答を組み立てる（本文・状態・ヘッダーを呼び出し側が指定する）。
+ *
+ * 処理の趣旨:
+ * - 応答の形（ヘッダー）は呼び出しごとに異なるため、ヘッダーは呼び出し側が `headers` で渡す。
+ *   既定で `content-type: application/json` を付け、呼び出し側の指定で上書きできる。
+ * - 本文が `undefined` のときは本文を付けない（`content-type` も付けない）。
+ * - 同じ名前のヘッダーを複数渡す場合（`set-cookie` など）は、配列の形で渡す。
+ *
+ * Input:
+ * - `body`: JSON にする本文（`undefined` なら本文なし）
+ * - `init.status`: 状態（既定 200）
+ * - `init.headers`: 追加するヘッダー（既定の `content-type` より優先）
+ *
+ * Output:
+ * - JSON の `Response`
+ *
+ * 例:
+ * - 入力: `{ a: 1 }`, `{ headers: { "cache-control": "no-store" } }`
+ * - 出力: 状態 200、本文 `{"a":1}`、`content-type` と `cache-control: no-store`
+ */
+export const jsonResponse = (
+    body: unknown,
+    init: { status?: number; headers?: HeadersInit } = {},
+): Response => {
+    const headers = new Headers(init.headers)
+    if (body !== undefined && !headers.has("content-type")) {
+        headers.set("content-type", "application/json")
+    }
+    return new Response(body === undefined ? null : JSON.stringify(body), {
+        status: init.status ?? 200,
+        headers,
+    })
+}
+
+/**
+ * HTTP ステータスに対応する JSON エラーレスポンスを生成する。
+ *
+ * 処理の趣旨:
+ * - cookie に依存する応答をキャッシュすると古い 401 が残るため、`no-store` を付ける。
+ *
+ * Input:
+ * - `status`: 返却する HTTP ステータス
+ *
+ * Output:
+ * - `content-type: application/json` と `cache-control: no-store` を持つ `Response`
+ *
+ * 例:
+ * - 入力: `401`
+ * - 出力: `{"error":"Unauthorized"}` を含む `Response`
+ */
+export const errorResponseFromStatus = (status: number): Response => {
+    const message = { error: "Unknown Error" }
+    switch (status) {
+        case 400:
+            message.error = "Bad Request"
+            break
+        case 401:
+            message.error = "Unauthorized"
+            break
+        case 403:
+            message.error = "Forbidden"
+            break
+        case 404:
+            message.error = "Not Found"
+            break
+        case 409:
+            message.error = "Conflict"
+            break
+        case 422:
+            message.error = "Unprocessable Content"
+            break
+        case 429:
+            message.error = "Too Many Requests"
+            break
+        case 503:
+            message.error = "Service Unavailable"
+            break
+        default:
+            message.error = "Internal Server Error"
+            break
+    }
+    return jsonResponse(message, {
+        status,
+        headers: { "cache-control": "no-store" },
+    })
 }

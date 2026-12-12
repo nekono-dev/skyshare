@@ -1,26 +1,18 @@
 /**
- * Bluesky投稿（1件、またはスレッドとして複数件）と、各投稿に付随する
- * threadgate/postgate・skyshare entryを、`com.atproto.repo.applyWrites`で
- * 原子的に（全件成功か全件失敗か）作成するオーケストレーション。
+ * Bluesky の投稿と関連する gate・Skyshare Entry を一括作成する。
  *
- * 責務と処理概要:
- * - 各投稿の`rkey`を`TID`で事前採番し、`app.bsky.feed.post`レコードの値を
- *   `buildBskyPostRecord`（`@/lib/atproto/post`）で組み立て、`cidForLex`
- *   （`@atproto/lex-cbor`）でCIDを事前計算する。これにより、次の投稿の
- *   `reply.parent`（および`reply.root`）や、同一投稿のskyshare entryの`source`を、
- *   PDSへの書き込みを待たずに構築できる（レコードCIDは値のDAG-CBORエンコード＋
- *   SHA-256という純粋関数であり、事前計算した値はPDSが実際に計算する値と一致する）。
- * - gate（threadgate/postgate）は`buildThreadgateRecord`/`buildPostgateRecord`
- *   （`@/lib/atproto/gate`）で、skyshare entryは`buildSkyshareEntryRecord`
- *   （`@/lib/entry/skyshareRecord`）で、それぞれレコード値を組み立てる。
- * - 組み立てた全レコードを1回の`applyWrites`で送信する。PDS側は1トランザクションとして
- *   全件成功/全件失敗を保証する。
- * - 戻り値は、事前計算した値ではなくPDSからの応答（`results`）を信頼して組み立てる。
+ * - `com.atproto.repo.applyWrites` が全レコードの成功または失敗を一括で扱う。
+ * - 後続投稿の返信参照と Entry の source に使う CID は、書き込み前に DAG-CBOR と SHA-256 で算出する。
+ * - 戻り値は事前計算値ではなく PDS の `results` を使う。
  */
 import { TID } from "@atproto/common-web"
 import { cidForLex, type LexValue } from "@atproto/lex-cbor"
-import type { AtpAgent } from "@atproto/api"
-import type * as Components from "@/lib/api/schema/common"
+import type { Agent } from "@atproto/api"
+import type {
+    BskyFacets,
+    BskyReplyRef,
+    BskyStrongRef,
+} from "@/lib/atproto/recordTypes"
 import { buildBskyPostRecord, BSKY_POST_COLLECTION } from "@/lib/atproto/post"
 import { ENTRY_COLLECTION } from "@/lib/atproto/nsid"
 import {
@@ -37,7 +29,7 @@ import {
 type ApplyWritesAgent = {
     com: {
         atproto: {
-            repo: Pick<AtpAgent["com"]["atproto"]["repo"], "applyWrites">
+            repo: Pick<Agent["com"]["atproto"]["repo"], "applyWrites">
         }
     }
 }
@@ -45,7 +37,7 @@ type ApplyWritesAgent = {
 /** 1件分の投稿入力。 */
 export type ThreadPostInput = {
     text: string
-    facets?: Components.CommonFacetsType
+    facets?: BskyFacets
     langs?: string[]
     embed?: any
     selfLabel?: string
@@ -54,8 +46,7 @@ export type ThreadPostInput = {
 
 /**
  * リクエスト全体で高々1件だけ作成されるskyshare entryの入力。
- * `source`は常にスレッド先頭（`posts[0]`）の事前計算済みuri/cidになる
- * （`specs/entry-api`）。
+ * `source` は常にスレッド先頭（`posts[0]`）自身の事前計算済み URI/CID になる。
  */
 export type ThreadEntryInput = {
     visual: any
@@ -110,20 +101,20 @@ export const createBskyThread = async (
     agent: ApplyWritesAgent,
     did: string,
     posts: ThreadPostInput[],
-    firstReply?: Components.CommonReplyRefType,
+    firstReply?: BskyReplyRef,
     entryInput?: ThreadEntryInput,
 ): Promise<CreateBskyThreadResult> => {
     const writes: WriteOp[] = []
     const postWriteIndexes: number[] = []
 
     let prevTid: InstanceType<typeof TID> | undefined
-    let rootRef: Components.CommonStrongRefType | undefined
-    let prevPostRef: Components.CommonStrongRefType | undefined
+    let rootRef: BskyStrongRef | undefined
+    let prevPostRef: BskyStrongRef | undefined
     // スレッド先頭(posts[0])自身のuri/cid。`rootRef`は`reply`で指定された既存スレッドへ
     // 継ぎ足す場合、その既存投稿(このリクエストの外)を指すことがあるため、
     // entryの`source`が指す「posts[0]自身」を別途保持する
-    // (specs/entry-api)。
-    let firstPostRef: Components.CommonStrongRefType | undefined
+    // `rootRef` は外部スレッドへの返信時に既存投稿を指すため、Entry の source 用に先頭投稿を別途保持する。
+    let firstPostRef: BskyStrongRef | undefined
 
     for (const [i, post] of posts.entries()) {
         const tid = TID.next(prevTid)
@@ -132,7 +123,7 @@ export const createBskyThread = async (
         const uri = `at://${did}/${BSKY_POST_COLLECTION}/${rkey}`
         const createdAt = new Date().toISOString()
 
-        const reply: Components.CommonReplyRefType | undefined =
+        const reply: BskyReplyRef | undefined =
             i === 0
                 ? firstReply
                 : rootRef && prevPostRef
@@ -150,7 +141,7 @@ export const createBskyThread = async (
         })
 
         const cid = (await cidForLex(record as unknown as LexValue)).toString()
-        const postRef: Components.CommonStrongRefType = { uri, cid }
+        const postRef: BskyStrongRef = { uri, cid }
 
         writes.push({
             $type: "com.atproto.repo.applyWrites#create",

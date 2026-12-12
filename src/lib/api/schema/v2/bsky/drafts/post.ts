@@ -1,14 +1,13 @@
 /**
  * POST /v2/bsky/drafts/ — Blueskyの下書きを新規作成する。
  *
- * バリデーションとOpenAPIドキュメント生成の両方から参照される単一の真実の源。
  * `posts` は1件ならテキストのみの下書き、複数件ならスレッド(reply chain予定)の
  * 下書きを表す（`app.bsky.draft#draft.posts` にそのまま対応）。
  */
 import { z } from "zod/v4"
 import type { ZodOpenApiOperationObject } from "zod-openapi"
-import { MAX_THREAD_POST_COUNT } from "../../../../../atproto/threadLimit"
-import * as Common from "../../../common"
+import { MAX_THREAD_POST_COUNT } from "@/lib/atproto/threadLimit"
+import * as Common from "@/lib/api/schema/common"
 
 export const DraftPostSchema = z
     .object({ text: z.string(), labels: z.array(z.string()).optional() })

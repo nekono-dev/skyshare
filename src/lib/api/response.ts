@@ -1,69 +1,8 @@
 /**
- * API エラーレスポンス生成ユーティリティ群。
+ * API エラーをフロントエンド向けの HTTP ステータスへ正規化する。
  *
- * 責務と処理概要:
- * - HTTP ステータスからフロント向けの標準エラーレスポンスを生成する。
- * - atproto クライアントの例外を HTTP ステータスへ正規化する。
- * - ヘッダー変換等のドメイン非依存な処理は `@/util/http` を参照。
- *
- * 実装上の制約:
- * - このモジュールは全リクエストで読み込まれるミドルウェアから参照されるため、`@atproto/*` を
- *   importしない。importすると Worker の起動（cold start）のたびに atproto クライアント全体
- *   （約1.3MB）の評価コスト（約70ms）がかかり、Workers 無料枠の CPU 上限を圧迫する。
+ * - 全リクエストで読み込まれるミドルウェアから参照される。`@atproto/*` を import すると Worker の起動（cold start）ごとに atproto クライアント全体（約 1.3MB）の評価（約 70ms）が発生し、Workers 無料枠の CPU 上限を圧迫するため import しない。
  */
-
-/**
- * HTTP ステータスに対応する JSON エラーレスポンスを生成する。
- *
- * 処理の趣旨:
- * - API 層で共通のエラー形式 `{ error: string }` を維持する。
- * - `switch` で主要なクライアント/認証/レート制限エラーを明示し、未定義は 500 相当へ寄せる。
- * - `cache-control: no-store` を付与し、cookie 依存のレスポンスをブラウザ/CDNにキャッシュさせない
- *   （キャッシュされると、ログイン直後でも古い 401 応答が返り続ける不具合につながるため）。
- *
- * Input:
- * - `status`: 返却する HTTP ステータス
- *
- * Output:
- * - `content-type: application/json` と `cache-control: no-store` を持つ `Response`
- *
- * 例:
- * - 入力: `401`
- * - 出力: `{"error":"Unauthorized"}` を含む `Response`
- */
-export const errorResponseFromStatus = (status: number): Response => {
-    const message = { error: "Unknown Error" }
-    switch (status) {
-        case 400:
-            message.error = "Bad Request"
-            break
-        case 401:
-            message.error = "Unauthorized"
-            break
-        case 403:
-            message.error = "Forbidden"
-            break
-        case 404:
-            message.error = "Not Found"
-            break
-        case 409:
-            message.error = "Conflict"
-            break
-        case 429:
-            message.error = "Too Many Requests"
-            break
-        default:
-            message.error = "Internal Server Error"
-            break
-    }
-    return new Response(JSON.stringify(message), {
-        status: status,
-        headers: {
-            "content-type": "application/json",
-            "cache-control": "no-store",
-        },
-    })
-}
 
 /**
  * XRPC エラーを HTTP ステータスへ変換する。

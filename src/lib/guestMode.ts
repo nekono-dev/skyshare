@@ -1,14 +1,12 @@
 /**
- * ログイン不要のゲスト表示（URLクエリパラメータ方式）に関する共通ヘルパー。
+ * 未ログイン時に URL の `guest` クエリでダミー表示を選ぶ共通処理を提供する。
  *
- * 責務と処理概要:
- * - 未ログイン時、URLに `?guest` が付与されている場合のみ実データ取得の代わりに
- *   ダミーデータを表示する「ゲストモード」への切り替えを許可する。
- * - ログイン済みユーザーには一切影響しない（各画面側で「未ログイン(401)」の
- *   分岐内でのみこのモジュールを参照する）。
- * - サイドバー等の内部ナビゲーションリンクでもこのクエリパラメータを引き継げるよう、
- *   href へ付与するヘルパーも提供する。
+ * - 各画面は未ログイン（401）の分岐内でのみゲスト表示を判定するため、その条件ではログイン済みユーザーの表示に影響しない。
  */
+
+import type { Translator } from "@/lib/i18n/translate"
+import type { EntryDeleteScope } from "@/lib/timeline/resolveEntryDeleteScope"
+import { getGuestDummyData } from "@/lib/timeline/guest"
 
 export const GUEST_MODE_QUERY_KEY = "guest"
 
@@ -46,3 +44,21 @@ export const withGuestModeQuery = (
     const separator = href.includes("?") ? "&" : "?"
     return `${href}${separator}${GUEST_MODE_QUERY_KEY}=1`
 }
+
+/**
+ * ゲスト表示用に`sourceUri`から削除範囲を引く。テーブルにないentryは`unknown`。
+ *
+ * Input:
+ * - `sourceUri`: ダミーentryの`source`投稿のAT URI
+ * - `translator`: 表示言語の翻訳関数（削除予定投稿の本文を言語に合わせるため）
+ *
+ * Output:
+ * - `EntryDeleteScope`
+ */
+export const resolveGuestDeleteScope = (
+    sourceUri: string,
+    translator: Translator,
+): EntryDeleteScope =>
+    getGuestDummyData(translator).deleteScopes[sourceUri] ?? {
+        kind: "unknown",
+    }

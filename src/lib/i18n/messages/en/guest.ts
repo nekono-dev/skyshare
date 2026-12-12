@@ -1,5 +1,5 @@
 /** ゲストモードのダミー投稿・ダミーEntryの文言（英語）。キー集合は日本語辞書と一致させる。 */
-import type { MessageEntries } from "../../translate"
+import type { MessageEntries } from "../../messageEntries"
 
 export const guest = {
     "guest.userName": "Guest user",
@@ -10,6 +10,8 @@ export const guest = {
     "guest.post1.text": "This is a sample post for the guest demo.",
     "guest.post2.text":
         "How an image post looks when a URL is issued. (You can cross-post again to other SNS with the share or popup button.)",
+    "guest.entry1.caption":
+        "How an image post looks when a URL is issued. (You can cross-post again to other SNS with the share or popup button.) example.com/entry-list #entrylist",
     "guest.entry1.heading": "Sample Entry",
     "guest.entry1.postCaption": "This is a dummy Entry for guest mode.",
     "guest.post3.text":
@@ -42,6 +44,12 @@ export const guest = {
     "guest.threadD.entryCaption":
         "This is a dummy old-format Entry for guest mode.",
     "guest.threadD.rootText": "Thread D, post 1 (root, no image).",
+    "guest.threadE.rootText":
+        "Thread E, post 1 (root, no image). The whole thread is not eligible for Skyshare.",
+    "guest.threadE.tailText": "Thread E, post 2 (no image).",
+    "guest.richText.text":
+        "A post with a hashtag, a mention, and a URL. #skyshare @guest.demo {url}",
+    "guest.richText.entryHeading": "Sample Entry with links",
     "guest.unknown.text":
         "A post for checking the display when the state of the Bluesky post can't be determined.",
     "guest.unknown.entryHeading": "Undeterminable sample Entry",

@@ -1,0 +1,10 @@
+{
+  "default": "dev/*",
+  "branches": {
+    "main": { "protected": true },
+    "develop": { "parent": "main" },
+    "dev/*": { "parent": "develop" },
+    "fix/*": { "parent": "main" },
+    "release/*": { "parent": "main", "pr": "none" }
+  }
+}

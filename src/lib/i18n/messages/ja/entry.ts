@@ -2,6 +2,7 @@
 export const entry = {
     "entry.noText": "（本文なし）",
     "entry.card.noCaption": "キャプションはありません。",
+    "entry.card.sourceDeleted": "元投稿削除済み",
     "entry.card.deleteConfirmAria": "Entry削除確認",
     "entry.edit.aria": "Entry編集",
     "entry.edit.heading": "見出し",
@@ -39,7 +40,10 @@ export const entry = {
         "これはログイン不要のゲスト表示です。実際のEntryの編集はできません。Entryの削除は画面上の模擬動作で、実際のデータには影響しません。",
     "entry.legacy.confirm": "この投稿を削除しますか？",
     "entry.legacy.deleteFailed": "投稿の削除に失敗しました。",
+    "entry.legacy.oauthUnsupported":
+        "Bluesky でのログインでは、旧形式の投稿を削除できません。アプリパスワードでログインし直してから削除してください。",
     "entry.detail.viewSource": "Bluesky上の元投稿を見る",
+    "entry.detail.cardLabel": "リンクカードのプレビュー",
     "entry.detail.postedAt": "投稿日時:{date}",
     "entry.detail.noDate": "no data",
     "entry.detail.sourceDeleted":

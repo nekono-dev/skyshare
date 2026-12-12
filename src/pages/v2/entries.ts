@@ -1,35 +1,24 @@
+/**
+ * Skyshare v2 entries API。自分の Bluesky 投稿一覧（`app.bsky.feed.getAuthorFeed`）を、紐づく `dev.nekono.skyshare.entry` と embed し、バックエンドでスレッド構造化（`buildTimelineThreads`）した post 中心のタイムライン一覧を返す。Timeline コンポーネントが利用する。
+ *
+ * - entry は `source.uri` で突き合わせ、表示する投稿の日時の範囲だけを新しい順に取得する。
+ * - skyshare entry 自体の一覧・作成・削除は `/v2/entry`・`/v2/entries/skyshare` を参照。
+ * - Cloudflare Workers 環境で動作するため、Node.js 固有 API は使用しない。
+ */
 import type { APIRoute } from "astro"
 
-import { AtpAgent, AppBskyFeedDefs } from "@atproto/api"
-import {
-    errorResponseFromStatus,
-    resolveXrpcStatus,
-} from "@/lib/api/response.js"
+import { Agent, AppBskyFeedDefs } from "@atproto/api"
+import { resolveXrpcStatus } from "@/lib/api/response"
+import { errorResponseFromStatus } from "@/util/http"
 import { parseLimit } from "@/util/http"
 import { ENTRY_COLLECTION } from "@/lib/atproto/nsid"
-import { groupTimelineEntriesBySourceUri } from "@/lib/entry/posts"
+import { groupTimelineEntriesBySourceUri } from "@/lib/timeline/posts"
 import {
     attachSkyshareEntries,
     buildTimelineThreads,
     resolveEntryRangeStartMs,
-} from "@/lib/entry/timelineThreads"
+} from "@/lib/timeline/timelineThreads"
 import { listRecordsSince } from "@/lib/atproto/repo"
-
-/**
- * Skyshare v2 entries API。
- *
- * 責務と処理概要:
- * - 自分の Bluesky 投稿一覧（`app.bsky.feed.getAuthorFeed`）を、紐づく
- *   `dev.nekono.skyshare.entry`（`source.uri` で突き合わせ。表示する投稿の日時の範囲だけ
- *   新しい順に取得する）と embed し、
- *   バックエンド側で権威的にスレッド構造化（`buildTimelineThreads`）した
- *   post 中心のタイムライン一覧 API。Timeline コンポーネントが利用する
- *   （`specs/timeline-api`）。
- * - skyshare entry 自体の一覧・作成・削除は `/v2/entry`・`/v2/entries/skyshare` を参照。
- *
- * 実装上の制約:
- * - Cloudflare Workers 環境で動作するため、Node.js 固有 API は使用しない。
- */
 
 /**
  * 1 リクエストあたりに getAuthorFeed をページングして良い最大回数。
@@ -54,7 +43,7 @@ const MAX_AUTHOR_FEED_PAGES = 5
  *   辿って追加ページを取得し、limit 件（または取得可能な全件）まで補充する。
  *
  * Input:
- * - `agent`: 認証済み AtpAgent
+ * - `agent`: 認証済み Agent
  * - `did`: session の DID（自分自身）
  * - `limit`: 呼び出し元が要求する件数
  * - `cursor`: ページング開始位置（未指定可）
@@ -64,7 +53,7 @@ const MAX_AUTHOR_FEED_PAGES = 5
  * - `cursor`: 次ページ用 cursor（存在する場合のみ）
  */
 const fetchOwnAuthorFeed = async (
-    agent: AtpAgent,
+    agent: Agent,
     did: string,
     limit: number,
     cursor: string | undefined,

@@ -1,0 +1,33 @@
+/* 本格的な予約投稿サービスの案内。ロゴはリンクの直前に文中へ埋め込む */
+.chronosky {
+  margin: var(--space-2) 0 0;
+  padding: 0 var(--space-0);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.chronosky-logo {
+  width: 18px;
+  height: 18px;
+  margin-right: var(--space-1);
+  vertical-align: -4px;
+  border-radius: var(--radius-sm);
+}
+
+/* 試験提供の印をラベルの左に横並びで置く。狭い画面ではラベルが折り返す。 */
+.label-with-beta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* 試験提供の印。青い枠線のピルで示す。 */
+.beta {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-bluesky);
+  border-radius: 999px;
+  color: var(--color-bluesky);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  line-height: 1.6;
+}

@@ -1,11 +1,10 @@
 /**
  * GET /v2/bsky/session/ — このブラウザに紐づくアカウント一覧(アクティブセッション+プールされたアカウント)を返す。
  *
- * バリデーションとOpenAPIドキュメント生成の両方から参照される単一の真実の源。
  */
 import { z } from "zod/v4"
 import type { ZodOpenApiOperationObject } from "zod-openapi"
-import * as Common from "../../../common"
+import * as Common from "@/lib/api/schema/common"
 
 export const RequestHeaderSchema = z.object({
     cookie: Common.CommonCookieSchema,

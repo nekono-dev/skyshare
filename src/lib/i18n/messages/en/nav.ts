@@ -1,5 +1,5 @@
 /** ナビゲーション・ページタイトル文言（英語）。キー集合は日本語辞書と一致させる。 */
-import type { MessageEntries } from "../../translate"
+import type { MessageEntries } from "../../messageEntries"
 
 export const nav = {
     "nav.main": "Main navigation",
@@ -14,6 +14,9 @@ export const nav = {
     "pageTitle.entries": "Entries | {service}",
     "pageTitle.accounts": "Switch account | {service}",
     "pageTitle.settings": "Settings | {service}",
+    "pageTitle.surveyResults": "Survey results | {service}",
     "pageTitle.help": "Help | {service}",
+    "pageTitle.privacy": "Privacy Policy | {service}",
+    "pageTitle.feedback": "Report a bug / Request a feature | {service}",
     "pageTitle.jump": "Redirecting... - {service}",
 } satisfies MessageEntries

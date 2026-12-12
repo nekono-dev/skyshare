@@ -1,17 +1,8 @@
 /**
- * 既存の Bluesky 投稿から skyshare entry を発行する（from-post 相当）処理。
- *
- * 責務と処理概要:
- * - POST /v2/entry で `uri` が指定された場合のオーケストレーション処理を担う。
- * - `uri` の所有権検証・サムネイルアップロード・
- *   skyshare entry 作成という一連の流れを合成する。
+ * 自分の既存 Bluesky 投稿から Skyshare Entry を発行する。
  */
 
-import {
-    type AtpAgent,
-    type AppBskyFeedPost,
-    type ComAtprotoServerRefreshSession,
-} from "@atproto/api"
+import { type Agent, type AppBskyFeedPost } from "@atproto/api"
 import { uploadBlob } from "@/lib/atproto/blob"
 import { ENTRY_COLLECTION } from "@/lib/atproto/nsid"
 import {
@@ -19,13 +10,14 @@ import {
     toCreatedSkyshareEntry,
     type CreatedSkyshareEntry,
 } from "@/lib/entry/skyshareRecord"
-import { bskyPostUrlgen, parseOwnedAtUri } from "@/lib/entry/url"
+import { bskyPostUrlgen } from "@/lib/entry/url"
+import { parseOwnedAtUri } from "@/lib/atproto/atUri"
 
-type FromPostAgent = Pick<AtpAgent, "uploadBlob" | "getProfile"> & {
+type FromPostAgent = Pick<Agent, "uploadBlob" | "getProfile"> & {
     com: {
         atproto: {
             repo: Pick<
-                AtpAgent["com"]["atproto"]["repo"],
+                Agent["com"]["atproto"]["repo"],
                 "getRecord" | "createRecord"
             >
         }
@@ -50,7 +42,7 @@ export type FromPostResult =
  * - bsky 投稿は新規作成せず、既存投稿の URL をそのまま返す。
  *
  * Input:
- * - `agent`: 認証済み AtpAgent（または同等の最小インターフェース）
+ * - `agent`: 認証済み Agent（または同等の最小インターフェース）
  * - `postUri`: 対象となる自分自身の app.bsky.feed.post の AT URI
  * - `session`: セッション情報（DID・handle 取得用）
  * - `visual`: クライアントが合成したサムネイル Blob（必須）
@@ -63,7 +55,7 @@ export type FromPostResult =
 export const createEntryFromExistingPost = async (
     agent: FromPostAgent,
     postUri: string,
-    session: ComAtprotoServerRefreshSession.OutputSchema,
+    session: { did: string; handle: string },
     visual: Blob | undefined,
     heading?: string,
     caption?: string,
@@ -109,7 +101,7 @@ export const createEntryFromExistingPost = async (
     }
 
     // sourceは検証済みの対象投稿自身。reply.rootを辿る自動解決は行わない
-    // （どの投稿をsourceにするかはクライアントの責務、specs/entry-api）。
+    // source の投稿はクライアントが指定し、reply.root から自動解決しない。
     const source = { uri: postUri, cid: postCid }
 
     let skyshareEntry: CreatedSkyshareEntry

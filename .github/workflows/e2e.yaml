@@ -1,30 +1,18 @@
-# フロントエンドのE2E（Playwright）を実行する。deploy.yaml から呼び出され（workflow_call）、成功した場合のみデプロイされる。
-# 単体でも手動実行（workflow_dispatch）できる。
-#
-# - Secret `E2E_ENV` に、リポジトリ直下の `.env.e2e` の中身（KEY=value 形式、複数行）をそのまま登録する。
-#   登録があれば実アカウントのライブテストも実行し、無ければゲスト表示のE2Eだけを実行する。
-# - Variables は deploy.yaml と共通（DEVELOP.md の「CI/CD（GitHub Actions）」を参照）。
-# - 実行対象ブラウザ: chromium（ライブテスト含む）/ firefox / webkit / webkit-iphone
+# PR の必須ゲートとなる E2E（Playwright）を実行する。`deploy.yaml` から `workflow_call` でも呼び出される。
+# `npm run test:e2e` が偽の Bluesky と接続先の環境変数を dev サーバー・Playwright に渡す。実アカウントの live 層は実行しない。
+# unit・component・route・render 層はこの workflow の必須条件に含めない。
+# 実行対象ブラウザ: chromium / firefox / webkit / webkit-iphone
 name: e2e
 
 on:
+  pull_request:
   workflow_call:
   workflow_dispatch:
-
-# 同じ検証用アカウントへ同時に投稿・削除しないよう直列化する。実行中のテストは中断せず後続を待たせる
-concurrency:
-  group: e2e-live-account
-  cancel-in-progress: false
 
 permissions:
   contents: read
 
-env:
-  PUBLIC_LEGACY_BACKEND_ENDPOINT: ${{ vars.PUBLIC_LEGACY_BACKEND_ENDPOINT }}
-  PUBLIC_DEFAULT_ATP_SERVICE: ${{ vars.PUBLIC_DEFAULT_ATP_SERVICE }}
-  PUBLIC_NODE_ENV: ${{ vars.PUBLIC_NODE_ENV }}
-  PUBLIC_OGP_EXTRACTOR_API: ${{ vars.PUBLIC_OGP_EXTRACTOR_API }}
-  PUBLIC_PLC_DIRECTORY_BASE_URL: ${{ vars.PUBLIC_PLC_DIRECTORY_BASE_URL }}
+# E2E の接続先と運営者設定は `npm run test:e2e` が config/e2e.json から wrangler.jsonc を生成して使うため、GitHub Variables は使わない。
 
 jobs:
   e2e:
@@ -33,64 +21,91 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # lexicons/com/atproto/repo/strongRef.json が atproto サブモジュールへのシンボリックリンクのため必要
+          # lexicons/com/atproto/repo/strongRef.json は atproto サブモジュールへのシンボリックリンク。
           submodules: true
       - uses: actions/setup-node@v4
         with:
-          # Cloudflare Workers が扱える Node.js の最新バージョンに固定（AGENTS.md 参照）
+          # Cloudflare Workers が扱える Node.js のバージョンを指定する。
           node-version: 22.16.0
           cache: npm
+      # release/** 以外（と main・develop 向けの PR）は、マイグレーションが 0001 だけであること。
+      - name: Check migration rule
+        run: node scripts/git/check-migrations.mjs
       - run: npm ci
-      # 日本語・国旗絵文字の描画用フォントと、動画のライブテストの素材作成用 ffmpeg
-      - name: Install fonts and ffmpeg
-        run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk fonts-noto-color-emoji ffmpeg
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium firefox webkit
+      # Markdown 内の mermaid が構文として解析できること（追跡している全 .md が対象）。
+      - name: Check mermaid syntax
+        run: node scripts/git/check-mermaid.mjs
 
-      # 単体テスト（vitest）。E2E の前に失敗を検出する
-      - run: npm run codegen
-      - run: npm test
-
-      # wrangler.jsonc は .gitignore 対象のため、Variables から生成する（astro dev が参照する）
-      - name: Configure build setting
-        run: node hack/render-deploy-config.mjs
-
-      # 認証情報（.env.e2e）を Secret から復元する。値はログに出さず、env 経由で受け渡す。
-      # 未登録なら作らず、ライブテストの project ごと無効になる（tests/e2e/live/env.ts）
-      - name: Restore .env.e2e
+      # OS パッケージ（日本語・国旗フォント、動画素材用 ffmpeg、Playwright の依存）は deb をキャッシュし、以後 Ubuntu ミラーからの取得を避ける。
+      # ミラーの遅延だけで 60 分の上限に達しうるため。ランナーイメージと Playwright の版をキーに含め、必要な依存の違いを分ける。
+      - name: Resolve cache keys
+        id: keys
+        run: |
+          echo "playwright=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "image=${ImageOS}-${ImageVersion}" >> "$GITHUB_OUTPUT"
+      - name: Restore OS packages
+        id: apt-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/apt-debs
+          key: apt-debs-${{ steps.keys.outputs.image }}-pw${{ steps.keys.outputs.playwright }}-${{ hashFiles('.github/workflows/e2e.yaml') }}
+      - name: Install OS packages
+        timeout-minutes: 15
         env:
-          E2E_ENV: ${{ secrets.E2E_ENV }}
+          CACHE_HIT: ${{ steps.apt-cache.outputs.cache-hit }}
         run: |
-          if [ -n "$E2E_ENV" ]; then
-            printf '%s\n' "$E2E_ENV" > .env.e2e
-            chmod 600 .env.e2e
-            echo "ライブテストを有効にします"
-          else
-            echo "::warning::Secret E2E_ENV が未登録のため、ライブテストをスキップします"
-          fi
-
-      # astro dev は起動後にデーモン化するため、バックグラウンド起動して HTTPS の応答を待つ
-      - name: Start dev server
-        run: |
-          npx astro dev > dev-server.log 2>&1 &
-          for _ in $(seq 1 60); do
-            if curl -ksf -o /dev/null https://localhost:4321/; then
-              echo "dev サーバーが起動しました"
+          set -euo pipefail
+          # キャッシュがあれば、ミラーを使わずに deb ファイルから入れる。失敗したら取得し直す
+          if [ "$CACHE_HIT" = "true" ] && ls ~/apt-debs/*.deb > /dev/null 2>&1; then
+            if sudo dpkg -i ~/apt-debs/*.deb > /tmp/dpkg.log 2>&1; then
+              echo "キャッシュした deb ファイルから入れました"
               exit 0
             fi
-            sleep 2
-          done
-          echo "::error::dev サーバーが起動しませんでした"
-          cat dev-server.log
-          exit 1
-        env:
-          PUBLIC_VERSION: ci
+            echo "::warning::キャッシュからの導入に失敗したため、ミラーから取得し直します"
+            tail -20 /tmp/dpkg.log
+            # 依存が足りず途中で止まった導入が残ると、以降の apt-get が Unmet dependencies で失敗する。
+            # 先に不足の依存をミラーから補って、壊れた状態を直す
+            sudo dpkg --configure -a || true
+            sudo apt-get update
+            sudo apt-get install -f -y
+          fi
+          # Playwright が必要とするライブラリのうち、このランナーに無いものの一覧
+          # （--dry-run は不足があると終了コード 1 を返すため、終了コードは見ない）
+          PW_DEPS=$( { npx playwright install-deps --dry-run chromium firefox webkit 2>/dev/null || true; } | sed -n 's/^  \([a-z0-9][^ ]*\)$/\1/p' | tr '\n' ' ')
+          echo "Playwright の不足分: ${PW_DEPS:-なし}"
+          sudo apt-get update
+          sudo apt-get install -y --download-only fonts-noto-cjk fonts-noto-color-emoji ffmpeg $PW_DEPS
+          # 導入の後片付けで deb ファイルが消えることがあるため、導入の前に退避する
+          mkdir -p ~/apt-debs
+          cp /var/cache/apt/archives/*.deb ~/apt-debs/ 2>/dev/null || true
+          sudo apt-get install -y fonts-noto-cjk fonts-noto-color-emoji ffmpeg $PW_DEPS
+      - name: Save OS packages
+        if: steps.apt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/apt-debs
+          key: apt-debs-${{ steps.keys.outputs.image }}-pw${{ steps.keys.outputs.playwright }}-${{ hashFiles('.github/workflows/e2e.yaml') }}
 
-      # 全 project（chromium / firefox / webkit / webkit-iphone / ライブテスト）を実行する
+      # ブラウザ本体は Playwright の版ごとにキャッシュする。依存ライブラリは上の手順で導入する。
+      - name: Restore Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-${{ runner.os }}-${{ steps.keys.outputs.playwright }}
+      - name: Install Playwright browsers
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 10
+        run: npx playwright install chromium firefox webkit
+
+      - run: npm run codegen
+
+      # 偽の Bluesky・dev サーバー・Playwright は `npm run test:e2e` が起動し、ローカルと同じ経路を使う。
       - name: Run E2E
-        run: npx playwright test
+        run: npm run test:e2e
         env:
           CI: "true"
+          PUBLIC_VERSION: ci
 
       - name: Upload report
         if: ${{ !cancelled() }}
@@ -98,7 +113,7 @@ jobs:
         with:
           name: playwright-artifacts
           path: |
-            test-results/
+            .cache/test-results/
             dev-server.log
           retention-days: 7
           if-no-files-found: ignore

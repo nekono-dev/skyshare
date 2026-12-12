@@ -1,8 +1,9 @@
-/** 各ページ固有の文言（英語）。キー集合・スロット名は日本語辞書と一致させる。 */
-import type { MessageEntries } from "../../translate"
+/** ページ固有の文言（英語）。キー集合・スロット名は日本語辞書と一致させる。 */
+import type { MessageEntries } from "../../messageEntries"
 
 export const page = {
     "page.help.heading": "Past questions and fixes",
+    "page.help.back": "Back to settings",
     "page.help.androidMedia.title": "Can't select images",
     "page.help.androidMedia.description":
         '"Permission was denied, so media can\'t be selected" is shown',
@@ -15,6 +16,10 @@ export const page = {
         '"Permissions" → change "Photos and videos" (or "Files and media") to allowed',
     "page.help.androidMedia.outro":
         "If you have installed it as an app (PWA), change the setting of the browser you used to install it.",
+    "page.help.beta.title": 'What does the "beta" badge mean?',
+    "page.help.beta.description":
+        "It marks features we are offering on a trial basis before their official release. They may have bugs or be hard to use. If you notice anything, please let us know through {link}.",
+    "page.help.beta.feedbackLink": "feedback",
     "page.accounts.heading": "Switch account",
     "page.accounts.description":
         'Click a card to switch to that account. Use the "Log out" button on a card to log out of that account.',

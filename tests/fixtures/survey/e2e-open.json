@@ -1,0 +1,52 @@
+{
+  "surveys": [
+    {
+      "id": "e2e-open",
+      "opensAt": "2020-01-01T00:00:00Z",
+      "closesAt": "9999-12-01T00:00:00Z",
+      "questions": [
+        {
+          "id": "frequency",
+          "kind": "single",
+          "title": {
+            "ja": "どのくらいの頻度で使いますか？",
+            "en": "How often do you use Skyshare?"
+          },
+          "options": [
+            {
+              "id": "daily",
+              "label": { "ja": "毎日", "en": "Every day" }
+            },
+            {
+              "id": "sometimes",
+              "label": { "ja": "ときどき", "en": "Sometimes" }
+            }
+          ]
+        },
+        {
+          "id": "features",
+          "kind": "multiple",
+          "maxSelect": 2,
+          "title": {
+            "ja": "使っている機能を2つまで選んでください。",
+            "en": "Choose up to two features you use."
+          },
+          "options": [
+            {
+              "id": "share",
+              "label": { "ja": "投稿の共有", "en": "Sharing posts" }
+            },
+            {
+              "id": "compose",
+              "label": { "ja": "投稿の作成", "en": "Composing posts" }
+            },
+            {
+              "id": "schedule",
+              "label": { "ja": "予約投稿", "en": "Scheduling posts" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

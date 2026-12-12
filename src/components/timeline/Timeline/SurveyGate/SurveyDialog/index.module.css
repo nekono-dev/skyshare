@@ -1,0 +1,107 @@
+/*
+ * アンケートダイアログの配置と表示を定義する。
+ * - 色と余白は共有トークンを使う。
+ * - 操作領域をカード下部に固定する。
+ */
+
+/* カードを画面の高さ以内に収める。内側のスクロール領域が縮められるよう縦積みにする。
+   外周の余白は上下左右で同じにする。 */
+.card {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-5);
+  max-height: calc(100dvh - 96px);
+  min-height: 0;
+  gap: var(--space-4);
+}
+
+/* 見出しと回答期限のまとまり。縮まないようにする。 */
+.head {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+}
+
+/* 回答期限。見出しの下に淡く 1 行で示す。 */
+.deadline {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* 質問の並びのスクロール領域。はみ出た分だけ縦にスクロールする。 */
+.scroll {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  width: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 質問ごとの間隔。部品の外側の配置は利用側（ここ）で決める。 */
+.question {
+  flex-shrink: 0;
+}
+
+/* 個人情報の取り扱いと操作の領域。縮まないようにする。 */
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  flex-shrink: 0;
+  width: 100%;
+}
+
+/* 個人情報の案内。 */
+.notes {
+  display: flex;
+}
+
+/* 操作の領域。共通の外側の余白は使わず、footer の gap で間隔をそろえる。 */
+.actions {
+  margin: 0;
+}
+
+/* 個人情報の取り扱いの説明。 */
+.note {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-gray);
+  padding: var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+/* 辞退操作は共有の muted 色で中央に表示する。 */
+.decline {
+  align-self: center;
+  border: 0;
+  background: transparent;
+  padding: var(--space-1) var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.decline:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* 送信の失敗の文言。警告の色で示す。 */
+.error {
+  color: var(--color-danger-text);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}

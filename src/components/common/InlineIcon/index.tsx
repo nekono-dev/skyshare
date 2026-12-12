@@ -9,15 +9,26 @@
  */
 import crosspostIcon from "@/images/crosspost.svg"
 import hashtagIcon from "@/images/hashtag.svg"
+import imageIcon from "@/images/image.svg"
 import mastodonIcon from "@/images/mastodon.svg"
+import misskeyIcon from "@/images/misskey.svg"
 import shareIcon from "@/images/share.svg"
 import taittsuuIcon from "@/images/taittsuu.png"
 import xIcon from "@/images/twitter.svg"
+import videoIcon from "@/images/video.svg"
 import styles from "./index.module.css"
 
 /** InlineIconで表示できるアイコンの種類 */
 export type InlineIconName =
-  "share" | "popup" | "x" | "taittsuu" | "mastodon" | "hashtag"
+  | "share"
+  | "popup"
+  | "x"
+  | "taittsuu"
+  | "mastodon"
+  | "misskey"
+  | "hashtag"
+  | "image"
+  | "video"
 
 const icons: Record<InlineIconName, ImageMetadata> = {
   share: shareIcon,
@@ -25,7 +36,10 @@ const icons: Record<InlineIconName, ImageMetadata> = {
   x: xIcon,
   taittsuu: taittsuuIcon,
   mastodon: mastodonIcon,
+  misskey: misskeyIcon,
   hashtag: hashtagIcon,
+  image: imageIcon,
+  video: videoIcon,
 }
 
 type Props = {

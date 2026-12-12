@@ -1,9 +1,10 @@
-/** Entry（一覧・カード・編集・削除・下書き・詳細）関連の文言（英語）。キー集合は日本語辞書と一致させる。 */
-import type { MessageEntries } from "../../translate"
+/** Entry関連の文言（英語）。キー集合は日本語辞書と一致させる。 */
+import type { MessageEntries } from "../../messageEntries"
 
 export const entry = {
     "entry.noText": "(No text)",
     "entry.card.noCaption": "No caption.",
+    "entry.card.sourceDeleted": "Original post deleted",
     "entry.card.deleteConfirmAria": "Confirm Entry deletion",
     "entry.edit.aria": "Edit Entry",
     "entry.edit.heading": "Heading",
@@ -44,7 +45,10 @@ export const entry = {
         "This is guest mode, which doesn't require logging in. You can't edit real Entries. Deleting an Entry is only simulated on screen and does not affect any real data.",
     "entry.legacy.confirm": "Delete this post?",
     "entry.legacy.deleteFailed": "Failed to delete the post.",
+    "entry.legacy.oauthUnsupported":
+        "Posts in the old format can't be deleted while logged in with Bluesky. Log in again with an app password to delete them.",
     "entry.detail.viewSource": "View original post on Bluesky",
+    "entry.detail.cardLabel": "Link card preview",
     "entry.detail.postedAt": "Posted: {date}",
     "entry.detail.noDate": "no data",
     "entry.detail.sourceDeleted":

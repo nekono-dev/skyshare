@@ -1,8 +1,5 @@
 /**
- * GET /v2/entries/ — 自分のBluesky投稿一覧を、紐づくskyshare entryとembedし、
- * バックエンド側で権威的にスレッド構造化して返す（`specs/timeline-api`）。
- *
- * バリデーションとOpenAPIドキュメント生成の両方から参照される単一の真実の源。
+ * GET /v2/entries/ — 自分の Bluesky 投稿を、関連する Skyshare entry とともにスレッド単位で返す。
  */
 import { z } from "zod/v4"
 import type { ZodOpenApiOperationObject } from "zod-openapi"
@@ -18,6 +15,20 @@ export const QueryParamsSchema = z
     .strict()
 export type QueryParamsType = z.infer<typeof QueryParamsSchema>
 
+/** 動画の再生と表示に使う情報。`SourceVideo`（`@/lib/entry/entry`）と同じ形。 */
+const TimelineVideoSchema = z
+    .object({
+        cid: z.string(),
+        playlistUrl: z.string(),
+        thumbnailUrl: z.string(),
+        alt: z.string(),
+        aspectRatio: z
+            .object({ width: z.number(), height: z.number() })
+            .strict()
+            .optional(),
+    })
+    .strict()
+
 const TimelinePostSchema = z
     .object({
         uri: z.string(),
@@ -25,6 +36,7 @@ const TimelinePostSchema = z
         url: z.string(),
         indexedAt: z.string(),
         text: z.string(),
+        facets: Common.CommonFacetsSchema.optional(),
         author: z
             .object({
                 did: z.string(),
@@ -42,6 +54,8 @@ const TimelinePostSchema = z
                 })
                 .strict(),
         ),
+        video: TimelineVideoSchema.optional(),
+        unsupportedVideo: TimelineVideoSchema.optional(),
         skyshareEntry: z
             .object({
                 uri: z.string(),

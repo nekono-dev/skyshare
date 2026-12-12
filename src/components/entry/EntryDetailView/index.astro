@@ -1,21 +1,16 @@
 ---
 /**
- * Skyshare Entry詳細ページの本文表示（ヘッダーカード・投稿カード・下部余白・エラーペイン）。
+ * Skyshare Entry 詳細ページの本文を表示し、SSR ページとサンプルページで共有する。
  *
- * 責務と処理概要:
- * - `entries/[slug].astro`（PDSから実レコードをSSR取得する本来のEntry詳細ページ）と
- *   `entries/sample*.astro`（ログイン不要のゲストモード・e2e向け固定サンプルページ）から共通で使う。
- * - 単発投稿由来とスレッド由来を区別せず「ヘッダーカード＋投稿カード配列」の1経路で描画する。
- *   各投稿カードは Timeline と共通の `PostBody` で、その投稿自身のリアクション数を表示する。
- * - 最下部に内容を持たない余白（`.page-footer`）を常に置き、Xアプリ内ブラウザ等で
- *   下部が見切れないようにする（エラーペイン時も含む）。
- * - heading は本文に表示しない（`<title>`・OGP用の値）。
- * - `Baselayout`でのラップ（`pageTitle`/`cardPath`等のメタ情報）は呼び出し側の責務。
- * - 設計: specs/entry-detail
+ * - 下端の余白を常に置き、X アプリ内ブラウザなどで本文末尾が隠れるのを防ぐ。
+ * - 見出しは本文に出さず、ページタイトルと OGP に使う。
  */
-import EntryPostedAt from "@/components/entry/EntryPostedAt"
-import PostBody from "@/components/post/PostBody"
+import EntryPostedAt from "@/components/entry/EntryDetailView/EntryPostedAt"
+import PostBody from "@/components/timeline/PostBody"
+import PostRichText from "@/components/timeline/PostRichText"
 import type { SourceImage, SourceVideo } from "@/lib/entry/entry"
+import type { PostFacet } from "@/lib/atproto/richTextSegments"
+import type { PostLinkCard, PostQuote } from "@/lib/entry/postEmbedView"
 import { createTranslator, type PlainMessageKey } from "@/lib/i18n/translate"
 import ui from "@/styles/ui.module.css"
 import styles from "./index.module.css"
@@ -26,7 +21,13 @@ export type EntryPostView = {
     /** ISO文字列。表示整形は PostBody が行う */
     createdAt: string
     text: string
+    /** 本文の facets（メンション・ハッシュタグ・URLのリンク表示に使う） */
+    facets?: PostFacet[]
     images: SourceImage[]
+    /** 外部リンクの埋め込み */
+    linkCard?: PostLinkCard
+    /** 引用（画像・動画との併用を含む） */
+    quote?: PostQuote
     /** 動画投稿の動画（再生可能） */
     video?: SourceVideo
     /** 利用不可の動画（再生不可の表示のみ） */
@@ -44,8 +45,6 @@ interface Props {
     /** ISO文字列。表示整形は EntryPostedAt が行う（空なら日時なし） */
     createdAt: string
     sourcePostAvailable: boolean
-    /** 元投稿（Bluesky）のWeb URL。空なら元投稿リンクを非表示 */
-    sourceUrl?: string
     /** Entryのカード画像（View）のURL。無ければ非表示 */
     visualUrl?: string
     posts: EntryPostView[]
@@ -58,7 +57,6 @@ const {
     caption,
     createdAt,
     sourcePostAvailable,
-    sourceUrl = "",
     visualUrl = "",
     posts,
 } = Astro.props
@@ -80,35 +78,6 @@ const bodyKey =
 {
     statusCode === 200 ? (
         <article class={styles.container}>
-            <section class={`${ui["base-card"]} ${styles["header-card"]}`}>
-                {caption ? <p class={styles["body-text"]}>{caption}</p> : null}
-                {visualUrl ? (
-                    <img class={styles.visual} src={visualUrl} alt={heading || caption} data-testid="entry-visual" />
-                ) : null}
-                <dl class={styles["meta-list"]}>
-                    {sourceUrl && sourcePostAvailable ? (
-                        <div>
-                            <a
-                                href={sourceUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                data-testid="entry-source-link"
-                            >
-                                <span data-i18n="entry.detail.viewSource">{t("entry.detail.viewSource")}</span>
-                            </a>
-                        </div>
-                    ) : null}
-                    <div>
-                        <EntryPostedAt client:load createdAt={createdAt} />
-                    </div>
-                </dl>
-                {!sourcePostAvailable ? (
-                    <p class={styles["empty-message"]} data-i18n="entry.detail.sourceDeleted">
-                        {t("entry.detail.sourceDeleted")}
-                    </p>
-                ) : null}
-            </section>
-
             {posts.length > 0 ? (
                 <ol class={styles["post-list"]}>
                     {posts.map(post => (
@@ -119,11 +88,15 @@ const bodyKey =
                                     author={post.author}
                                     createdAt={post.createdAt}
                                     text={post.text}
+                                    facets={post.facets}
                                     images={post.images}
                                     video={post.video}
                                     unsupportedVideo={post.unsupportedVideo}
                                     unsupportedVideoLinkUrl={post.webUrl}
                                     postUrl={post.webUrl}
+                                    sourceLinkUrl={post.webUrl}
+                                    linkCard={post.linkCard}
+                                    quote={post.quote}
                                     engagement={post.engagement}
                                 />
                             </div>
@@ -131,6 +104,30 @@ const bodyKey =
                     ))}
                 </ol>
             ) : null}
+
+            <section class={`${ui["base-card"]} ${styles["header-card"]}`}>
+                <div class={styles["entry-meta"]}>
+                    <strong class={styles["entry-label"]} data-i18n="entry.detail.cardLabel">
+                        {t("entry.detail.cardLabel")}
+                    </strong>
+                    <p class={styles["posted-at"]}>
+                        <EntryPostedAt client:load createdAt={createdAt} />
+                    </p>
+                </div>
+                {caption ? (
+                    <p class={styles["body-text"]}>
+                        <PostRichText text={caption} />
+                    </p>
+                ) : null}
+                {visualUrl ? (
+                    <img class={styles.visual} src={visualUrl} alt={heading || caption} data-testid="entry-visual" />
+                ) : null}
+                {!sourcePostAvailable ? (
+                    <p class={styles["empty-message"]} data-i18n="entry.detail.sourceDeleted">
+                        {t("entry.detail.sourceDeleted")}
+                    </p>
+                ) : null}
+            </section>
         </article>
     ) : (
         <section class={styles["error-pane"]}>

@@ -1,8 +1,9 @@
 /** 設定画面の文言（英語）。キー集合・スロット名は日本語辞書と一致させる。 */
-import type { MessageEntries } from "../../translate"
+import type { MessageEntries } from "../../messageEntries"
 
 export const settings = {
     "settings.helpLink": "Need help? Click here.",
+    "settings.feedbackLink": "Report a bug or request a feature.",
     "settings.display.title": "Display",
     "settings.theme.label": "Theme",
     "settings.theme.system": "Follow system settings",
@@ -10,16 +11,23 @@ export const settings = {
     "settings.theme.dark": "Dark",
     "settings.locale.label": "Language",
     "settings.locale.system": "Follow system settings",
-    "settings.postForm.title": "Post form",
+    "settings.timelineHidden.label": "Hide the timeline",
+    "settings.timelineHidden.description":
+        "When on, only the post form is shown and the timeline is not loaded.",
+    "settings.post.title": "Post",
+    "settings.crossPost.title": "Cross-post",
     "settings.pinnedFormDisabled.label": "Don't pin the post form",
     "settings.pinnedFormDisabled.description":
         "When on, the post form is no longer pinned to the top of the screen. Open it with the sidebar or the floating new post button.",
     "settings.popupIntent.label": "Open a popup instead of {share}",
     "settings.popupIntent.description":
-        "When on, sharing after posting opens a post intent popup {popup} instead of the Web Share API (the share menu shown by {share}).",
+        "Opens {popup} (a popup) instead of {share} (the share menu). Turn this on if you use X and other SNS in a browser rather than their apps.",
     "settings.manualImageAttach.label": "Attach images manually",
     "settings.manualImageAttach.description":
-        "When on, no Skyshare URL is issued. When using {share}, image data is shared with the target app. When using a post intent (popup {popup}), set the images in the target SNS's post form.",
+        "When on, no Skyshare URL is issued. When using a post intent ({popup}popup), set the images in the target SNS's post form.",
+    "settings.linkCardPriority.label": "Prefer the Skyshare link card",
+    "settings.linkCardPriority.description":
+        "When a Skyshare link card is created, link cards for other sites are excluded.",
     "settings.truncateIntentText.label": "Truncate long text when sharing",
     "settings.truncateIntentText.description":
         'When on, when sharing to X or Taittsuu, the text is shortened with "..." so that it fits within the 140-character limit. Not available while Attach images manually is on.',
@@ -29,7 +37,7 @@ export const settings = {
     "settings.mentionSuggest.label": "Show mention suggestions",
     "settings.mentionSuggest.description":
         'When on, a list of mention suggestions appears when you type "@" in the post text.',
-    "settings.gate.title": "Default reply and quote settings",
+    "settings.gate.label": "Default reply and quote settings",
     "settings.gate.description":
         "Default settings for who can reply and whether quoting is allowed, used as the initial values for new posts.",
     "settings.gate.editButton": "Edit default reply and quote settings",
@@ -42,5 +50,10 @@ export const settings = {
     "settings.mastodon.instance.description":
         "The instance domain used when sharing to Mastodon. If not set, mastodon.social is used.",
     "settings.mastodon.domainError":
+        "The domain format is invalid. Enter only the domain name, without a scheme (such as https://) or a path (anything after /).",
+    "settings.misskey.instance.label": "Misskey{misskey} instance",
+    "settings.misskey.instance.description":
+        "The instance domain used when sharing to Misskey. If not set, misskey.io is used.",
+    "settings.misskey.domainError":
         "The domain format is invalid. Enter only the domain name, without a scheme (such as https://) or a path (anything after /).",
 } satisfies MessageEntries

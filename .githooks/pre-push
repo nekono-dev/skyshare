@@ -1,0 +1,9 @@
+#!/bin/sh
+# push 前に全層のテスト（`npm run test:all`）を実行する。
+# 失敗すると非ゼロで終わり、git が push を中止する。人間とエージェントは同じ hooksPath（scripts/git/setup-git-hooks.mjs）でこれを使う。
+# GitHub の Variables・Secrets は push 時に登録しない。デプロイ前に運用者が `npm run sync:github` を手動で実行する（docs/DEVELOP.md）。
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+# git がフックに渡すリポジトリの場所を外す。残すと、テストが一時フォルダで実行する git が、このリポジトリを操作する。
+unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE GIT_PREFIX
+npm run test:all

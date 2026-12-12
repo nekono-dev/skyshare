@@ -6,12 +6,16 @@ import { account } from "./account"
 import { common } from "./common"
 import { entry } from "./entry"
 import { error } from "./error"
+import { feedback } from "./feedback"
 import { guest } from "./guest"
 import { image } from "./image"
 import { nav } from "./nav"
 import { page } from "./page"
 import { post } from "./post"
+import { privacy } from "./privacy"
+import { schedule } from "./schedule"
 import { settings } from "./settings"
+import { survey } from "./survey"
 import { video } from "./video"
 
 export const ja = {
@@ -19,11 +23,15 @@ export const ja = {
     ...common,
     ...entry,
     ...error,
+    ...feedback,
     ...guest,
     ...image,
     ...nav,
     ...page,
     ...post,
+    ...privacy,
+    ...schedule,
     ...settings,
+    ...survey,
     ...video,
 } as const
