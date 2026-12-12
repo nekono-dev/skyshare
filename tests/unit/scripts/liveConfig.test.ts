@@ -45,10 +45,33 @@ describe("readLiveConfig", () => {
             readLiveConfig({
                 configPath: configPath(),
                 devVarsPath: devVarsPath(),
+                env: {},
             }),
         ).toEqual({
             skip: expect.stringContaining("SKYSHARE_E2E_APP_PASSWORD"),
         })
+    })
+
+    it("prefers the environment variable over .dev.vars", () => {
+        writeFileSync(
+            configPath(),
+            JSON.stringify({ identifier: "test.example" }),
+        )
+        writeFileSync(devVarsPath(), "SKYSHARE_E2E_APP_PASSWORD=from-file\n")
+        expect(
+            readLiveConfig({
+                configPath: configPath(),
+                devVarsPath: devVarsPath(),
+                env: { SKYSHARE_E2E_APP_PASSWORD: "from-env" },
+            }),
+        ).toMatchObject({ appPassword: "from-env" })
+        expect(
+            readLiveConfig({
+                configPath: configPath(),
+                devVarsPath: devVarsPath(),
+                env: {},
+            }),
+        ).toMatchObject({ appPassword: "from-file" })
     })
 
     it("throws an error naming a missing identifier", () => {
