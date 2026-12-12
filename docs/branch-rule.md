@@ -24,13 +24,13 @@ To pause work, run `git push -u origin <branch>` inside the workspace. To resume
 
 ## Kinds of branches
 
-| Branch                        | Direct changes | Parent (cut from / PR target) | PR on `finish` |
-| ----------------------------- | -------------- | ----------------------------- | -------------- |
-| `main`                        | Not allowed    | -                             | -              |
-| `develop`                     | Allowed        | `main`                        | Always         |
-| `dev/*` (default for `start`) | Allowed        | `develop`                     | Always         |
-| `fix/*`                       | Allowed        | `main`                        | Always         |
-| `release/*`                   | Allowed        | `main`                        | Never          |
+| Branch | Direct changes | Parent (cut from / PR target) | PR on `finish` |
+|---|---|---|---|
+| `main` | Not allowed | - | - |
+| `develop` | Allowed | `main` | Always |
+| `dev/*` (default for `start`) | Allowed | `develop` | Always |
+| `fix/*` | Allowed | `main` | Always |
+| `release/*` | Allowed | `main` | Never |
 
 Each line is a branch, each dot is a commit, and a merge is a merge by PR (pattern branches are examples).
 
@@ -85,14 +85,14 @@ On a protected branch, you can pull in the remote's new commits with the followi
 
 ## Troubleshooting
 
-| Message                                                                     | Meaning and fix                                                                                                                                                |
-| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `local <branch> has N commit(s) not in <parent> and origin has no <branch>` | Unpushed work exists only locally. Push it with `git push -u origin <branch>`, or delete it with `git branch -D <branch>` if unneeded, then run `start` again  |
-| `cannot reach origin`                                                       | The remote is unreachable. Retry once you are connected (starting from the parent while offline would make the histories diverge, so it is refused)            |
-| `local <branch> diverged from origin/<branch>`                              | Both the local and the remote have commits the other lacks. Inside the workspace, run `git pull --rebase` (or `git merge origin/<branch>`) and resolve by hand |
-| `cannot fast-forward`                                                       | Uncommitted changes conflict with bringing the branch up to the remote. Commit or stash them, then run `start` again                                           |
-| `uncommitted changes`                                                       | Commit or stash your uncommitted changes before `finish`                                                                                                       |
-| A branch that should be merged was resumed by `start`                       | The remote branch was left behind after the PR was merged. Use a different branch name for new work                                                            |
+| Message | Meaning and fix |
+|---|---|
+| `local <branch> has N commit(s) not in <parent> and origin has no <branch>` | Unpushed work exists only locally. Push it with `git push -u origin <branch>`, or delete it with `git branch -D <branch>` if unneeded, then run `start` again |
+| `cannot reach origin` | The remote is unreachable. Retry once you are connected (starting from the parent while offline would make the histories diverge, so it is refused) |
+| `local <branch> diverged from origin/<branch>` | Both the local and the remote have commits the other lacks. Inside the workspace, run `git pull --rebase` (or `git merge origin/<branch>`) and resolve by hand |
+| `cannot fast-forward` | Uncommitted changes conflict with bringing the branch up to the remote. Commit or stash them, then run `start` again |
+| `uncommitted changes` | Commit or stash your uncommitted changes before `finish` |
+| A branch that should be merged was resumed by `start` | The remote branch was left behind after the PR was merged. Use a different branch name for new work |
 
 ## Glossary
 

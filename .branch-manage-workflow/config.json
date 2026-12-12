@@ -6,5 +6,6 @@
     "dev/*": { "parent": "develop" },
     "fix/*": { "parent": "main" },
     "release/*": { "parent": "main", "pr": "none" }
-  }
+  },
+  "setup": ["node -e \"require('fs').accessSync('package.json')\" && npm ci"]
 }
