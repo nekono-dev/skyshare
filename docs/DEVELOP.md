@@ -183,7 +183,7 @@ npm run test:live
 
 ### 5.0 デプロイ前の準備（手動の登録）
 
-配備（`release/**`・`develop` への push、手動実行の deploy）の前に、運用者が GitHub の Variables・Secrets を手元の値に合わせる。push では自動で登録されないため、この手順を省くと古い値で配備される。
+配備（`develop` への push、手動実行の deploy）の前に、運用者が GitHub の Variables・Secrets を手元の値に合わせる。push では自動で登録されないため、この手順を省くと古い値で配備される。
 
 ```sh
 npm run sync:github -- --dry-run   # 登録する名前だけを表示する（値は表示しない）
@@ -205,7 +205,7 @@ gh variable list -R <owner>/<repo> # 登録できたか確認する
 | `dev/**`     | `skyshare-develop` の Preview（`XXXX`） | `XXXX.develop.<SITE_HOST>` | ブランチごとの確認（Cron は動かない）  |
 | `main`       | 配備しない                              | —                          | 公開の基準。直接の作業をしない         |
 
-- `release/**` と `develop` への push で `.github/workflows/deploy.yaml` が起動し、テスト・型検査・E2E を通った場合だけ配備する。手動実行（Actions → deploy → Run workflow）は既定で `dry_run`（ビルドと `wrangler deploy --dry-run` のみ）になる。
+- `develop` への push で `.github/workflows/deploy.yaml` が起動し、テスト・型検査・E2E を通った場合だけ配備する。`release/**` は push では配備しない。本番へは、Actions → deploy → Run workflow で「Use workflow from」に `release/**` のブランチを選び、`dry_run` を外して手動で実行する。手動実行は既定で `dry_run`（ビルドと `wrangler deploy --dry-run` のみ）になる。
 - `release/**` の配備は `production`、`develop` ブランチの配備は `develop` の環境の設定を使う。
 - `publish`・`unpublish` は可視フラグを切り替えた後に画面へ反映するため、再配備を起動する。手動起動は `gh workflow run deploy.yaml --ref <ブランチ> -f dry_run=false`。本番は最新の `release/**` ブランチ、develop は `develop` を指定する。CLI は配備の完了を確認しないため、運用者が完了を確認する。
 - CLI から再配備を起動するための専用トークン `SURVEY_DEPLOY_TOKEN`（権限・保存・優先順位）は [survey-operation.md](./survey-operation.md) の「5. 再配備トークン」に従う。
@@ -213,12 +213,12 @@ gh variable list -R <owner>/<repo> # 登録できたか確認する
 - `dev/**` への push で `.github/workflows/preview.yaml` が develop 用の Worker の Preview を作る（`wrangler preview`。ブランチ名は 54 文字以内で、XXXX は 50 文字以内。develop が一度配備済みであること）。同じブランチへ再 push しても URL は変わらない。
 - `dev/**` のプレビューは `develop` の環境の設定を使う。
 - ブランチと配備先の Worker・ドメインの対応は、`deploy.yaml` の `resolve` ジョブ（ブランチ名の規則）と `scripts/config/render-deploy-config.mjs`（Worker 名・ドメイン）にある（5.3）。変えるときは両方を直す。
-- `release/**` はすべて同じ本番の Worker・D1・R2 に配備するため、配備は直列化している。古いリリースへの再 push で本番を巻き戻さないよう、新しい名前でリリースを切る。本番へのリリースは明示的な依頼に基づいて行う。
+- `release/**` はすべて同じ本番の Worker・D1・R2 に配備するため、配備は直列化している。古いリリースのブランチを選んだ手動実行で本番を巻き戻さないよう、新しい名前でリリースを切る。本番へのリリースは明示的な依頼に基づいて行う。
 - `wrangler preview` では Cron が動かない。予約の自動投稿は develop 環境（`https://develop.<SITE_HOST>`）で確認する。D1・R2 は本番と別なので、本番の予約には触れない。
 
 ### 5.2 CI の流れ（deploy.yaml）
 
-1. 先に配備先を決める `resolve`、テストと型検査の `verify`、E2E の `e2e`、共有設定を調べる `survey-config-guard` が動く。`resolve` は `release/**` を `production`、`develop` を `develop` とし、それ以外は配備先なしにする。門番は環境の設定を使わず、リポジトリまたは組織の変数に `SURVEY_CONFIG` が残っていれば失敗する。これらがすべて成功し、配備先がある場合だけ、同じ名前の GitHub Environment を使う `deploy` に進む。
+1. 先に配備先を決める `resolve`、テストと型検査の `verify`、E2E の `e2e`、共有設定を調べる `survey-config-guard` が動く。`resolve` は実行したブランチが `release/**`（手動実行のみ）なら `production`、`develop` なら `develop` とし、それ以外は配備先なしにする。門番は環境の設定を使わず、リポジトリまたは組織の変数に `SURVEY_CONFIG` が残っていれば失敗する。これらがすべて成功し、配備先がある場合だけ、同じ名前の GitHub Environment を使う `deploy` に進む。
 2. `node scripts/config/render-deploy-config.mjs <配備先>` が、`config/wrangler.template.jsonc` から `wrangler.jsonc` を作る。Worker 名（`skyshare` / `skyshare-develop`）・独自ドメイン（`<SITE_HOST>` / `develop.<SITE_HOST>`。develop はプレビュー用に `previews_enabled`）に加え、GitHub の Variables から `config/production.json` と vars・develop 用の D1・R2（名前と ID）・`_legacy/frontend/.env.production` を作る。必須の値が無ければ異常終了する（誤配備の防止）。
 3. ビルドする。対象の GitHub Environment の `SURVEY_CONFIG` だけをビルドに渡す（`release/**` は `production`、`develop` は `develop`）。ビルドには設定生成と、結果ページ用に R2 から公開済みの統計を読む処理も含む。
 4. `npx wrangler deploy --dry-run` で Cloudflare への配備を検証する。手動実行で `dry_run` が `true` の場合は、ここまでで終了し、D1 マイグレーション・Worker の配備・シークレット登録は行わない。
@@ -383,7 +383,7 @@ done
 
 ### 6.8 初回の配備
 
-1. `release/XXX` を作って push し本番へ、`develop` に push して develop 環境へ配備する（Actions → deploy → Run workflow で `dry_run` を外して実行してもよい）。
+1. `develop` に push して develop 環境へ配備する。本番へは `release/XXX` を作って push したうえで、Actions → deploy → Run workflow でそのブランチを選び、`dry_run` を外して手動で実行する（`release/**` の push では配備されない）。
 2. develop を 1 回配備した後に 6.7 の登録を行う。以降、`dev/XXXX` への push でプレビューが作られる。
 
 ### 6.9 push では登録しない（決定 2026-10-31）

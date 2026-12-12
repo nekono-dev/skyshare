@@ -1,7 +1,8 @@
-# release/* と develop の push で Cloudflare Workers へ配備する。`e2e.yaml` を `workflow_call` で呼び出す。
+# develop への push と、release/** に対する手動実行で Cloudflare Workers へ配備する。`e2e.yaml` を `workflow_call` で呼び出す。
+# release/** は push では配備せず、Actions → deploy → Run workflow でブランチに release/** を選んで実行する。
 #
 # 配備先とブランチの対応（下の resolve ジョブが正本）:
-# - production: release/** → 本番の Worker（skyshare、SITE_HOST のドメイン）
+# - production: release/**（手動実行のみ）→ 本番の Worker（skyshare、SITE_HOST のドメイン）
 # - develop: develop → develop 用の別の Worker（skyshare-develop、develop.<SITE_HOST>）。Cron が動く確認用の環境で、
 #   D1・R2 も develop 専用。dev/* のプレビュー（preview.yaml）はこの Worker に作られる
 #
@@ -11,12 +12,12 @@
 # - Secrets:   CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID
 # - Variables: PUBLIC_LEGACY_BACKEND_ENDPOINT / PUBLIC_DEFAULT_ATP_SERVICE / PUBLIC_NODE_ENV /
 #              PUBLIC_OGP_EXTRACTOR_API / PUBLIC_PLC_DIRECTORY_BASE_URL と、運用者ごとの設定（docs/DEVELOP.md）
-# 手動実行で `dry_run` が true の場合はビルドと wrangler の検証だけを行い、公開しない。
+# 手動実行で `dry_run` が true（既定）の場合はビルドと wrangler の検証だけを行い、公開しない。release/** への本番配備は `dry_run` を外して実行する。
 name: deploy
 
 on:
   push:
-    branches: ["release/**", develop]
+    branches: [develop]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -42,7 +43,7 @@ env:
   PUBLIC_GA_MEASUREMENT_ID: ${{ vars.PUBLIC_GA_MEASUREMENT_ID }}
 
 jobs:
-  # push されたブランチから配備先を決める。手動実行で別のブランチが選ばれたときは配備先が無く、配備しない
+  # 実行したブランチから配備先を決める（release/** は手動実行のときだけ起動する）。release/**・develop 以外のブランチが選ばれたときは配備先が無く、配備しない
   resolve:
     runs-on: ubuntu-latest
     outputs:
