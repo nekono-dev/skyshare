@@ -63,6 +63,11 @@ jobs:
             fi
             echo "::warning::キャッシュからの導入に失敗したため、ミラーから取得し直します"
             tail -20 /tmp/dpkg.log
+            # 依存が足りず途中で止まった導入が残ると、以降の apt-get が Unmet dependencies で失敗する。
+            # 先に不足の依存をミラーから補って、壊れた状態を直す
+            sudo dpkg --configure -a || true
+            sudo apt-get update
+            sudo apt-get install -f -y
           fi
           # Playwright が必要とするライブラリのうち、このランナーに無いものの一覧
           # （--dry-run は不足があると終了コード 1 を返すため、終了コードは見ない）
