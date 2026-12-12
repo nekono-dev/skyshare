@@ -27,7 +27,7 @@ To pause work, run `git push -u origin <branch>` inside the workspace. To resume
 | Branch                        | Direct changes | Parent (cut from / PR target) | PR on `finish` |
 | ----------------------------- | -------------- | ----------------------------- | -------------- |
 | `main`                        | Not allowed    | -                             | -              |
-| `develop`                     | Not allowed    | `main`                        | -              |
+| `develop`                     | Allowed        | `main`                        | Always         |
 | `dev/*` (default for `start`) | Allowed        | `develop`                     | Always         |
 | `fix/*`                       | Allowed        | `main`                        | Always         |
 | `release/*`                   | Allowed        | `main`                        | Never          |
@@ -73,18 +73,6 @@ gitGraph
 - A branch with a fixed name pattern (e.g. `feature/*`) can only be cut from its designated parent. A direct-commit branch (one that creates no PR) cannot be cut from another direct-commit branch.
 - Work branches may be merged into each other freely.
 - These rules are enforced by the agent hook. Operations that violate them are rejected before they run.
-
-## Merging the parent into a branch
-
-This applies to branches that have `protected` (direct changes are forbidden) and `parent` set in the config. In the table above, these are the rows where "Direct changes" is "Not allowed" and "Parent" has a value. In this repository: `develop` (parent: `main`).
-
-To merge the parent into such a branch, do not create a work branch. On that branch itself:
-
-1. `git merge <parent>`
-2. If there are conflicts, resolve them by hand and run `git commit`
-3. `git push`
-
-The hook allows only this operation (and only when the change consists of nothing but merging the parent).
 
 ## Catching up with the remote
 

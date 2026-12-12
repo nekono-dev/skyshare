@@ -147,7 +147,9 @@ function start(args) {
   if (!name) die("usage: bmw start <name|branch>")
   const branch = branchNameOf(name)
   const entry = resolveBranch(cfg, branch)
-  if (entry.protected && !entry.pattern)
+  // 保護された固定名は作業場所を開かない。リモートに無いときに親から作り直すことだけを許す
+  const fixedProtected = entry.protected && !entry.pattern
+  const dieProtected = () =>
     die(
       `${branch} is protected; start a branch cut from it (${
         Object.values(cfg.branches)
@@ -156,6 +158,7 @@ function start(args) {
           .join(", ") || "none configured"
       })`,
     )
+  if (fixedProtected && !entry.parent) dieProtected()
   const ok = (a, cwd = root) => {
     try {
       run("git", a, { cwd, stdio: "pipe" })
@@ -173,6 +176,42 @@ function start(args) {
   if (ls.status !== 0 && ls.status !== 2)
     die(`cannot reach origin to look up ${branch}; ${(ls.stderr || "").trim()}`)
   const remote = ls.status === 0
+  if (fixedProtected && remote) dieProtected()
+  const hasLocal = ok(["rev-parse", "--verify", "-q", `refs/heads/${branch}`])
+  // 親の参照: origin の最新を優先し、取れなければローカルの親（警告する）。
+  // 固定名は作成と同時に push するので、古いかもしれないローカルの親は使わない
+  const parentRef = parent => {
+    if (ok(["fetch", "origin", parent])) return `origin/${parent}`
+    if (!entry.pattern)
+      die(`failed to fetch origin/${parent}; push ${parent} to origin first`)
+    console.error(
+      `warning: failed to fetch origin/${parent}; using local ${parent}`,
+    )
+    return parent
+  }
+  // 親に無い独自コミットを持つローカルは未 push の作業とみなして止める
+  const assertNoOwnCommits = (parent, base) => {
+    const own = Number(
+      run("git", ["rev-list", "--count", branch, `^${base}`], { cwd: root }),
+    )
+    if (own > 0)
+      die(
+        `local ${branch} has ${own} commit(s) not in ${parent} and origin has no ${branch}; push it (git push -u origin ${branch}) or delete it (git branch -D ${branch}) first`,
+      )
+  }
+  if (fixedProtected) {
+    // 親の位置をそのまま push するだけで、新しいコミットは加えない。ローカルのブランチには触れない
+    const base = parentRef(entry.parent)
+    if (hasLocal) assertNoOwnCommits(entry.parent, base)
+    run(
+      "git",
+      ["push", "origin", `refs/remotes/${base}:refs/heads/${branch}`],
+      { cwd: root },
+    )
+    return console.error(
+      `created: ${branch} (from ${entry.parent}; pushed, protected: no worktree)`,
+    )
+  }
   if (
     remote &&
     !ok([
@@ -207,18 +246,9 @@ function start(args) {
   }
   const dir = wtDirOf(branch)
   if (existsSync(dir)) die(`already exists: ${dir}`)
-  const local = ok(["rev-parse", "--verify", "-q", `refs/heads/${branch}`])
-  // 親の参照: origin の最新を優先し、取れなければローカルの親（警告する）
-  const parentRef = parent => {
-    if (ok(["fetch", "origin", parent])) return `origin/${parent}`
-    console.error(
-      `warning: failed to fetch origin/${parent}; using local ${parent}`,
-    )
-    return parent
-  }
   let state
   if (remote) {
-    if (local) {
+    if (hasLocal) {
       // リモートが先行していれば追従し、分岐していれば手作業を求める。ローカルが先行（未 push あり）ならそのまま使う
       if (ok(["merge-base", "--is-ancestor", branch, `origin/${branch}`]))
         run("git", ["branch", "-f", branch, `origin/${branch}`], { cwd: root })
@@ -231,25 +261,21 @@ function start(args) {
       })
     state = "resumed"
   } else {
-    // リモートに無い: 親の最新 HEAD から作る。親のない固定名は作れない
-    if (!entry.pattern)
-      die(`branch ${branch} does not exist and cannot be created (no parent)`)
+    // リモートに無い: 親の最新 HEAD から作る。親の設定が無い固定名は作れない
+    if (!entry.pattern && !entry.parent)
+      die(
+        `branch ${branch} does not exist and cannot be created (no parent in config.json)`,
+      )
     const parent = parentOf(entry, branch)
     const base = parentRef(parent)
-    if (local) {
-      // 親に無い独自コミットを持つローカルは未 push の作業とみなして止める。無ければ残骸なので消して作り直す
-      const own = Number(
-        run("git", ["rev-list", "--count", branch, `^${base}`], { cwd: root }),
-      )
-      if (own > 0)
-        die(
-          `local ${branch} has ${own} commit(s) not in ${parent} and origin has no ${branch}; push it (git push -u origin ${branch}) or delete it (git branch -D ${branch}) first`,
-        )
+    if (hasLocal) {
+      // 独自コミットが無ければ残骸なので消して作り直す
+      assertNoOwnCommits(parent, base)
       run("git", ["branch", "-D", branch], { cwd: root })
     }
     run("git", ["worktree", "add", "-b", branch, dir, base], { cwd: root })
-    // 保護されたパターン（develop/* など）は直接 commit しないので、子を切れるようにすぐ push する
-    if (entry.protected)
+    // 固定名と保護されたパターン（develop/* など）は他のブランチの切り出し元になるので、すぐ push する
+    if (!entry.pattern || entry.protected)
       run("git", ["push", "-u", "origin", branch], { cwd: dir })
     state = `created from ${parent}`
   }

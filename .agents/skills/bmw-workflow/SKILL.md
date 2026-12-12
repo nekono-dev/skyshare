@@ -14,6 +14,7 @@ Sandboxed shell: `start`, `git commit`, and `finish` write to `.git` or use the 
 - Read `.branch-manage-workflow/config.json` first. `<branch>` must match a key in `branches` (e.g. `feature/<topic>` for `feature/*`).
 - If the key's `parent` is a pattern (e.g. `develop/*`), name the branch `<prefix><id>/<topic>`, where `<id>` is the `*` part of the parent, any string (`feature/blog/api` is cut from `develop/blog` or `hotfix/blog`). If that parent does not exist, `start` it first (this also pushes it).
 - Never commit on a `protected` branch. Run `finish` on a protected pattern branch (`develop/<id>`) only when the user asks to open its PR.
+- If a protected `<branch>` with a `parent` (e.g. `develop`) is missing on origin, `start <branch>` recreates it from the parent and pushes it. It prints no worktree path; `start` your work branch next.
 - The last output line is the worktree path.
 - If `start` fails, never edit the original checkout instead. Fix the cause or stop and report.
 - From now on, set the shell tool's working directory to that path on **every** call; `cd` does not carry over.
