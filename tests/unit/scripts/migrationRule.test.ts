@@ -195,6 +195,14 @@ describe("check-migrations CLI", () => {
             fs.writeFileSync(path.join(root, "migrations", f), "select 1;")
         return root
     }
+    // CI の環境変数（PR のベース・ヘッド・ブランチ名）が検査の既定値に混ざらないようにする
+    const cleanEnv = (): NodeJS.ProcessEnv => {
+        const env = { ...process.env }
+        delete env.GITHUB_BASE_REF
+        delete env.GITHUB_HEAD_REF
+        delete env.GITHUB_REF_NAME
+        return env
+    }
     const run = (root: string, args: string[]) =>
         spawnSync(
             "node",
@@ -204,7 +212,7 @@ describe("check-migrations CLI", () => {
                 root,
                 ...args,
             ],
-            { encoding: "utf8" },
+            { encoding: "utf8", env: cleanEnv() },
         )
 
     it("fails on develop with a later migration", () => {
