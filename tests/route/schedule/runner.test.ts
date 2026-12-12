@@ -1,7 +1,13 @@
 /** 予約投稿の定期実行と後片付けを確認する。 */
 import { env } from "cloudflare:test"
 import { beforeEach, describe, expect, it } from "vitest"
-import { CREDENTIAL_IDLE_SECONDS, insertSchedule } from "@/lib/schedule/store"
+import {
+    claimSchedulesByIds,
+    CREDENTIAL_IDLE_SECONDS,
+    findRunnable,
+    insertSchedule,
+    STALE_SECONDS,
+} from "@/lib/schedule/store"
 import {
     HOUSEKEEPING_MINUTE_OF_DAY_UTC,
     isHousekeepingTime,
@@ -86,6 +92,52 @@ describe("runScheduledPosts", () => {
         const state = await scheduleState("r-stale")
         expect(state?.last_error).toBe("InvalidRecord")
         expect(state?.attempts).toBe(1)
+    })
+})
+
+describe("findRunnable / claimSchedulesByIds", () => {
+    beforeEach(async () => {
+        await resetScheduleTables()
+    })
+
+    it("reports nothing to do when no schedule is due and none is stuck", async () => {
+        await queue("f-future", NOW + 3600)
+        await queue("f-running-fresh", NOW - 60, {
+            status: "running",
+            updatedAt: NOW - 10,
+        })
+        expect(await findRunnable(env.DB, NOW, STALE_SECONDS, 5)).toEqual({
+            dueIds: [],
+            hasStale: false,
+        })
+    })
+
+    it("lists due pending schedules by run time up to the limit and flags a stuck running schedule", async () => {
+        await queue("f-due-2", NOW - 60)
+        await queue("f-due-1", NOW - 120)
+        await queue("f-due-3", NOW)
+        await queue("f-stale", NOW - 3600, {
+            status: "running",
+            updatedAt: NOW - STALE_SECONDS - 1,
+        })
+        expect(await findRunnable(env.DB, NOW, STALE_SECONDS, 2)).toEqual({
+            dueIds: ["f-due-1", "f-due-2"],
+            hasStale: true,
+        })
+    })
+
+    it("claims only the listed schedules that are still pending", async () => {
+        await queue("c-a", NOW - 60)
+        await queue("c-b", NOW - 120)
+        await queue("c-taken", NOW - 30, { status: "running" })
+        const rows = await claimSchedulesByIds(
+            env.DB,
+            ["c-a", "c-b", "c-taken"],
+            NOW,
+        )
+        expect(rows.map(r => r.id)).toEqual(["c-b", "c-a"])
+        expect((await scheduleState("c-a"))?.status).toBe("running")
+        expect(await claimSchedulesByIds(env.DB, [], NOW)).toEqual([])
     })
 })
 

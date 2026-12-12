@@ -16,6 +16,8 @@ export {
 
 export {
     claimDueSchedules,
+    claimSchedulesByIds,
+    findRunnable,
     saveProgress,
     releaseSchedule,
     failSchedule,

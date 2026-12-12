@@ -36,6 +36,81 @@ export const claimDueSchedules = async (
 }
 
 /**
+ * 定期実行の最初に、取り出す予約と回収する予約があるかを読み取りだけの1文で調べる。
+ *
+ * 処理の趣旨:
+ * - D1 は、条件に合う行が無く何も変えない UPDATE でも数行を読んだと数える（開発環境の計測で 3〜5 行）。
+ *   読み取りだけの SELECT なら約 1 行で済むため、予約が無い毎分の実行では UPDATE を流さない。
+ * - 並びは実行時刻だけで決める。`id` でも並べると索引の外で並べ替えが要り、読む行が増える。
+ *   同じ実行時刻の予約の間の順は、取り出しの結果に影響しない（どれも同じ回に実行される）。
+ *
+ * Input:
+ * - `now`: 現在時刻（UNIX 秒）
+ * - `staleSeconds`: 実行中のまま更新が無いと止まったとみなす秒数
+ * - `limit`: 取り出す予約の最大件数（CLAIM_LIMIT に丸める）
+ *
+ * Output: `{ dueIds, hasStale }`。`dueIds` は時刻の来た待機中の予約の識別子（実行時刻の早い順）
+ *
+ * Example: 予約が無ければ `{ dueIds: [], hasStale: false }`
+ */
+export const findRunnable = async (
+    db: D1Database,
+    now: number,
+    staleSeconds: number,
+    limit: number,
+): Promise<{ dueIds: string[]; hasStale: boolean }> => {
+    const n = Math.max(0, Math.min(limit, CLAIM_LIMIT))
+    const { results } = await db
+        .prepare(
+            `SELECT id, status FROM (
+               SELECT id, status FROM scheduled_posts
+               WHERE status = 'pending' AND run_at <= ?
+               ORDER BY run_at LIMIT ?
+             )
+             UNION ALL
+             SELECT id, status FROM (
+               SELECT id, status FROM scheduled_posts
+               WHERE status = 'running' AND updated_at < ?
+               LIMIT 1
+             )`,
+        )
+        .bind(now, n, now - staleSeconds)
+        .all<{ id: string; status: string }>()
+    return {
+        dueIds: results.filter(r => r.status === "pending").map(r => r.id),
+        hasStale: results.some(r => r.status === "running"),
+    }
+}
+
+/**
+ * 指定した待機中の予約を実行中にして、実行時刻の早い順に返す。
+ * 待機中の行だけを変えるため、調べてから取り出すまでに別の実行が取り出した予約は返らない。
+ *
+ * Input: `ids`（`findRunnable` の `dueIds`）、`now`（UNIX 秒）
+ * Output: 実行中にした予約の配列。`ids` が空なら D1 に問い合わせず空配列
+ */
+export const claimSchedulesByIds = async (
+    db: D1Database,
+    ids: string[],
+    now: number,
+): Promise<ScheduleRow[]> => {
+    const target = ids.slice(0, CLAIM_LIMIT)
+    if (target.length === 0) return []
+    const { results } = await db
+        .prepare(
+            `UPDATE scheduled_posts SET status = 'running', updated_at = ?
+             WHERE status = 'pending'
+               AND id IN (${target.map(() => "?").join(", ")})
+             RETURNING *`,
+        )
+        .bind(now, ...target)
+        .all<DbRow>()
+    return results
+        .map(toScheduleRow)
+        .sort((a, b) => a.runAt - b.runAt || a.id.localeCompare(b.id))
+}
+
+/**
  * 実行中の予約の進捗を保存する。実行中でなければ更新せず false を返す
  * （別の実行に回収された予約への書き込みを防ぐ）。
  */
