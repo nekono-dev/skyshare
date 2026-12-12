@@ -52,7 +52,10 @@ describe("deploy workflow survey environment", () => {
     const deployJob = job(code, "deploy")
 
     it("keeps the existing deployment triggers, concurrency and workflow permissions", () => {
-        expect(code).toContain('branches: ["release/**", develop]')
+        // release/** は push で配備せず、手動実行（workflow_dispatch）だけで配備する
+        expect(code).toContain("branches: [develop]")
+        expect(code).not.toContain('"release/**"')
+        expect(code).toContain("workflow_dispatch:")
         expect(code).toContain(
             "group: deploy-${{ needs.resolve.outputs.target }}",
         )
