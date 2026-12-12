@@ -53,6 +53,8 @@ Skyshare v2 は Cloudflare Workers 上で動く。v1 の機能を使う場合だ
 
 ### 1.1 作業ブランチの worktree と新しい clone
 
+作業ブランチは branch-manage-workflow（`node .branch-manage-workflow/bmw.mjs start <名前>`）で作り、`.worktree/dev-<名前>` の作業場所で進める。使い方・ブランチの種類・取り込みの流れは [branch-rule_ja.md](./branch-rule_ja.md)（English: [branch-rule.md](./branch-rule.md)）にある。
+
 Git 管理外のファイル（`node_modules`・`src/client/`・`wrangler.jsonc`・`.dev.vars`）は含まれない。上の 1〜3 を行う。`wrangler.jsonc` は作業元からコピーせず、`npm run setup:local` で作る。
 
 配備の設定は CI が `scripts/config/render-deploy-config.mjs` で生成する（5.2）。手元の開発・テストでは使わない。
@@ -228,6 +230,7 @@ gh variable list -R <owner>/<repo> # 登録できたか確認する
 
 ### 5.3 ブランチの規則
 
+- 作業ブランチの作成・取り込みの手順と、ブランチの種類ごとの規則（直接変更の可否・親・PR）は [branch-rule_ja.md](./branch-rule_ja.md) にある。
 - 配備先は `deploy.yaml` の `resolve` ジョブが決める（`release/**` → `production`、`develop` → `develop`）。Worker 名と独自ドメインは `scripts/config/render-deploy-config.mjs` が `<SITE_HOST>`（GitHub の Variables）から作るため、リポジトリに運用者のドメインを書かない。
 - Preview は develop の Worker に作られ、URL は `https://<名前>.develop.<SITE_HOST>` になる（`preview.yaml`）。
 - 作業ブランチは `dev/<小文字英数字とハイフン>`（54 文字以内）。`dev/**` への push でプレビューが作られる。ブランチ名の規則を変えるときは `preview.yaml` の判定を直す。
