@@ -2,7 +2,7 @@
 
 ## 依存規則の検査
 
-`npm run test:imports` が、`structure.md` と `structure-*.md` の規約を次の規則で検査する（`scripts/architecture/`）。既存の違反は `config/architecture/import-allowlist.json` に、持ち主（steering の文書名）と理由（`reason`）付けで記録する。許容リストに無い違反と、理由の無い項目は失敗になる。
+`npm run test:imports` が、`structure.md` と `structure/` 配下の文書の規約を次の規則で検査する（`scripts/architecture/`）。既存の違反は `config/architecture/import-allowlist.json` に、持ち主（steering の文書名）と理由（`reason`）付けで記録する。許容リストに無い違反と、理由の無い項目は失敗になる。
 
 | 規則                | 内容                                                                                                      | 根拠                                                   |
 | ------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |

@@ -60,7 +60,7 @@ P0 の unit 層のファイルに `config/test/stryker.config.mjs` で行う（`
 
 - **CI（PR）**: E2E（`e2e.yaml`、`npm run test:e2e`）だけを必須にする（GitHub の main のルールセットで設定）。live は実行しない。
 - **push の前（ローカル）**: `npm run test:all`。`.githooks/pre-push` が失敗時に push を止める。`prepare` と `session-start.sh` が `core.hooksPath` を `.githooks` に設定し、人間とエージェントは同じ hook を使う。
-- **`test:all` の順序**: codegen → 型検査 → lexicon → imports（依存規則）→ migrations → unit → component → route → render → e2e。いずれかの失敗で全体を失敗にする。
+- **`test:all` の順序**: codegen → 型検査 → lexicon → imports（依存規則）→ migrations → mermaid → unit → component → route → render → e2e。いずれかの失敗で全体を失敗にする。
 - リポジトリ全体の整形は pre-commit が行う。`build:prepare` と E2E の起動は整形しない。
 - route 層の互換日付は同梱の workerd が対応する最新で、本番（`config/wrangler.template.jsonc`）との差は、設定の読み込み時に警告として出す（`config/test/vitest.route.config.ts`）。
 

@@ -6,9 +6,10 @@ Astro（SSR）を Cloudflare Workers で動かす。画面は Astro のページ
 
 - 永続化: D1（`migrations/`）と R2（用途ごとにバケットを分ける。下の「R2 バケットの使い方」）。外部: Bluesky、OGP 抽出サービス、旧バックエンド（pageDB）、GitHub API（Issue 作成）。フィードバックの送信間隔は Workers の Rate Limiter（アカウントの DID がキー）で制限する。
 - 設定と秘密: 非秘密の値は `config/<名前>.json`（`develop`・`production`・`e2e`。雛形は `*.example.json`）に置き、`scripts/config/render-wrangler.mjs` が `config/wrangler.template.jsonc` から `wrangler.jsonc` を生成する（生成物と `config/*.json` は gitignore 対象。手で編集しない）。秘密は `.dev.vars` と Worker のシークレットに置く（`scripts/secrets/`）。wrangler を呼ぶ道具（`sync:github`・`ensure-worker-secrets`・`test:live`、`deploy`・`prev`・`dev:build`）は、`scripts/lib/dev-vars.mjs` が `.dev.vars` の Cloudflare 認証情報を、環境変数が未設定の名前だけ補う（シェルの環境変数が先。npm スクリプトからは `scripts/dev/with-dev-vars.mjs` 経由）。`npm run survey` は独自の決まりがあるため対象外。
-- 配備: GitHub Actions（`.github/workflows/`）がビルドと `wrangler deploy` を行い、必須の値が欠けると止める。develop の Worker・D1・R2 は名前の末尾に `-develop` を付ける（手順は `docs/DEVELOP.md`）。
-- アンケート: 日次処理が集計を R2 に書き、ビルド時に `src/pages/surveys/[...slug].astro` が結果を静的ページにする（ログインページのリンクとの照合は `scripts/build/check-survey-results-links.mjs`）。運用者は（手順は `docs/survey-operation.md`）`npm run survey`（`hack/survey-cli/`）で、環境ごとの設定（GitHub Environments の変数 `SURVEY_CONFIG`）を操作する。環境は `--env` で必ず指定する。Claude からは `survey-run` の skill 経由で使い、`npm run survey:*` は許可済み。
+- 配備: GitHub Actions（`.github/workflows/`）がビルドと `wrangler deploy` を行い、必須の値が欠けると止める。CI 用の設定は `scripts/config/render-deploy-config.mjs` が環境変数から作る。develop の Worker・D1・R2 は名前の末尾に `-develop` を付ける（手順は `docs/DEVELOP.md`）。
+- アンケート: 日次処理が集計を R2 に書き、ビルド時に `src/pages/surveys/[...slug].astro` が結果を静的ページにする（ログインページのリンクとの照合は `scripts/build/check-survey-results-links.mjs`）。`SURVEY_CONFIG` はビルドの前に `npm run survey:render`（`build:prepare` と `build:v2` が呼ぶ）で配信用の静的な設定ファイルにする（未設定ならアンケート機能が無いビルドになる）。運用者は（手順は `docs/survey-operation.md`）`npm run survey`（`hack/survey-cli/`）で、環境ごとの設定（GitHub Environments の変数 `SURVEY_CONFIG`）を操作する。環境は `--env` で必ず指定する。Claude からは `survey-run` の skill 経由で使い、`npm run survey:*` は許可済み。
 - 生成物: `scripts/build/build-openapi-document.ts` が OpenAPI を作り、`orval` が `src/client/openapi/` を作る（手で編集しない）。
+- 旧フロントエンド: `_legacy/frontend` は独立してビルドし（`build:legacy`）、成果物を `dist/client/legacy` に同梱する。v2 のコードからは import しない。
 - アクセス解析（任意）: `PUBLIC_GA_MEASUREMENT_ID` を設定したときだけタグを出す。
 
 ## Core Technologies
@@ -63,4 +64,4 @@ R2（Cloudflare のオブジェクトストレージ）を使うときの、プ�
 ---
 
 _Document standards and patterns, not every dependency._
-_updated_at: 2026-12-12（dev-vars 補完・branch-manage-workflow・survey-operation を反映）_
+_updated_at: 2026-12-12（dev-vars 補完・branch-manage-workflow・survey-operation・survey:render・旧フロントの同梱を反映）_
