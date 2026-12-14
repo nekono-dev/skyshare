@@ -75,6 +75,8 @@ type Props = {
   previewContainerRef?: RefObject<HTMLDivElement | null>
   /** セルフラベル付きのときのサムネ加工。未指定・強さ0なら加工しない */
   mask?: ThumbnailMask | null
+  /** 加工後のサムネを作り直している間 true。送信前に待たせるために親へ伝える */
+  onMaskPendingChange?: (pending: boolean) => void
 }
 
 /**
@@ -103,7 +105,14 @@ export type ImagePickerHandle = {
  */
 export const Component = forwardRef<ImagePickerHandle, Props>(
   function ImagePicker(
-    { value, onChange, disabled = false, previewContainerRef, mask },
+    {
+      value,
+      onChange,
+      disabled = false,
+      previewContainerRef,
+      mask,
+      onMaskPendingChange,
+    },
     ref,
   ) {
     const translator = useT()
@@ -127,16 +136,24 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
     onChangeRef.current = onChange
     // 現在のサムネに反映済みの加工設定（変更がなければ作り直さない）
     const appliedMaskKeyRef = useRef(maskKey(mask))
+    const onMaskPendingChangeRef = useRef(onMaskPendingChange)
+    onMaskPendingChangeRef.current = onMaskPendingChange
 
     // 加工設定が変わったら、先頭4枚から合成サムネだけを作り直す（原本は触らない）。
     const currentMaskKey = maskKey(mask)
     useEffect(() => {
-      if (currentMaskKey === appliedMaskKeyRef.current) return
+      if (currentMaskKey === appliedMaskKeyRef.current) {
+        // 反映済みの設定に戻された場合は、作り直しの待ちを解除する
+        onMaskPendingChangeRef.current?.(false)
+        return
+      }
+      onMaskPendingChangeRef.current?.(true)
       const timer = window.setTimeout(async () => {
         const entry = valueRef.current
         const targetSlots = slotsRef.current.slice(0, VISUAL_IMAGE_COUNT)
         if (!entry || targetSlots.length === 0) {
           appliedMaskKeyRef.current = currentMaskKey
+          onMaskPendingChangeRef.current?.(false)
           return
         }
         try {
@@ -156,8 +173,10 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
             thumbnailBlob,
             thumbnailPreview: URL.createObjectURL(thumbnailBlob),
           })
+          onMaskPendingChangeRef.current?.(false)
         } catch (error) {
           console.error(error)
+          // 作り直せなかった場合は、加工されていないサムネのまま投稿されないよう待機を解除しない
         }
       }, 200)
       return () => window.clearTimeout(timer)

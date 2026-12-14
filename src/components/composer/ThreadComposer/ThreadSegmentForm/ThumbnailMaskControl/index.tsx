@@ -5,6 +5,7 @@
  * - 方式（ぼかし/モザイク）はプルダウンで選ぶ。
  */
 import React from "react"
+import { useT } from "@/components/i18n/useTranslation"
 import Dropdown from "@/components/common/select/Dropdown"
 import {
   MASK_STRENGTH_MAX,
@@ -23,31 +24,36 @@ export const ThumbnailMaskControl: React.FC<Props> = ({
   mask,
   onChange,
   disabled = false,
-}) => (
-  <div className={styles.root} data-testid="thumbnail-mask-control">
-    <Dropdown
-      id="thumbnail-mask-mode"
-      value={mask.mode}
-      options={[
-        { value: "blur", label: "ぼかし" },
-        { value: "mosaic", label: "モザイク" },
-      ]}
-      onChange={mode => onChange({ ...mask, mode: mode as ThumbnailMaskMode })}
-      disabled={disabled}
-      autoWidth
-      ariaLabel="サムネの加工方式"
-    />
-    <input
-      type="range"
-      className={styles.slider}
-      min={0}
-      max={MASK_STRENGTH_MAX}
-      value={mask.strength}
-      disabled={disabled}
-      aria-label="サムネの加工の強さ（0で加工なし）"
-      onChange={e => onChange({ ...mask, strength: Number(e.target.value) })}
-    />
-  </div>
-)
+}) => {
+  const { t } = useT()
+  return (
+    <div className={styles.root} data-testid="thumbnail-mask-control">
+      <Dropdown
+        id="thumbnail-mask-mode"
+        value={mask.mode}
+        options={[
+          { value: "blur", label: t("image.mask.blur") },
+          { value: "mosaic", label: t("image.mask.mosaic") },
+        ]}
+        onChange={mode =>
+          onChange({ ...mask, mode: mode as ThumbnailMaskMode })
+        }
+        disabled={disabled}
+        autoWidth
+        ariaLabel={t("image.mask.modeAria")}
+      />
+      <input
+        type="range"
+        className={styles.slider}
+        min={0}
+        max={MASK_STRENGTH_MAX}
+        value={mask.strength}
+        disabled={disabled}
+        aria-label={t("image.mask.strengthAria")}
+        onChange={e => onChange({ ...mask, strength: Number(e.target.value) })}
+      />
+    </div>
+  )
+}
 
 export default ThumbnailMaskControl

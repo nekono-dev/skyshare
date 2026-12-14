@@ -29,4 +29,9 @@ export const image = {
     "image.ogp.imageConvertFailed": "リンクカード画像の変換に失敗しました。",
     "image.ogp.fetched": "リンクカードを取得しました: {url}",
     "image.ogp.error": "リンクカード取得中にエラーが発生しました。",
+    "image.mask.blur": "ぼかし",
+    "image.mask.mosaic": "モザイク",
+    "image.mask.modeAria": "サムネの加工方式",
+    "image.mask.strengthAria": "サムネの加工の強さ（0で加工なし）",
+    "image.submit.waitMask": "サムネの加工が完了するまで投稿できません",
 } as const

@@ -74,6 +74,8 @@ type Props = {
   previewContainerRef?: RefObject<HTMLDivElement | null>
   /** セルフラベル付きのときのサムネ加工（poster に加工してから再生ボタンを重ねる） */
   mask?: ThumbnailMask | null
+  /** 加工後のサムネを作り直している間 true。送信前に待たせるために親へ伝える */
+  onMaskPendingChange?: (pending: boolean) => void
 }
 
 /**
@@ -103,6 +105,7 @@ export const Component = forwardRef<VideoPickerHandle, Props>(
       disabledReason,
       previewContainerRef,
       mask,
+      onMaskPendingChange,
     },
     ref,
   ) {
@@ -125,15 +128,23 @@ export const Component = forwardRef<VideoPickerHandle, Props>(
     const maskRef = useRef(mask)
     maskRef.current = mask
     const appliedMaskKeyRef = useRef(maskKey(mask))
+    const onMaskPendingChangeRef = useRef(onMaskPendingChange)
+    onMaskPendingChangeRef.current = onMaskPendingChange
 
     // 加工設定が変わったら、poster から visual（再生ボタン付き）だけを作り直す。
     const currentMaskKey = maskKey(mask)
     useEffect(() => {
-      if (currentMaskKey === appliedMaskKeyRef.current) return
+      if (currentMaskKey === appliedMaskKeyRef.current) {
+        // 反映済みの設定に戻された場合は、作り直しの待ちを解除する
+        onMaskPendingChangeRef.current?.(false)
+        return
+      }
+      onMaskPendingChangeRef.current?.(true)
       const timer = window.setTimeout(async () => {
         const entry = valueRef.current
         if (!entry) {
           appliedMaskKeyRef.current = currentMaskKey
+          onMaskPendingChangeRef.current?.(false)
           return
         }
         try {
@@ -152,8 +163,10 @@ export const Component = forwardRef<VideoPickerHandle, Props>(
             thumbnailBlob,
             thumbnailPreview: URL.createObjectURL(thumbnailBlob),
           })
+          onMaskPendingChangeRef.current?.(false)
         } catch (error) {
           console.error(error)
+          // 作り直せなかった場合は、加工されていないサムネのまま投稿されないよう待機を解除しない
         }
       }, 200)
       return () => window.clearTimeout(timer)
