@@ -18,6 +18,7 @@ import {
   type CompositeOverlay,
 } from "@/lib/image/postImageProcessing"
 import { VISUAL_IMAGE_COUNT } from "@/lib/image/postImageLimits"
+import type { ThumbnailMask } from "@/lib/image/thumbnailMask"
 import styles from "./index.module.css"
 import ui from "@/styles/ui.module.css"
 
@@ -29,6 +30,8 @@ type Props = {
    * （動画の poster のように原本を投稿しない場合）。`onConfirm` の `originalBlobs` は空配列になる。
    */
   overlay?: CompositeOverlay
+  /** セルフラベル付きのときのサムネ加工（確定時のサムネに反映する） */
+  mask?: ThumbnailMask | null
   onConfirm: (
     originalBlobs: Blob[],
     thumbnailBlob: Blob,
@@ -58,6 +61,7 @@ export const Component: React.FC<Props> = ({
   imageUrls,
   initialCropStates = [],
   overlay,
+  mask,
   onConfirm,
   onCancel,
 }) => {
@@ -170,6 +174,7 @@ export const Component: React.FC<Props> = ({
           imageUrls,
           cropStates,
           overlay,
+          mask,
         )
         onConfirm([], thumbnailBlob, cropStates)
         return
@@ -177,6 +182,7 @@ export const Component: React.FC<Props> = ({
       const { originalBlobs, thumbnailBlob } = await createProcessedImages(
         imageUrls,
         cropStates,
+        mask,
       )
       onConfirm(originalBlobs, thumbnailBlob, cropStates)
     } catch (err) {

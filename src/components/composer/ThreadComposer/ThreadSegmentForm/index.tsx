@@ -23,8 +23,15 @@ import VideoPicker, {
 import ThumbnailAdjustButton from "@/components/composer/ThreadComposer/ThreadSegmentForm/ThumbnailAdjustButton"
 import LanguageSelect from "@/components/composer/ThreadComposer/ThreadSegmentForm/LanguageSelect"
 import PostGateDialog from "@/components/composer/PostGateDialog"
+import ThumbnailMaskControl from "@/components/composer/ThreadComposer/ThreadSegmentForm/ThumbnailMaskControl"
 import SelfLabelsSelect from "@/components/composer/ThreadComposer/SelfLabelsSelect"
 import SuggestPopover from "@/components/composer/ThreadComposer/ThreadSegmentForm/SuggestPopover"
+import {
+  defaultThumbnailMask,
+  readThumbnailMaskSetting,
+  writeThumbnailMaskSetting,
+} from "@/lib/settings/thumbnailMaskSettings"
+import type { ThumbnailMask } from "@/lib/image/thumbnailMask"
 import { isDefaultPostGateValue } from "@/lib/settings/postGateSettings"
 import {
   countGraphemes,
@@ -219,6 +226,20 @@ const Component: React.FC<Props> = ({
   const [postGateDialogOpen, setPostGateDialogOpen] = useState(false)
   const [isDraggingMedia, setIsDraggingMedia] = useState(false)
   const imagePickerRef = useRef<ImagePickerHandle>(null)
+  // サムネ加工の設定。ラベルを付けたとき、そのラベルで前回保存した設定を初期値にする。
+  const [thumbnailMask, setThumbnailMask] =
+    useState<ThumbnailMask>(defaultThumbnailMask)
+  useEffect(() => {
+    if (segment.selfLabel) {
+      setThumbnailMask(readThumbnailMaskSetting(segment.selfLabel))
+    }
+  }, [segment.selfLabel])
+  const handleMaskChange = (next: ThumbnailMask) => {
+    setThumbnailMask(next)
+    if (segment.selfLabel) writeThumbnailMaskSetting(segment.selfLabel, next)
+  }
+  // ラベルが無いときは加工しない
+  const activeMask = segment.selfLabel ? thumbnailMask : null
   const videoPickerRef = useRef<VideoPickerHandle>(null)
   const imagePreviewContainerRef = useRef<HTMLDivElement>(null)
   const inputAreaRef = useRef<HTMLDivElement>(null)
@@ -502,6 +523,7 @@ const Component: React.FC<Props> = ({
                 }}
                 disabled={disabled || !!segment.videoEntry}
                 previewContainerRef={imagePreviewContainerRef}
+                mask={activeMask}
               />
               <VideoPicker
                 ref={videoPickerRef}
@@ -523,6 +545,7 @@ const Component: React.FC<Props> = ({
                         : undefined
                 }
                 previewContainerRef={imagePreviewContainerRef}
+                mask={activeMask}
               />
             </div>
 
@@ -573,6 +596,13 @@ const Component: React.FC<Props> = ({
                       ? videoPickerRef.current?.openCropDialog()
                       : imagePickerRef.current?.openCropDialog()
                   }
+                />
+              )}
+              {hasMedia && segment.selfLabel && (
+                <ThumbnailMaskControl
+                  mask={thumbnailMask}
+                  onChange={handleMaskChange}
+                  disabled={disabled}
                 />
               )}
               <span
