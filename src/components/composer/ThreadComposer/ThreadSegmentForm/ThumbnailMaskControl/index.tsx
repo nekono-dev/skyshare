@@ -7,6 +7,7 @@
 import React from "react"
 import { useT } from "@/components/i18n/useTranslation"
 import Dropdown from "@/components/common/select/Dropdown"
+import Slider from "@/components/common/input/Slider"
 import {
   MASK_STRENGTH_MAX,
   type ThumbnailMask,
@@ -42,15 +43,14 @@ export const ThumbnailMaskControl: React.FC<Props> = ({
         autoWidth
         ariaLabel={t("image.mask.modeAria")}
       />
-      <input
-        type="range"
+      <Slider
         className={styles.slider}
         min={0}
         max={MASK_STRENGTH_MAX}
         value={mask.strength}
         disabled={disabled}
         aria-label={t("image.mask.strengthAria")}
-        onChange={e => onChange({ ...mask, strength: Number(e.target.value) })}
+        onChange={strength => onChange({ ...mask, strength })}
       />
     </div>
   )

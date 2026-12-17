@@ -10,6 +10,7 @@ import CropSlot, {
   type SlotCropState,
 } from "@/components/composer/ThreadComposer/ImageCropDialog/CropSlot"
 import Overlay from "@/components/common/dialog/Overlay"
+import Slider from "@/components/common/input/Slider"
 import Loading from "@/components/common/Loading"
 import {
   createCroppedThumbnail,
@@ -225,15 +226,14 @@ export const Component: React.FC<Props> = ({
 
         <div className={styles["zoom-controls"]}>
           {slotDefs.map((_, i) => (
-            <input
+            <Slider
               key={i}
-              type="range"
               className={styles["zoom-slider"]}
               min={minZooms[i] ?? 1}
               max={8}
               step={0.01}
               value={cropStates[i]?.zoom ?? 1}
-              onChange={e => handleZoomSliderChange(i, Number(e.target.value))}
+              onChange={zoom => handleZoomSliderChange(i, zoom)}
             />
           ))}
         </div>
