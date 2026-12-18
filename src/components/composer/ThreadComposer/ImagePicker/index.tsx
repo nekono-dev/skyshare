@@ -25,6 +25,7 @@ import type { Area } from "react-easy-crop"
 import {
   computeCropAroundCenter,
   computeInitialCrop,
+  createCroppedThumbnail,
   createProcessedImages,
   getSlotDefs,
   loadImageSize,
@@ -35,6 +36,12 @@ import {
 } from "@/lib/image/postImageLimits"
 import type { ImageEntry } from "@/components/composer/ThreadComposer/rules/entries"
 import { computeCroppedImageStyle } from "./croppedImageStyle"
+import MaskedSlotPreview from "./MaskedSlotPreview"
+import {
+  isMaskActive,
+  maskKey,
+  type ThumbnailMask,
+} from "@/lib/image/thumbnailMask"
 import ui from "@/styles/ui.module.css"
 import styles from "./index.module.css"
 import pic from "@/images/image.svg"
@@ -66,6 +73,10 @@ type Props = {
    * コンテナへポータルする。
    */
   previewContainerRef?: RefObject<HTMLDivElement | null>
+  /** セルフラベル付きのときのサムネ加工。未指定・強さ0なら加工しない */
+  mask?: ThumbnailMask | null
+  /** 加工後のサムネを作り直している間 true。送信前に待たせるために親へ伝える */
+  onMaskPendingChange?: (pending: boolean) => void
 }
 
 /**
@@ -94,7 +105,14 @@ export type ImagePickerHandle = {
  */
 export const Component = forwardRef<ImagePickerHandle, Props>(
   function ImagePicker(
-    { value, onChange, disabled = false, previewContainerRef },
+    {
+      value,
+      onChange,
+      disabled = false,
+      previewContainerRef,
+      mask,
+      onMaskPendingChange,
+    },
     ref,
   ) {
     const translator = useT()
@@ -109,6 +127,67 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
       useState<HTMLDivElement | null>(null)
     const slotsRef = useRef<ImageSlot[]>([])
     const inputId = useId()
+    // 非同期処理が古い値を掴まないよう、最新の加工設定・値・通知先を ref で持つ。
+    const maskRef = useRef(mask)
+    maskRef.current = mask
+    const valueRef = useRef(value)
+    valueRef.current = value
+    const onChangeRef = useRef(onChange)
+    onChangeRef.current = onChange
+    // 現在のサムネに反映済みの加工設定（変更がなければ作り直さない）
+    const appliedMaskKeyRef = useRef(maskKey(mask))
+    const rebuildQueueRef = useRef<Promise<void>>(Promise.resolve())
+    const onMaskPendingChangeRef = useRef(onMaskPendingChange)
+    onMaskPendingChangeRef.current = onMaskPendingChange
+
+    // 加工設定が変わったら、先頭4枚から合成サムネだけを作り直す（原本は触らない）。
+    const currentMaskKey = maskKey(mask)
+    useEffect(() => {
+      if (currentMaskKey === appliedMaskKeyRef.current) {
+        // 反映済みの設定に戻された場合は、作り直しの待ちを解除する
+        onMaskPendingChangeRef.current?.(false)
+        return
+      }
+      onMaskPendingChangeRef.current?.(true)
+      // 作り直しは1つずつ順に行う（原寸画像の読み込みが重なってメモリを使い切らないため）。
+      // 順番が来た時点で設定が変わっていれば、重い処理をせずに次の実行へ任せる。
+      const rebuild = async () => {
+        if (maskKey(maskRef.current) !== currentMaskKey) return
+        const entry = valueRef.current
+        const targetSlots = slotsRef.current.slice(0, VISUAL_IMAGE_COUNT)
+        if (!entry || targetSlots.length === 0) {
+          appliedMaskKeyRef.current = currentMaskKey
+          onMaskPendingChangeRef.current?.(false)
+          return
+        }
+        try {
+          const thumbnailBlob = await createCroppedThumbnail(
+            targetSlots.map(slot => slot.objectUrl),
+            targetSlots.map(slot => slot.cropState),
+            undefined,
+            maskRef.current,
+          )
+          // 作り直している間に設定が変わっていたら、次の実行に任せる
+          if (maskKey(maskRef.current) !== currentMaskKey) return
+          const latest = valueRef.current
+          if (!latest) return
+          appliedMaskKeyRef.current = currentMaskKey
+          onChangeRef.current({
+            ...latest,
+            thumbnailBlob,
+            thumbnailPreview: URL.createObjectURL(thumbnailBlob),
+          })
+          onMaskPendingChangeRef.current?.(false)
+        } catch (error) {
+          console.error(error)
+          // 作り直せなかった場合は、加工されていないサムネのまま投稿されないよう待機を解除しない
+        }
+      }
+      const timer = window.setTimeout(() => {
+        rebuildQueueRef.current = rebuildQueueRef.current.then(rebuild)
+      }, 200)
+      return () => window.clearTimeout(timer)
+    }, [currentMaskKey])
 
     // previewContainerRef の DOM ノードは PostForm 側の初回コミットで確定するため、
     // マウント後に一度読み取ってポータル先として state 化する。
@@ -202,7 +281,9 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
       const { originalBlobs, thumbnailBlob } = await createProcessedImages(
         nextSlots.map(slot => slot.objectUrl),
         cropStates,
+        maskRef.current,
       )
+      appliedMaskKeyRef.current = maskKey(maskRef.current)
 
       onChange({
         originalBlobs,
@@ -416,6 +497,7 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
       }))
       setSlots(nextSlots)
       setShowCropDialog(false)
+      appliedMaskKeyRef.current = maskKey(maskRef.current)
 
       // ダイアログの originalBlobs は先頭4枚分のみのため、5枚以上のときは全画像分を作り直す。
       if (nextSlots.length > VISUAL_IMAGE_COUNT) {
@@ -531,6 +613,10 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
      * Output:
      * - プレビュー要素
      */
+    const slotAspect = (index: number) =>
+      getSlotDefs(Math.min(slots.length, VISUAL_IMAGE_COUNT))[index]?.aspect ??
+      1
+
     const renderThumbItem = (slot: ImageSlot, index: number) => {
       const isExcluded = index >= VISUAL_IMAGE_COUNT
       return (
@@ -546,15 +632,24 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
           onEditAlt={() => setAltDialogIndex(index)}
           disabled={disabled}
         >
-          <img
-            src={slot.objectUrl}
-            alt=""
-            style={computeCroppedImageStyle(
-              slot.cropState.cropPixels,
-              slot.naturalWidth,
-              slot.naturalHeight,
-            )}
-          />
+          {isMaskActive(mask) && !isExcluded ? (
+            <MaskedSlotPreview
+              objectUrl={slot.objectUrl}
+              crop={slot.cropState.cropPixels}
+              aspect={slotAspect(index)}
+              mask={mask}
+            />
+          ) : (
+            <img
+              src={slot.objectUrl}
+              alt=""
+              style={computeCroppedImageStyle(
+                slot.cropState.cropPixels,
+                slot.naturalWidth,
+                slot.naturalHeight,
+              )}
+            />
+          )}
           {isExcluded && (
             <span className={styles["slot-excluded-badge"]}>
               {t("image.picker.excludedFromVisual")}
@@ -632,6 +727,7 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
 
         {showCropDialog && (
           <ImageCropDialog
+            mask={mask}
             imageUrls={slots.slice(0, VISUAL_IMAGE_COUNT).map(s => s.objectUrl)}
             initialCropStates={slots.slice(0, VISUAL_IMAGE_COUNT).map(s => ({
               crop: s.cropState.crop,

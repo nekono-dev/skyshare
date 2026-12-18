@@ -25,6 +25,7 @@ import MediaThumb from "@/components/common/media/MediaThumb"
 import ImageCropDialog from "@/components/composer/ThreadComposer/ImageCropDialog"
 import {
   computeInitialCrop,
+  createCroppedThumbnail,
   createDefaultThumbnail,
   getSlotDefs,
   loadImageSize,
@@ -38,6 +39,7 @@ import {
 import { VIDEO_ACCEPT } from "@/lib/video/postVideoLimits"
 import { mapVideoError, VideoUploadError } from "@/lib/video/videoErrors"
 import { drawVideoOverlay } from "@/lib/video/videoOverlay"
+import { maskKey, type ThumbnailMask } from "@/lib/image/thumbnailMask"
 import { fetchVideoUploadToken } from "@/lib/video/videoUploadToken"
 import {
   uploadVideo,
@@ -70,6 +72,10 @@ type Props = {
   disabledReason?: string
   /** プレビューを描画するポータル先（フォーム全幅を使えるコンテナ） */
   previewContainerRef?: RefObject<HTMLDivElement | null>
+  /** セルフラベル付きのときのサムネ加工（poster に加工してから再生ボタンを重ねる） */
+  mask?: ThumbnailMask | null
+  /** 加工後のサムネを作り直している間 true。送信前に待たせるために親へ伝える */
+  onMaskPendingChange?: (pending: boolean) => void
 }
 
 /**
@@ -92,7 +98,15 @@ const progressText = (
 
 export const Component = forwardRef<VideoPickerHandle, Props>(
   function VideoPicker(
-    { value, onChange, disabled = false, disabledReason, previewContainerRef },
+    {
+      value,
+      onChange,
+      disabled = false,
+      disabledReason,
+      previewContainerRef,
+      mask,
+      onMaskPendingChange,
+    },
     ref,
   ) {
     const { t } = useT()
@@ -111,6 +125,59 @@ export const Component = forwardRef<VideoPickerHandle, Props>(
     const onChangeRef = useRef(onChange)
     onChangeRef.current = onChange
     const abortRef = useRef<AbortController | null>(null)
+    const maskRef = useRef(mask)
+    maskRef.current = mask
+    const appliedMaskKeyRef = useRef(maskKey(mask))
+    const rebuildQueueRef = useRef<Promise<void>>(Promise.resolve())
+    const onMaskPendingChangeRef = useRef(onMaskPendingChange)
+    onMaskPendingChangeRef.current = onMaskPendingChange
+
+    // 加工設定が変わったら、poster から visual（再生ボタン付き）だけを作り直す。
+    const currentMaskKey = maskKey(mask)
+    useEffect(() => {
+      if (currentMaskKey === appliedMaskKeyRef.current) {
+        // 反映済みの設定に戻された場合は、作り直しの待ちを解除する
+        onMaskPendingChangeRef.current?.(false)
+        return
+      }
+      onMaskPendingChangeRef.current?.(true)
+      // 作り直しは1つずつ順に行う（原寸画像の読み込みが重なってメモリを使い切らないため）。
+      // 順番が来た時点で設定が変わっていれば、重い処理をせずに次の実行へ任せる。
+      const rebuild = async () => {
+        if (maskKey(maskRef.current) !== currentMaskKey) return
+        const entry = valueRef.current
+        if (!entry) {
+          appliedMaskKeyRef.current = currentMaskKey
+          onMaskPendingChangeRef.current?.(false)
+          return
+        }
+        try {
+          const thumbnailBlob = await createCroppedThumbnail(
+            [entry.posterPreview],
+            [entry.cropState],
+            drawVideoOverlay(),
+            maskRef.current,
+          )
+          if (maskKey(maskRef.current) !== currentMaskKey) return
+          const latest = valueRef.current
+          if (!latest) return
+          appliedMaskKeyRef.current = currentMaskKey
+          onChangeRef.current({
+            ...latest,
+            thumbnailBlob,
+            thumbnailPreview: URL.createObjectURL(thumbnailBlob),
+          })
+          onMaskPendingChangeRef.current?.(false)
+        } catch (error) {
+          console.error(error)
+          // 作り直せなかった場合は、加工されていないサムネのまま投稿されないよう待機を解除しない
+        }
+      }
+      const timer = window.setTimeout(() => {
+        rebuildQueueRef.current = rebuildQueueRef.current.then(rebuild)
+      }, 200)
+      return () => window.clearTimeout(timer)
+    }, [currentMaskKey])
 
     useEffect(() => {
       setPreviewContainer(previewContainerRef?.current ?? null)
@@ -207,7 +274,9 @@ export const Component = forwardRef<VideoPickerHandle, Props>(
         const thumbnailBlob = await createDefaultThumbnail(
           [posterPreview],
           drawVideoOverlay(),
+          maskRef.current,
         )
+        appliedMaskKeyRef.current = maskKey(maskRef.current)
         thumbnailPreview = URL.createObjectURL(thumbnailBlob)
         const posterSize = await loadImageSize(posterPreview)
         const slot = getSlotDefs(1)[0]
@@ -267,6 +336,7 @@ export const Component = forwardRef<VideoPickerHandle, Props>(
       cropStates: SlotCropState[],
     ) => {
       setCropDialogOpen(false)
+      appliedMaskKeyRef.current = maskKey(maskRef.current)
       const latest = valueRef.current
       if (!latest) return
       onChange({
@@ -357,6 +427,7 @@ export const Component = forwardRef<VideoPickerHandle, Props>(
             imageUrls={[value.posterPreview]}
             initialCropStates={[value.cropState]}
             overlay={drawVideoOverlay()}
+            mask={mask}
             onCancel={() => setCropDialogOpen(false)}
             onConfirm={handleCropConfirm}
           />

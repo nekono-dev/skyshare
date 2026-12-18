@@ -3,6 +3,7 @@
  * localStorage の設定はマウント後に読むため、SSR と初回クライアント描画の差による hydration mismatch を避ける。
  */
 
+import ErrorBoundary from "@/components/common/section/ErrorBoundary"
 import { useT } from "@/components/i18n/useTranslation"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { getEntries } from "@/client/openapi/client"
@@ -274,14 +275,16 @@ const Component = ({ avatarUrl }: Props) => {
       )}
       {showPinnedForm && (
         <div>
-          <ThreadComposer
-            variant="page"
-            avatarUrl={resolvedAvatarUrl}
-            accountDid={resolvedDid}
-            onPosted={handlePosted}
-            onPinnedFormDisabledChange={setPinnedFormDisabled}
-            guestMode={guestMode}
-          />
+          <ErrorBoundary>
+            <ThreadComposer
+              variant="page"
+              avatarUrl={resolvedAvatarUrl}
+              accountDid={resolvedDid}
+              onPosted={handlePosted}
+              onPinnedFormDisabledChange={setPinnedFormDisabled}
+              guestMode={guestMode}
+            />
+          </ErrorBoundary>
         </div>
       )}
       {!guestMode && <SurveyGate />}

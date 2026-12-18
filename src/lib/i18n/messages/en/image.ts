@@ -32,4 +32,9 @@ export const image = {
     "image.ogp.imageConvertFailed": "Failed to convert the link card image.",
     "image.ogp.fetched": "Fetched the link card: {url}",
     "image.ogp.error": "An error occurred while fetching the link card.",
+    "image.mask.blur": "Blur",
+    "image.mask.mosaic": "Mosaic",
+    "image.mask.modeAria": "Thumbnail censor style",
+    "image.mask.strengthAria": "Thumbnail censor strength (0 = off)",
+    "image.submit.waitMask": "You can't post until the thumbnail is processed",
 } satisfies MessageEntries

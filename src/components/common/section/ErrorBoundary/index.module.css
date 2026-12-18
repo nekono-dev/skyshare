@@ -1,0 +1,50 @@
+/**
+ * ErrorBoundary のスタイル定義。
+ * - エラー内容は折り返して全文を表示し、選択してコピーできるようにする。
+ */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--border-card);
+  border-radius: var(--radius-md);
+  background: var(--color-card-bg);
+}
+
+.title {
+  margin: 0;
+  font-weight: 700;
+}
+
+.description {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+}
+
+.details {
+  margin: 0;
+  max-height: 20rem;
+  overflow: auto;
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: rgba(127, 127, 127, 0.12);
+  font-size: var(--font-size-sm);
+  white-space: pre-wrap;
+  word-break: break-all;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.reload {
+  align-self: flex-start;
+  min-height: var(--size-button-md);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-bluesky);
+  color: var(--color-white);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}

@@ -56,6 +56,7 @@ const TimelinePostSchema = z
         ),
         video: TimelineVideoSchema.optional(),
         unsupportedVideo: TimelineVideoSchema.optional(),
+        selfLabels: z.array(z.string()).optional(),
         skyshareEntry: z
             .object({
                 uri: z.string(),

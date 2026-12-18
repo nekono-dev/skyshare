@@ -163,6 +163,10 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
     const { t, raw } = translator
     const entryFormId = useId()
     const [languageCode, setLanguageCode] = useState("ja")
+    // サムネ加工を作り直している最中の投稿（セグメントの id）
+    const [pendingMaskSegmentIds, setPendingMaskSegmentIds] = useState<
+      string[]
+    >([])
     const [segments, setSegments] = useState<SegmentState[]>(() => [
       createEmptySegment("ja"),
     ])
@@ -395,7 +399,10 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
     // 動画のアップロード・変換が完了するまで（失敗した動画が残る間も）投稿できない。
     // 取り外し（キャンセル）した場合のみ、完了を待たずに投稿できる。
     const videoPending = pendingVideoState(segments)
-    const canSubmit = areAllSegmentsPostable(segments) && videoPending === null
+    // サムネの加工を作り直している間は、古いサムネで投稿しないよう待たせる
+    const maskPending = pendingMaskSegmentIds.length > 0
+    const canSubmit =
+      areAllSegmentsPostable(segments) && videoPending === null && !maskPending
     // 動画は予約に含められない（動画を含む間はカレンダーのボタンを無効にし、
     // 予約の日時の設定中は動画のボタンを無効にする）
     const hasVideo = hasVideoSegment(segments)
@@ -560,12 +567,23 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
                 mentionSuggestEnabled={mentionSuggestEnabled}
                 onActivate={() => setActiveIndex(index)}
                 canAddSegment={segments.length < MAX_THREAD_POST_COUNT}
+                onThumbnailPendingChange={pending =>
+                  setPendingMaskSegmentIds(prev =>
+                    pending
+                      ? prev.includes(segment.id)
+                        ? prev
+                        : [...prev, segment.id]
+                      : prev.filter(id => id !== segment.id),
+                  )
+                }
                 submitBlockedReason={
                   videoPending === "uploading"
                     ? "video.submit.waitUpload"
                     : videoPending === "error"
                       ? "video.submit.removeFailed"
-                      : null
+                      : maskPending
+                        ? "image.submit.waitMask"
+                        : null
                 }
                 onAddSegment={handleAddSegment}
                 onRemove={() => handleRemoveSegment(index)}
