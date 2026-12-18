@@ -11,7 +11,7 @@
 - `input/`: 値を入力・切り替える部品。`CountedTextInput`・`ToggleSwitch`・`Checkbox`・`RadioButton`・`Slider`（つまみが丸型のスライダー）。
 - `list/`: 一覧を並べる部品。`ComponentList`（反復描画）、`NavigationBar`（前後の移動）、`InfiniteScrollSentinel`。
 - `media/`: 画像や人の表示。`Avatar`・`MediaThumb`。
-- `section/`: 開閉・切り替えるまとまり。`Collapsible`・`TabButtons`。
+- `section/`: 開閉・切り替えるまとまり。`Collapsible`・`TabButtons`。`ErrorBoundary` は子の描画中のエラーを受け止め、白い画面の代わりにエラー内容を表示する。
 
 ```mermaid
 graph TD

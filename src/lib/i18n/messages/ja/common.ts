@@ -30,5 +30,9 @@ export const common = {
     "common.paginationMode": "ページネーション方式",
     "common.paginationMode.infinite": "自動読み込み",
     "common.paginationMode.paged": "ページ送り",
+    "common.error.boundary.title": "画面の表示中にエラーが起きました",
+    "common.error.boundary.description":
+        "次の内容を開発者に伝えてください。再読み込みすると元に戻ります。",
+    "common.error.boundary.reload": "再読み込み",
     "common.itemCount_other": "{count}件",
 } as const
