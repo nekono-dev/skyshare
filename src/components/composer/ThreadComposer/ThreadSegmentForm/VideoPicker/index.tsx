@@ -128,6 +128,7 @@ export const Component = forwardRef<VideoPickerHandle, Props>(
     const maskRef = useRef(mask)
     maskRef.current = mask
     const appliedMaskKeyRef = useRef(maskKey(mask))
+    const rebuildQueueRef = useRef<Promise<void>>(Promise.resolve())
     const onMaskPendingChangeRef = useRef(onMaskPendingChange)
     onMaskPendingChangeRef.current = onMaskPendingChange
 
@@ -140,7 +141,10 @@ export const Component = forwardRef<VideoPickerHandle, Props>(
         return
       }
       onMaskPendingChangeRef.current?.(true)
-      const timer = window.setTimeout(async () => {
+      // 作り直しは1つずつ順に行う（原寸画像の読み込みが重なってメモリを使い切らないため）。
+      // 順番が来た時点で設定が変わっていれば、重い処理をせずに次の実行へ任せる。
+      const rebuild = async () => {
+        if (maskKey(maskRef.current) !== currentMaskKey) return
         const entry = valueRef.current
         if (!entry) {
           appliedMaskKeyRef.current = currentMaskKey
@@ -168,6 +172,9 @@ export const Component = forwardRef<VideoPickerHandle, Props>(
           console.error(error)
           // 作り直せなかった場合は、加工されていないサムネのまま投稿されないよう待機を解除しない
         }
+      }
+      const timer = window.setTimeout(() => {
+        rebuildQueueRef.current = rebuildQueueRef.current.then(rebuild)
       }, 200)
       return () => window.clearTimeout(timer)
     }, [currentMaskKey])

@@ -9,7 +9,8 @@
   display: block;
   width: 100%;
   min-width: 0;
-  height: var(--size-slider-thumb);
+  /* つまみの影が入力の枠で切れないよう、上下に余白を持たせる */
+  height: calc(var(--size-slider-thumb) + 2 * var(--space-1));
   margin: 0;
   padding: 0;
   background: transparent;
@@ -50,7 +51,8 @@
   height: var(--size-slider-thumb);
   /* 溝の中心につまみの中心を合わせる */
   margin-top: calc((var(--size-slider-track) - var(--size-slider-thumb)) / 2);
-  border: 0;
+  box-sizing: border-box;
+  border: 2px solid var(--color-bluesky);
   border-radius: 50%;
   background: var(--color-white);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
@@ -60,7 +62,7 @@
   box-sizing: border-box;
   width: var(--size-slider-thumb);
   height: var(--size-slider-thumb);
-  border: 0;
+  border: 2px solid var(--color-bluesky);
   border-radius: 50%;
   background: var(--color-white);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
