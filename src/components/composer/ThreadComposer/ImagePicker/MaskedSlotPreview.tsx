@@ -8,7 +8,11 @@
  */
 import { useEffect, useRef, useState } from "react"
 import { loadImage } from "@/lib/image/postImageProcessing"
-import { drawMaskedImage, type ThumbnailMask } from "@/lib/image/thumbnailMask"
+import {
+  drawMaskedImage,
+  releaseCanvas,
+  type ThumbnailMask,
+} from "@/lib/image/thumbnailMask"
 import type { Area } from "react-easy-crop"
 
 type Props = {
@@ -72,9 +76,15 @@ export const MaskedSlotPreview = ({ objectUrl, crop, aspect, mask }: Props) => {
     loadImage(objectUrl)
       .then(image => {
         if (cancelled) return
-        setSource(
-          cropToSmallCanvas(image, crop, PREVIEW_LONG_SIDE * SOURCE_SCALE),
-        )
+        // 差し替える古い縮小絵は手放す（iOS Safari の canvas メモリ上限対策）
+        setSource(previous => {
+          if (previous) releaseCanvas(previous)
+          return cropToSmallCanvas(
+            image,
+            crop,
+            PREVIEW_LONG_SIDE * SOURCE_SCALE,
+          )
+        })
       })
       .catch(error => {
         // 読み込めない場合は何も描かない（操作は止めない）

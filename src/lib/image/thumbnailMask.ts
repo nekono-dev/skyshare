@@ -39,6 +39,16 @@ const makeCanvas = (width: number, height: number) => {
 }
 
 /**
+ * 使い終わった canvas のメモリを手放す。
+ * iOS Safari は canvas のメモリ総量に上限があり、参照を捨てただけでは解放が遅れて、
+ * 加工を繰り返すと新しい canvas が作れなくなる。サイズを 0 にすると直ちに解放される。
+ */
+export const releaseCanvas = (canvas: HTMLCanvasElement): void => {
+    canvas.width = 0
+    canvas.height = 0
+}
+
+/**
  * 画像の `crop` 範囲を、`(dx, dy, dw, dh)` の矩形へ加工して描く。
  *
  * Input:
@@ -110,6 +120,7 @@ export const drawMaskedImage = (
             dh,
         )
         context.restore()
+        releaseCanvas(small)
         return
     }
 
@@ -143,6 +154,7 @@ export const drawMaskedImage = (
             next.canvas.width,
             next.canvas.height,
         )
+        releaseCanvas(current)
         current = next.canvas
         currentContext = next.context
     }
@@ -161,4 +173,5 @@ export const drawMaskedImage = (
         dh,
     )
     context.restore()
+    releaseCanvas(current)
 }
