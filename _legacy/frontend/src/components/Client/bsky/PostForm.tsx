@@ -9,7 +9,6 @@ import AutoXPopupToggle from "./optionToggles/AutoXPopupToggle"
 import NoGenerateToggle from "./optionToggles/NoGenerateToggle"
 import ShowTaittsuuToggle from "./optionToggles/ShowTaittsuuToggle"
 import ForceIntentToggle from "./optionToggles/ForceIntentToggle"
-import AppendViaToggle from "./optionToggles/AppendViaToggle"
 import UseWebAPIToggle from "./optionToggles/UseWebAPIToggle"
 import LanguageSelectList from "./selectLists/LanguageSelectList"
 import Details from "../common/Details"
@@ -112,9 +111,7 @@ const Component = ({
     const [showTaittsuu, setShowTaittsuu] = useState<boolean>(false)
     // メディアに対してラベル付与を行う
     const [selfLabel, setSelfLabel] = useState<label.value | null>(null)
-    // viaを付与する
-    const [appendVia, setAppendVia] = useState<boolean>(false)
-    // viaを付与する
+    // 共有メニューでアプリ版Xを開く
     const [useWebAPI, setUseWebAPI] = useState<boolean>(false)
 
     // 判定式
@@ -325,18 +322,13 @@ const Component = ({
             <div className="mx-2 my-auto">
                 <Details
                     summaryLabel="実験的な機能"
-                    initHidden={!(showTaittsuu || noUseXApp || appendVia)}
+                    initHidden={!(showTaittsuu || noUseXApp)}
                 >
                     <div className="flex flex-wrap">
                         <ShowTaittsuuToggle
                             labeltext={"タイッツーの投稿ボタンも表示する"}
                             prop={showTaittsuu}
                             setProp={setShowTaittsuu}
-                        />
-                        <AppendViaToggle
-                            labeltext={"Viaを付与する"}
-                            prop={appendVia}
-                            setProp={setAppendVia}
                         />
                         <ForceIntentToggle
                             labeltext={
