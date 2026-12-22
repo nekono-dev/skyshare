@@ -11,10 +11,8 @@ const componentsRoot = path.join(repoRoot, "src/components")
 
 /** Source files allowed outside component folders, relative to `componentsRoot`, with reasons. */
 const OUTSIDE_PART_EXCEPTIONS: Record<string, string> = {
-    "i18n/useTranslation.ts":
-        "翻訳の入口（表示言語のフック）。structure.md の i18n の規則",
-    "i18n/renderSlots.tsx":
-        "翻訳の入口（リッチな文言の描画）。structure.md の i18n の規則",
+    "i18n/useTranslation.ts": "翻訳の入口（表示言語のフック）",
+    "i18n/renderSlots.tsx": "翻訳の入口（リッチな文言の描画）",
     "layout/nav/navItems.ts":
         "Sidebar と FooterNav が共有するナビゲーションの項目。どちらの子にもできない",
     "layout/nav/syncAccountAvatar.ts":

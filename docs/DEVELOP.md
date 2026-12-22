@@ -47,8 +47,6 @@ Skyshare v2 は Cloudflare Workers 上で動く。v1 の機能を使う場合だ
    ```
 
 4. エージェントの導入（Claude Code・Codex）
-   - cc-sdd は `cc-sdd-bootstrap`（`npx github:nekono-dev/cc-sdd-bootstrap`）で導入する。セッション開始のフック（`.cc-sdd-bootstrap/install.mjs`）が、clone した先でも導入し直す。導入物（スキル・役割別の子・`CLAUDE.md`・`AGENTS.md`・`.codex/config.toml`）は `.gitignore` の対象で、コミットしない。設定は `.cc-sdd-bootstrap/settings.json`。
-   - `CLAUDE.md` は導入ツールの標準文書で、手で編集しない。
    - Codex は、プロジェクトの信頼とフックの承認（対話画面で許可）が要る。
 
 ### 1.1 作業ブランチの worktree と新しい clone
