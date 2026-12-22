@@ -2,7 +2,7 @@
  * Verifies session refresh middleware behavior.
  */
 // 再開の失敗では次の処理を呼ばない、成功時だけ次の処理を呼ぶ
-import { describe, expect, it, vi } from "vitest"
+import { beforeAll, describe, expect, it, vi } from "vitest"
 import {
     refreshBskySession,
     isManagedByThisMiddleware,
@@ -42,6 +42,11 @@ const oauthCookie = async (expiresAt: number) => {
     } as unknown as OAuthSession
     return `atp_session=${encodeBase64Utf8(JSON.stringify(session))}`
 }
+
+// @atproto/api は初回の読み込み（変換）が重いため、各テストの制限時間に含めず先に済ませる
+beforeAll(async () => {
+    await import("@atproto/api")
+}, 180_000)
 
 describe("isManagedByThisMiddleware", () => {
     it("manages the v2 API except the session endpoints themselves", () => {
