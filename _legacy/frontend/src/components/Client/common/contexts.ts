@@ -1,13 +1,15 @@
 import React, { createContext } from "react"
-import type getProfile from "@/utils/atproto_api/models/getProfile.json"
 import { buttonID } from "../bsky/types"
 
+/**
+ * ログイン中のアカウント。トークンはv2のHttpOnly Cookieにあり、画面側では持たない。
+ * @param did 未ログインの場合は空文字
+ */
 export type Session_info = {
     did: string
-    accessJwt: string
-    refreshJwt: string | null
     handle: string | null
 }
+export const emptySession: Session_info = { did: "", handle: null }
 export const Session_context = createContext(
     {} as {
         session: Session_info
@@ -15,12 +17,14 @@ export const Session_context = createContext(
     },
 )
 
+export type Profile_info = {
+    displayName?: string
+    avatar?: string
+}
 export const Profile_context = createContext(
     {} as {
-        profile: typeof getProfile | null
-        setProfile: React.Dispatch<
-            React.SetStateAction<typeof getProfile | null>
-        >
+        profile: Profile_info | null
+        setProfile: React.Dispatch<React.SetStateAction<Profile_info | null>>
     },
 )
 

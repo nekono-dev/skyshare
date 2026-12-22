@@ -217,26 +217,16 @@ export const setAutoXPopup = (flag: boolean): void => {
     set_ls_value(LSKeyName.autoXPopup, flag.toString())
 }
 
-export const readJwt = (): string | null => {
-    const rjwt = get_ls_value(LSKeyName.refreshJwt)
-    if (rjwt !== null) {
-        return rjwt
-    }
+/**
+ * 以前の版が保存したBlueskyのトークンを取り出し、ブラウザから削除する。
+ * 現在はv2のHttpOnly Cookieでログイン状態を保つため、ここには保存しない。
+ * @returns 残っていた更新用トークン。無ければnull
+ */
+export const takeLegacyRefreshJwt = (): string | null => {
+    const refreshJwt = get_ls_value(LSKeyName.refreshJwt)
     rm_ls_value(LSKeyName.accessJwt)
     rm_ls_value(LSKeyName.refreshJwt)
-    return null
-}
-
-export const writeJwt = (refreshJwt: string): boolean => {
-    const rjwt = set_ls_value(LSKeyName.refreshJwt, refreshJwt)
-    if (rjwt === true) {
-        return true
-    }
-    return false
-}
-
-export const resetJwt = (): void => {
-    rm_ls_value(LSKeyName.refreshJwt)
+    return refreshJwt
 }
 
 export const resetAll = (): void => {

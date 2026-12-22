@@ -5,7 +5,9 @@ import { posturl } from "@/env/envs"
 import {
     Session_context,
     type Session_info,
+    emptySession,
     Profile_context,
+    type Profile_info,
     clickedButtonContext,
 } from "./common/contexts"
 import { type msgInfo } from "./common/types"
@@ -15,7 +17,6 @@ import ProcButton from "./common/ProcButton"
 
 import LogoutButton from "./bsky/buttons/LogoutButton"
 import LoadSession from "./bsky/unique/LoadSession"
-import type model_getProfile from "@/utils/atproto_api/models/getProfile.json"
 import { link } from "./common/tailwindVariants"
 import { buttonID } from "./bsky/types"
 import InfoOverlay from "./bsky/unique/InfoOverlay"
@@ -23,13 +24,8 @@ import InfoOverlay from "./bsky/unique/InfoOverlay"
 const Component = ({ portalonly = false }: { portalonly?: boolean }) => {
     const [isLoaded, setIsLoad] = useState<boolean>(false)
     const [isProcessing, setProcessing] = useState<boolean>(false)
-    const [session, setSession] = useState<Session_info>({
-        did: "",
-        accessJwt: "",
-        refreshJwt: null,
-        handle: null,
-    })
-    const [profile, setProfile] = useState<typeof model_getProfile | null>(null)
+    const [session, setSession] = useState<Session_info>(emptySession)
+    const [profile, setProfile] = useState<Profile_info | null>(null)
     const buttonstyle = ["font-medium", "rounded-full", "focus:outline-none"]
     const [msgInfo, setMsgInfo] = useState<msgInfo>({ msg: "", isError: false })
     const [clickedButtonID, setClickedButtonID] = useState<buttonID>("")
@@ -89,9 +85,7 @@ const Component = ({ portalonly = false }: { portalonly?: boolean }) => {
                                       <InfoLabel msgInfo={msgInfo} />
                                       <div
                                           className={
-                                              session.accessJwt === ""
-                                                  ? "mb-16"
-                                                  : ""
+                                              session.did === "" ? "mb-16" : ""
                                           }
                                       ></div>
                                   </>,
@@ -108,7 +102,7 @@ const Component = ({ portalonly = false }: { portalonly?: boolean }) => {
                 {/* 本体のコンポーネント */}
                 {!portalonly &&
                     isLoaded &&
-                    (session.accessJwt !== "" ? (
+                    (session.did !== "" ? (
                         <>
                             <LogoutButton
                                 className={buttonstyle}

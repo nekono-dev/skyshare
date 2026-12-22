@@ -43,6 +43,8 @@ export type callbackPostOptions = {
     previewTitle: string | undefined
     previewData: Blob | undefined
     isNeedChangeMode: boolean
+    /** 先に開いておいた、Xの投稿画面用のウィンドウ */
+    popupWindow?: Window | null
 }
 
 /**
@@ -156,10 +158,13 @@ const Component = ({
      */
     const callbackPost = (options: callbackPostOptions) => {
         if (isAutoPop) {
-            callPopup({
-                postText: options.externalPostText,
-                kind: "xcom",
-            })
+            callPopup(
+                {
+                    postText: options.externalPostText,
+                    kind: "xcom",
+                },
+                options.popupWindow,
+            )
         }
         const mediaObjectURL: string | undefined = options.previewData
             ? URL.createObjectURL(options.previewData)
@@ -211,7 +216,7 @@ const Component = ({
                         selfLabel={selfLabel}
                         options={{
                             noGenerateOgp: isNoGenerate,
-                            appendVia: appendVia,
+                            autoPopup: isAutoPop,
                             useWebAPI: useWebAPI,
                         }}
                         mediaData={mediaData}

@@ -35,10 +35,7 @@ const OPTIONAL_CONFIG_VARS = [
 ]
 
 // _legacy/frontend のビルド時変数（.env.production）
-const LEGACY_VARS = [
-  "PUBLIC_LEGACY_BACKEND_ENDPOINT",
-  "PUBLIC_OGP_EXTRACTOR_API",
-]
+const LEGACY_VARS = ["PUBLIC_OGP_EXTRACTOR_API"]
 
 const OUTPUT = join(
   fileURLToPath(new URL("../..", import.meta.url)),
