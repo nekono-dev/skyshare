@@ -1,0 +1,76 @@
+/**
+ * Slider のスタイル定義。
+ * - つまみは丸型。大きさは tokens.css の --size-slider-* で決める（スマホ幅では一段大きい）。
+ * - 溝は、つまみより左側を ToggleSwitch の ON 色と同じ色で塗る。
+ */
+.slider {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  /* つまみの影が入力の枠で切れないよう、上下に余白を持たせる */
+  height: calc(var(--size-slider-thumb) + 2 * var(--space-1));
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.slider:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* 溝 */
+.slider::-webkit-slider-runnable-track {
+  height: var(--size-slider-track);
+  border-radius: var(--radius-pill);
+  background: linear-gradient(
+    to right,
+    var(--color-bluesky) var(--slider-percent, 0%),
+    var(--color-muted) var(--slider-percent, 0%)
+  );
+}
+
+.slider::-moz-range-track {
+  height: var(--size-slider-track);
+  border-radius: var(--radius-pill);
+  background: linear-gradient(
+    to right,
+    var(--color-bluesky) var(--slider-percent, 0%),
+    var(--color-muted) var(--slider-percent, 0%)
+  );
+}
+
+/* つまみ（丸型） */
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: var(--size-slider-thumb);
+  height: var(--size-slider-thumb);
+  /* 溝の中心につまみの中心を合わせる */
+  margin-top: calc((var(--size-slider-track) - var(--size-slider-thumb)) / 2);
+  box-sizing: border-box;
+  border: 2px solid var(--color-bluesky);
+  border-radius: 50%;
+  background: var(--color-white);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.slider::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--size-slider-thumb);
+  height: var(--size-slider-thumb);
+  border: 2px solid var(--color-bluesky);
+  border-radius: 50%;
+  background: var(--color-white);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+/* フォーカス可視化: キーボード操作時のみ */
+.slider:focus-visible {
+  outline: 2px solid var(--color-bluesky);
+  outline-offset: 2px;
+  border-radius: var(--radius-pill);
+}

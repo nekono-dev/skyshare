@@ -1,0 +1,17 @@
+.root {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.slider {
+  flex: 1 1 8rem;
+  min-width: 6rem;
+}
+
+.value {
+  min-width: 2ch;
+  text-align: right;
+}

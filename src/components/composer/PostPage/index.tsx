@@ -9,6 +9,7 @@
 import { useT } from "@/components/i18n/useTranslation"
 import { useEffect, useState } from "react"
 import ThreadComposer from "@/components/composer/ThreadComposer"
+import ErrorBoundary from "@/components/common/section/ErrorBoundary"
 import {
   getActiveAccountInfo,
   getSessionOnce,
@@ -78,12 +79,14 @@ const PostPage = () => {
           {t("post.guestNotice")}
         </p>
       )}
-      <ThreadComposer
-        variant="page"
-        avatarUrl={avatarUrl}
-        accountDid={accountDid}
-        guestMode={guestMode}
-      />
+      <ErrorBoundary>
+        <ThreadComposer
+          variant="page"
+          avatarUrl={avatarUrl}
+          accountDid={accountDid}
+          guestMode={guestMode}
+        />
+      </ErrorBoundary>
     </>
   )
 }

@@ -29,6 +29,11 @@ export const common = {
     "common.paginationMode": "Pagination mode",
     "common.paginationMode.infinite": "Auto-load",
     "common.paginationMode.paged": "Pagination",
+    "common.error.boundary.title":
+        "An error occurred while displaying this screen",
+    "common.error.boundary.description":
+        "Please share the details below with the developer. Reloading returns the screen to normal.",
+    "common.error.boundary.reload": "Reload",
     "common.itemCount_one": "{count} item",
     "common.itemCount_other": "{count} items",
 } satisfies MessageEntries

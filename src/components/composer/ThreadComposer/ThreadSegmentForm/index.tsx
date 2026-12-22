@@ -23,8 +23,15 @@ import VideoPicker, {
 import ThumbnailAdjustButton from "@/components/composer/ThreadComposer/ThreadSegmentForm/ThumbnailAdjustButton"
 import LanguageSelect from "@/components/composer/ThreadComposer/ThreadSegmentForm/LanguageSelect"
 import PostGateDialog from "@/components/composer/PostGateDialog"
+import ThumbnailMaskControl from "@/components/composer/ThreadComposer/ThreadSegmentForm/ThumbnailMaskControl"
 import SelfLabelsSelect from "@/components/composer/ThreadComposer/SelfLabelsSelect"
 import SuggestPopover from "@/components/composer/ThreadComposer/ThreadSegmentForm/SuggestPopover"
+import {
+  defaultThumbnailMask,
+  readThumbnailMaskSetting,
+  writeThumbnailMaskSetting,
+} from "@/lib/settings/thumbnailMaskSettings"
+import type { ThumbnailMask } from "@/lib/image/thumbnailMask"
 import { isDefaultPostGateValue } from "@/lib/settings/postGateSettings"
 import {
   countGraphemes,
@@ -81,6 +88,8 @@ type Props = {
    * 共有文は先頭セグメントの本文を使うため、補正を受けるのも先頭セグメントのみ。
    */
   estimatedEntryUrl: string | null
+  /** サムネ加工後の作り直し中かどうかを親へ伝える（作り直し中は投稿を待たせる） */
+  onThumbnailPendingChange?: (pending: boolean) => void
 }
 
 const bskyMaxCount = 300
@@ -195,6 +204,7 @@ const Component: React.FC<Props> = ({
   onRequestSubmit,
   counterTargets,
   estimatedEntryUrl,
+  onThumbnailPendingChange,
 }) => {
   const { t } = useT()
   // 共有文に使われる先頭セグメントのみ、末尾URL分を上限から引く（本文・リンクカードの変更に追従）
@@ -219,6 +229,27 @@ const Component: React.FC<Props> = ({
   const [postGateDialogOpen, setPostGateDialogOpen] = useState(false)
   const [isDraggingMedia, setIsDraggingMedia] = useState(false)
   const imagePickerRef = useRef<ImagePickerHandle>(null)
+  const [maskPending, setMaskPending] = useState({ image: false, video: false })
+  const pendingChangeRef = useRef(onThumbnailPendingChange)
+  pendingChangeRef.current = onThumbnailPendingChange
+  useEffect(() => {
+    pendingChangeRef.current?.(maskPending.image || maskPending.video)
+  }, [maskPending])
+  useEffect(() => () => pendingChangeRef.current?.(false), [])
+  // サムネ加工の設定。ラベルを付けたとき、そのラベルで前回保存した設定を初期値にする。
+  const [thumbnailMask, setThumbnailMask] =
+    useState<ThumbnailMask>(defaultThumbnailMask)
+  useEffect(() => {
+    if (segment.selfLabel) {
+      setThumbnailMask(readThumbnailMaskSetting(segment.selfLabel))
+    }
+  }, [segment.selfLabel])
+  const handleMaskChange = (next: ThumbnailMask) => {
+    setThumbnailMask(next)
+    if (segment.selfLabel) writeThumbnailMaskSetting(segment.selfLabel, next)
+  }
+  // ラベルが無いときは加工しない
+  const activeMask = segment.selfLabel ? thumbnailMask : null
   const videoPickerRef = useRef<VideoPickerHandle>(null)
   const imagePreviewContainerRef = useRef<HTMLDivElement>(null)
   const inputAreaRef = useRef<HTMLDivElement>(null)
@@ -502,6 +533,10 @@ const Component: React.FC<Props> = ({
                 }}
                 disabled={disabled || !!segment.videoEntry}
                 previewContainerRef={imagePreviewContainerRef}
+                mask={activeMask}
+                onMaskPendingChange={image =>
+                  setMaskPending(prev => ({ ...prev, image }))
+                }
               />
               <VideoPicker
                 ref={videoPickerRef}
@@ -523,6 +558,10 @@ const Component: React.FC<Props> = ({
                         : undefined
                 }
                 previewContainerRef={imagePreviewContainerRef}
+                mask={activeMask}
+                onMaskPendingChange={video =>
+                  setMaskPending(prev => ({ ...prev, video }))
+                }
               />
             </div>
 
@@ -573,6 +612,13 @@ const Component: React.FC<Props> = ({
                       ? videoPickerRef.current?.openCropDialog()
                       : imagePickerRef.current?.openCropDialog()
                   }
+                />
+              )}
+              {hasMedia && segment.selfLabel && (
+                <ThumbnailMaskControl
+                  mask={thumbnailMask}
+                  onChange={handleMaskChange}
+                  disabled={disabled}
                 />
               )}
               <span

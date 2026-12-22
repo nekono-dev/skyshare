@@ -14,6 +14,7 @@ import {
     TARGET_HEIGHT,
     TARGET_WIDTH,
 } from "./geometry"
+import { drawMaskedImage, type ThumbnailMask } from "@/lib/image/thumbnailMask"
 import { loadImage, loadImageSize } from "./source"
 import {
     CanvasRenderer,
@@ -130,6 +131,7 @@ const composeThumbnailBlob = async (
     imageUrls: string[],
     cropStates: SlotCropState[],
     overlay?: CompositeOverlay,
+    mask?: ThumbnailMask | null,
 ): Promise<{ thumbnailBlob: Blob; images: HTMLImageElement[] }> => {
     const slotDefs = getSlotDefs(
         Math.min(VISUAL_IMAGE_COUNT, Math.max(1, imageUrls.length)),
@@ -162,16 +164,16 @@ const composeThumbnailBlob = async (
 
         slotDefs.forEach((slotDef, index) => {
             const crop = crops[index]
-            context.drawImage(
+            // 加工は画像ごと（スロットごと）に行ってから合成する。画像同士の境目をぼかさない。
+            drawMaskedImage(
+                context,
                 images[index],
-                crop.x,
-                crop.y,
-                crop.width,
-                crop.height,
+                crop,
                 slotDef.x * scale,
                 slotDef.y * scale,
                 slotDef.w * scale,
                 slotDef.h * scale,
+                mask,
             )
         })
 
@@ -219,12 +221,15 @@ const composeThumbnailBlob = async (
 export const createProcessedImages = async (
     imageUrls: string[],
     cropStates: SlotCropState[],
+    mask?: ThumbnailMask | null,
 ) => {
     // visual の素材は先頭 VISUAL_IMAGE_COUNT 枚のみ。原本（投稿に添付する画像）は全枚数を処理する。
     const [{ thumbnailBlob }, sourceBlobs, images] = await Promise.all([
         composeThumbnailBlob(
             imageUrls.slice(0, VISUAL_IMAGE_COUNT),
             cropStates.slice(0, VISUAL_IMAGE_COUNT),
+            undefined,
+            mask,
         ),
         Promise.all(imageUrls.map(url => fetch(url).then(res => res.blob()))),
         Promise.all(imageUrls.map(url => loadImage(url))),
@@ -268,11 +273,13 @@ export const createCroppedThumbnail = async (
     imageUrls: string[],
     cropStates: SlotCropState[],
     overlay?: CompositeOverlay,
+    mask?: ThumbnailMask | null,
 ): Promise<Blob> => {
     const { thumbnailBlob } = await composeThumbnailBlob(
         imageUrls,
         cropStates,
         overlay,
+        mask,
     )
     return thumbnailBlob
 }
@@ -303,6 +310,7 @@ export const createCroppedThumbnail = async (
 export const createDefaultThumbnail = async (
     imageUrls: string[],
     overlay?: CompositeOverlay,
+    mask?: ThumbnailMask | null,
 ): Promise<Blob> => {
     const slotDefs = getSlotDefs(
         Math.min(VISUAL_IMAGE_COUNT, Math.max(1, imageUrls.length)),
@@ -324,6 +332,7 @@ export const createDefaultThumbnail = async (
         targetUrls,
         cropStates,
         overlay,
+        mask,
     )
     return thumbnailBlob
 }
