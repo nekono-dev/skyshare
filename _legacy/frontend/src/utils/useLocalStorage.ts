@@ -16,7 +16,6 @@ const LSKeyName: Obj = {
     loginInfo: "loginInfo",
     savedTags: "savedTags",
     drafts: "drafts",
-    appendVia: "appendVia",
     useWebShareAPI: "useWebShareAPI",
     announceClosed: "announceClosed",
 }
@@ -57,23 +56,6 @@ export const readUseWebShareAPI = (def: boolean): boolean => {
 
 export const setUseWebShareAPI = (flag: boolean): void => {
     set_ls_value(LSKeyName.useWebShareAPI, flag.toString())
-}
-
-// viaはlexicon的には定義されていない?付与しての投稿自体は問題ないため、オプションに変更
-export const readAppendVia = (def: boolean): boolean => {
-    const value = get_ls_value(LSKeyName.appendVia)
-    if (value !== null) {
-        return value === "true"
-    }
-    rm_ls_value(LSKeyName.appendVia)
-    return def
-}
-
-export const setAppendVia = (flag: boolean): void => {
-    set_ls_value(LSKeyName.appendVia, flag.toString())
-    if (flag === false) {
-        rm_ls_value(LSKeyName.appendVia)
-    }
 }
 
 // 将来的にはローカルではなく、DB側に保存したい
@@ -217,26 +199,16 @@ export const setAutoXPopup = (flag: boolean): void => {
     set_ls_value(LSKeyName.autoXPopup, flag.toString())
 }
 
-export const readJwt = (): string | null => {
-    const rjwt = get_ls_value(LSKeyName.refreshJwt)
-    if (rjwt !== null) {
-        return rjwt
-    }
+/**
+ * 以前の版が保存したBlueskyのトークンを取り出し、ブラウザから削除する。
+ * 現在はv2のHttpOnly Cookieでログイン状態を保つため、ここには保存しない。
+ * @returns 残っていた更新用トークン。無ければnull
+ */
+export const takeLegacyRefreshJwt = (): string | null => {
+    const refreshJwt = get_ls_value(LSKeyName.refreshJwt)
     rm_ls_value(LSKeyName.accessJwt)
     rm_ls_value(LSKeyName.refreshJwt)
-    return null
-}
-
-export const writeJwt = (refreshJwt: string): boolean => {
-    const rjwt = set_ls_value(LSKeyName.refreshJwt, refreshJwt)
-    if (rjwt === true) {
-        return true
-    }
-    return false
-}
-
-export const resetJwt = (): void => {
-    rm_ls_value(LSKeyName.refreshJwt)
+    return refreshJwt
 }
 
 export const resetAll = (): void => {

@@ -4,37 +4,39 @@ import { useKey } from "react-use"
 import type { KeyPredicate } from "react-use/lib/useKey"
 
 // components
-import { Session_context } from "../../common/contexts"
+import { Profile_context, Session_context } from "../../common/contexts"
 import ProcButton from "../../common/ProcButton"
 
 // atproto
 import { label } from "@/utils/atproto_api/labels"
 import detectFacets from "@/utils/atproto_api/detectFacets"
-import createRecord from "@/utils/atproto_api/createRecord"
-import type record from "@/utils/atproto_api/record"
-import uploadBlob from "@/utils/atproto_api/uploadBlob"
-import type {
-    uploadBlobSuccessResult,
-    uploadBlobResult,
-} from "@/utils/atproto_api/uploadBlob"
 import resolveHandle, {
     type resolveHandleResult,
 } from "@/utils/atproto_api/resolveHandle"
 
 // backend api
-import browserImageCompression from "@/utils/browserImageCompression"
-import { getOgpBlob, getOgpMeta } from "@/lib/getOgp"
+import {
+    readSkyshareEntry,
+    type EntryFormInput,
+} from "@/lib/v2BackendAPI/buildEntryFormData"
 import createV2Entry from "@/lib/v2BackendAPI/createV2Entry"
-import generateOgpImage from "@/lib/legacyOgpAPI/generateOgpImage"
+import { buildEntryText } from "@/lib/v2BackendAPI/entryText"
+import getV2Session, { type V2Account } from "@/lib/v2BackendAPI/getV2Session"
+import prepareEntryPage from "@/lib/prepareEntryPage"
+import {
+    createEntryThumbnail,
+    createLinkCardThumbnail,
+    processPostImages,
+} from "@/lib/image"
 
 // service
 import { callbackPostOptions } from "../PostForm"
 import { msgInfo, MediaData } from "../../common/types"
-import { servicename } from "@/env/vars"
 import saveTagToSavedTags from "../lib/saveTagList"
 import { richTextFacetParser } from "@/utils/richTextParser"
 import { bskyProfileURL } from "@/env/bsky"
 import { isShareEnable } from "../lib/webshareApi"
+import { preOpenPopup } from "../../intents/callPopup"
 
 const sleep = (msec: number) =>
     new Promise(resolve => setTimeout(resolve, msec))
@@ -56,10 +58,9 @@ export const Component = ({
     language: string
     selfLabel: label.value | null
     options: {
-        appendVia: boolean
         noGenerateOgp: boolean
         useWebAPI: boolean
-        // autoPopup: boolean
+        autoPopup: boolean
     }
     mediaData: MediaData
     callback: (options: callbackPostOptions) => void
@@ -71,26 +72,28 @@ export const Component = ({
 }) => {
     // セッション
     const { session } = useContext(Session_context)
+    const { profile } = useContext(Profile_context)
     /** Apple製品利用者の可能性がある場合True */
     const isAssumedAsAppleProdUser = userAgent.includes("mac os x")
 
-    // 画像の幅・高さを取得するユーティリティ
-    const getImageSize = (
-        blob: Blob,
-    ): Promise<{ width: number; height: number }> =>
-        new Promise((resolve, reject) => {
-            const url = URL.createObjectURL(blob)
-            const img = new Image()
-            img.onload = () => {
-                resolve({ width: img.naturalWidth, height: img.naturalHeight })
-                URL.revokeObjectURL(url)
-            }
-            img.onerror = e => {
-                URL.revokeObjectURL(url)
-                reject(e)
-            }
-            img.src = url
-        })
+    /**
+     * v2で有効なアカウントが、画面に表示中のアカウントと同じことを確かめる。
+     * ログイン状態はv2と共通のため、別のタブで切り替わっていることがある。
+     */
+    const confirmAccount = async (): Promise<V2Account> => {
+        const account = await getV2Session()
+        if (account === null) {
+            throw new Error(
+                "ログインの有効期限が切れました。必要に応じて本文を下書きに保存し、ページを再読み込みしてログインし直してください。",
+            )
+        }
+        if (account.did !== session.did) {
+            throw new Error(
+                `ログイン中のアカウントが @${account.handle} に切り替わっています。必要に応じて本文を下書きに保存し、ページを再読み込みしてください。`,
+            )
+        }
+        return account
+    }
 
     const handlePost = async () => {
         const isValidPost = (): boolean => {
@@ -114,13 +117,17 @@ export const Component = ({
             // Postを押したら強制的にフォーカスアウトイベントを発火
         }
         initializePost()
+        // 投稿の完了後に開くとブラウザに止められるため、クリックの直後に開いておく
+        const popupWindow = options.autoPopup ? preOpenPopup() : null
         try {
+            const accountCheck = confirmAccount()
             // プレビューへ送るテキストを別途初期化
             const callbackPostOptions: callbackPostOptions = {
                 externalPostText: postText,
                 previewTitle: undefined,
                 previewData: undefined,
                 isNeedChangeMode: true,
+                popupWindow,
             }
             // WebShareAPI対応
             if (options.useWebAPI) {
@@ -153,7 +160,8 @@ export const Component = ({
                                     isError: true,
                                 })
                             })
-                        await sleep(1000)
+                        // 投稿できない状態のまま共有だけが行われるのを防ぐ
+                        await Promise.all([sleep(1000), accountCheck])
                         await navigator.share(shareData).then(() => {
                             setMsgInfo({
                                 msg: "共有が完了しました!",
@@ -185,29 +193,13 @@ export const Component = ({
                     }
                 }
             }
+            const account = await accountCheck
             setMsgInfo({
                 msg: "レコードを作成中...",
                 isError: false,
             })
             // facetを取得
             const facets = await detectFacets({ text: postText })
-            // 今後公式APIを使うことを考慮し、recordBuilder.tsの利用を終了
-            let Record: record = {
-                text: postText,
-                createdAt: new Date(),
-                langs: [language],
-                $type: "app.bsky.feed.post",
-                labels:
-                    selfLabel !== null
-                        ? {
-                              $type: "com.atproto.label.defs#selfLabels",
-                              values: [selfLabel],
-                          }
-                        : undefined,
-                via: options.appendVia !== false ? servicename : undefined,
-                facets: facets.length > 0 ? facets : undefined,
-            }
-
             // ポストにタグが含まれる場合は保存
             saveTagToSavedTags({ postText })
 
@@ -259,239 +251,93 @@ export const Component = ({
                 }
             })
 
-            const ImageAttached =
-                typeof mediaData !== "undefined" &&
-                mediaData.images.length > 0 &&
-                mediaData.images[0].blob !== null
-
-            // v2バックエンドが画像投稿時に発行するskyshare entryページURL
-            // (X用OGPページ。旧legacy backendのv1.6/page APIが担っていた役割をv2側が兼ねる)
-            let skyshareEntryUrl: string | undefined
-
-            if (mediaData?.type === "external") {
-                // OGPリンクカード付き投稿は既存の直接Bluesky呼び出しを維持する。
-                // (リンクカードのOGP取得はFirebaseバックエンド(getOgp.ts)に依存しており、v2への移行対象外)
-                if (ImageAttached) {
-                    // メディアのデータを圧縮
-                    const compressTasks: Array<Promise<ArrayBuffer>> = []
-                    mediaData.images.forEach((value, index) => {
-                        if (typeof value.blob !== "undefined") {
-                            const file: File = new File(
-                                [value.blob],
-                                `media${index}.data`,
-                                { type: value.blob.type },
-                            )
-                            compressTasks.push(
-                                browserImageCompression(file).then(
-                                    async value => await value.arrayBuffer(),
-                                ),
-                            )
-                        }
-                    })
-                    // compressを並列処理
-                    const resultCompress: Array<ArrayBuffer> =
-                        await Promise.all(compressTasks).then(values => {
-                            return values
-                        })
-
-                    const uploadBlobTasks: Array<Promise<uploadBlobResult>> = []
-                    resultCompress.forEach(value => {
-                        uploadBlobTasks.push(
-                            uploadBlob({
-                                accessJwt: session.accessJwt,
-                                mimeType: "image/jpeg",
-                                blob: new Uint8Array(value),
-                            }),
-                        )
-                    })
-                    // uploadBlobを並列処理し、その結果を格納する
-                    const resultUploadBlob: uploadBlobResult[] =
-                        await Promise.all(uploadBlobTasks).then(values => {
-                            return values
-                        })
-                    // Blobのアップロードに失敗したファイルが一つでも存在した場合停止する
-                    const resultUploadBlobSuccess: uploadBlobSuccessResult[] =
-                        resultUploadBlob.map(value => {
-                            if ("error" in value) {
-                                const e: Error = new Error(value.message)
-                                e.name = value.error
-                                throw e
-                            }
-                            return value
-                        })
-
-                    // 外部OGPがない場合はthumbはundefinedとする
-                    Record = {
-                        ...Record,
-                        embed: {
-                            $type: "app.bsky.embed.external",
-                            external: {
-                                thumb:
-                                    resultUploadBlobSuccess.length >= 1
-                                        ? resultUploadBlobSuccess[0].blob
-                                        : undefined,
-                                uri: mediaData.meta.url,
-                                title: mediaData.meta.title,
-                                description: mediaData.meta.description,
-                            },
-                        },
-                    }
-                    // Bluesky側Post本文にURLのリンクカードがない場合はintent宛に埋め込む
-                    if (
-                        callbackPostOptions.externalPostText.indexOf(
-                            mediaData.meta.url,
-                        ) < 0
-                    ) {
-                        callbackPostOptions.externalPostText += `${postText !== "" ? "\n" : ""}${mediaData.meta.url}`
-                    }
-                }
-
-                setMsgInfo({
-                    msg: "Blueskyへポスト中...",
-                    isError: false,
-                })
-                const createRecordResult = await createRecord({
-                    repo: session.did,
-                    accessJwt: session.accessJwt,
-                    record: Record,
-                })
-                if ("error" in createRecordResult) {
-                    const e: Error = new Error(createRecordResult.message)
-                    e.name = createRecordResult.error
-                    throw e
-                }
-            } else {
-                // テキストのみ投稿・画像投稿のいずれも、v2バックエンド(POST /v2/entry。
-                // 旧POST /v2/bsky/recordはここに統合された)へ委譲する。
-                // Blobアップロード・レコード作成・facet検出はv2側が行うため、ここではファイルの準備のみ行う。
-                let compressedImages: File[] = []
-                let imageSizes: Array<{ width: number; height: number }> = []
-                if (ImageAttached && mediaData.type === "images") {
-                    // メディアのデータを圧縮
-                    compressedImages = await Promise.all(
-                        mediaData.images.map((value, index) => {
-                            const file: File = new File(
-                                [value.blob],
-                                `media${index}.data`,
-                                { type: value.blob.type },
-                            )
-                            return browserImageCompression(file)
-                        }),
-                    )
-                    // 元の Blob から画像サイズを取得しておく
-                    imageSizes = await Promise.all(
-                        mediaData.images.map(v => getImageSize(v.blob)),
-                    )
-                }
-
-                let ogImage: File | undefined
-                if (compressedImages.length > 0) {
-                    // legacy backend(Firebase Functions)の複数画像レイアウト合成処理(compositeImages)を
-                    // POST /ogp経由で呼び出し、合成済みのOGP画像を取得する。
-                    // v2側でskyshare entryを作成する場合(createEntry:true)、このogImageが
-                    // manifest.visualのサムネイルとして使われる。
-                    setMsgInfo({
-                        msg: "OGP画像を生成中...",
-                        isError: false,
-                    })
-                    const generateOgpImageResult = await generateOgpImage({
-                        accessJwt: session.accessJwt,
-                        images: compressedImages,
-                    })
-                    if ("error" in generateOgpImageResult) {
-                        const e: Error = new Error(
-                            generateOgpImageResult.message,
-                        )
-                        e.name = generateOgpImageResult.error
-                        throw e
-                    }
-                    ogImage = new File(
-                        [generateOgpImageResult.blob],
-                        "ogImage.jpg",
-                        {
-                            type:
-                                generateOgpImageResult.blob.type ||
-                                "image/jpeg",
-                        },
-                    )
-                }
-
-                setMsgInfo({
-                    msg: "Blueskyへポスト中...",
-                    isError: false,
-                })
-                const v2EntryResult = await createV2Entry({
-                    text: postText,
-                    langs: [language],
-                    selfLabels:
-                        selfLabel !== null ? selfLabel.val : undefined,
-                    images:
-                        compressedImages.length > 0
-                            ? compressedImages
-                            : undefined,
-                    imagesMeta:
-                        compressedImages.length > 0 ? imageSizes : undefined,
-                    ogImage,
-                })
-                if ("error" in v2EntryResult) {
-                    const e: Error = new Error(v2EntryResult.message)
-                    e.name = v2EntryResult.error
-                    throw e
-                }
-                skyshareEntryUrl =
-                    v2EntryResult.posts[0]?.skyshareEntry?.uri || undefined
+            const entryInput: EntryFormInput = {
+                text: postText,
+                langs: [language],
+                facets,
+                selfLabel: selfLabel !== null ? selfLabel.val : undefined,
             }
+            if (mediaData?.type === "images" && mediaData.images.length > 0) {
+                const blobs = mediaData.images.map(value => value.blob)
+                setMsgInfo({
+                    msg: "画像を処理中...",
+                    isError: false,
+                })
+                const processed = await processPostImages(blobs)
+                entryInput.images = processed.map((value, index) => ({
+                    ...value,
+                    alt: mediaData.images[index].alt,
+                }))
+                if (!options.noGenerateOgp) {
+                    const entryText = buildEntryText({
+                        userName:
+                            account.displayName ||
+                            profile?.displayName ||
+                            account.handle,
+                        postText,
+                    })
+                    entryInput.entry = {
+                        visual: await createEntryThumbnail(blobs),
+                        ...entryText,
+                    }
+                }
+            } else if (mediaData?.type === "external") {
+                const { url, title, description } = mediaData.meta
+                const blob = mediaData.images[0]?.blob
+                entryInput.linkCard = {
+                    url,
+                    title,
+                    description,
+                    // 外部OGPがない場合はサムネイルなしのカードとする
+                    thumbnail: blob
+                        ? await createLinkCardThumbnail(blob)
+                        : undefined,
+                }
+                // Bluesky側Post本文にURLのリンクカードがない場合はintent宛に埋め込む
+                if (!callbackPostOptions.externalPostText.includes(url)) {
+                    callbackPostOptions.externalPostText += `${postText !== "" ? "\n" : ""}${url}`
+                }
+                callbackPostOptions.previewData = blob
+                callbackPostOptions.previewTitle = title
+            }
+
+            setMsgInfo({
+                msg: "Blueskyへポスト中...",
+                isError: false,
+            })
+            const result = await createV2Entry(entryInput)
             setMsgInfo({
                 msg: "Blueskyへポストしました!",
                 isError: false,
             })
-            // noGenerateではない場合かつ、添付メディアがimagesタイプの場合
-            // (X用ページはv2バックエンドが画像post時に既に生成済みのため、ここでは
-            // v2から受け取ったskyshareEntryUrlをそのまま利用する。生成自体は行わない)
-            if (
-                !options.noGenerateOgp &&
-                ImageAttached &&
-                mediaData.type === "images" &&
-                skyshareEntryUrl
-            ) {
+
+            if (entryInput.entry) {
+                const entryPage = readSkyshareEntry(result)
+                if (entryPage === undefined) {
+                    throw new Error(
+                        "Blueskyへの投稿は成功しましたが、X用ページの作成に失敗しました。",
+                    )
+                }
                 setMsgInfo({
-                    msg: "生成したOGPの取得中...",
+                    msg: "X用ページの準備中...",
                     isError: false,
                 })
-                // 本文に生成URLを付与
+                await prepareEntryPage(entryPage)
+                // 本文にX用ページのURLを付与
                 callbackPostOptions.externalPostText += `${
                     postText !== "" ? "\n" : ""
-                }${skyshareEntryUrl}`
-                // 生成URLからogpを取得
-                const getOgpMetaResult = await getOgpMeta({
-                    externalUrl: skyshareEntryUrl,
-                })
-
-                callbackPostOptions.previewTitle = getOgpMetaResult.title
-                if (getOgpMetaResult.image !== "") {
-                    callbackPostOptions.previewData = await getOgpBlob({
-                        externalUrl: getOgpMetaResult.image,
-                    })
-                }
+                }${entryPage.url}`
+                callbackPostOptions.previewTitle = entryInput.entry.heading
+                callbackPostOptions.previewData = entryInput.entry.visual
                 setMsgInfo({
                     msg: "X用ポストの作成が完了しました!",
                     isError: false,
                 })
             }
-            // 外部URLの場合は取得済みであろう内容を使用する
-            if (
-                typeof mediaData !== "undefined" &&
-                mediaData.type === "external"
-            ) {
-                if (ImageAttached) {
-                    const blob = mediaData.images[0].blob!
-                    callbackPostOptions.previewData = blob
-                }
-                callbackPostOptions.previewTitle = mediaData.meta.title
-            }
             // callbackを起動
             callback(callbackPostOptions)
         } catch (error: unknown) {
+            popupWindow?.close()
             let msg: string = "Unexpected Unknown Error"
             if (error instanceof Error) {
                 msg = error.name + ": " + error.message

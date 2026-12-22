@@ -35,7 +35,7 @@ Skyshare v2 は Cloudflare Workers 上で動く。v1 の機能を使う場合だ
    {
      "vars": {
        "PUBLIC_NODE_ENV": "develop",
-       "PUBLIC_LEGACY_BACKEND_ENDPOINT": "_legacy版UIを使う場合、_legacy版backendのエンドポイント",
+       "PUBLIC_LEGACY_BACKEND_ENDPOINT": "旧版の投稿ページ（/posts/）を表示する場合、_legacy版backendのエンドポイント",
        "PUBLIC_OGP_EXTRACTOR_API": "OGP ExtractorのURL（APIのパスに/v1/extractを含めない）",
        "PUBLIC_DEFAULT_ATP_SERVICE": "https://api.bsky.app",
        "PUBLIC_PLC_DIRECTORY_BASE_URL": "https://plc.directory",

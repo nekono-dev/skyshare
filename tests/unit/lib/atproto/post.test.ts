@@ -21,6 +21,21 @@ describe("buildBskyPostRecord", () => {
             text: "hello",
             createdAt: "2026-01-01T00:00:00.000Z",
             via: "Skyshare",
+            version: "v2",
         })
+    })
+
+    it("records the client generation when it is given", () => {
+        const record = buildBskyPostRecord({
+            text: "hello",
+            facets: undefined,
+            langs: undefined,
+            embed: undefined,
+            selfLabel: undefined,
+            reply: undefined,
+            createdAt: "2026-01-01T00:00:00.000Z",
+            version: "v1",
+        })
+        expect(record.version).toBe("v1")
     })
 })

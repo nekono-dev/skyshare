@@ -22,34 +22,36 @@ docker run --rm -v $PWD:/src -w /src -u `id -u`:`id -g` -p 80:4321 -it node:18.1
 setup .env:
 
 ```sh
-PUBLIC_LEGACY_BACKEND_ENDPOINT="backend_endpoint" # set firebase fucntion endpoint
-PUBLIC_V2_BACKEND_ENDPOINT="" # v2 backend(skyshare v2, /v1/*)のオリジン。本番は空文字(同一オリジン配信)前提
+PUBLIC_OGP_EXTRACTOR_API="https://ogpextractor.example.com" # OGP抽出サービス(v2と共通)
+PUBLIC_V2_BACKEND_ENDPOINT="" # v2 backend(skyshare v2, /v2/*)のオリジン。本番は空文字(同一オリジン配信)前提
 ```
 
 ## v2バックエンドとの連携について
 
-ログイン(`POST /v2/session`)と投稿(画像投稿・テキストのみ投稿、`POST /v2/entry`)は、
-v2バックエンド(このリポジトリのルートにある Astro/Cloudflare Workers 実装)へ委譲している。
+v1は画面だけを持ち、ログインから投稿までの処理はv2バックエンド
+(このリポジトリのルートにある Astro/Cloudflare Workers 実装)のAPIを呼び出す。
+呼び出しは `src/lib/v2BackendAPI/` にまとめている。
 
-- v2は `atp_session` を `HttpOnly; SameSite=Strict; Path=/` の Cookie で発行するため、
-  **legacyとv2は同一オリジンで配信されていることが前提**(例: v2が `https://skyshare.nekono.dev/`、
-  legacyが `https://skyshare.nekono.dev/legacy/` のように同一ドメイン配下)。別オリジンで配信する場合、
-  v2側にCORS対応(`Access-Control-Allow-Origin`/`Access-Control-Allow-Credentials`)を追加しない限り
-  ログイン・投稿は失敗する。
-- OGP共有ページのメタデータ抽出は、Firebase Functionsバックエンドの `ogp/meta`,`ogp/blob` から
-  v2と共通の外部OGP抽出サービス(`PUBLIC_OGP_EXTRACTOR_API`)を直接呼び出す実装に移行済み(`lib/getOgp.ts`)。
-  `page`(pageDB)のGET/DELETEもlegacyフロントエンドからは呼び出されなくなっており(削除UIごと撤去済み)、
-  現在v2側が独自に `_legacy/backend` の `page` APIをプロキシ利用しているのみである。
-  Firebase Functionsバックエンドへの依存が残るのは、複数画像を合成したOGP画像を生成する
-  `POST {PUBLIC_LEGACY_BACKEND_ENDPOINT}/ogp`(`lib/legacyOgpAPI/generateOgpImage.ts`)のみであり、
-  この呼び出しにはlegacy自身のBluesky直接ログイン(`createSession`)で取得した `accessJwt` を
-  引き続き利用するため、ログイン処理はBluesky直接ログインとv2ログインを
-  **並行して両方実行**している(`LoginForm.tsx`)。
-- 外部リンク埋め込み投稿(OGPリンクカード付き投稿、`mediaData.type === "external"`)は、
-  `getOgp.ts` 経由で取得したサムネイルに依存しているため、**従来どおり直接Bluesky APIを
-  呼び出す実装のまま**としている(`PostButton.tsx`)。
-- v2の `POST /v2/entry` は画像投稿時に `ogImage`(OGPサムネイル)を必須とするが、legacyには専用の
-  クロップUIがないため、先頭画像をそのまま `ogImage` として送信して契約を満たしている。
+| 操作           | 呼び出すAPI                                     |
+| -------------- | ----------------------------------------------- |
+| ログイン       | `POST /v2/bsky/session/`                        |
+| ログインの再開 | `GET /v2/bsky/session/`(有効なアカウントを使う) |
+| ログアウト     | `DELETE /v2/bsky/session/{did}/`                |
+| 投稿           | `POST /v2/entry/`                               |
+
+- v2はログイン状態を `HttpOnly; SameSite=Strict` の Cookie で保持する。v1はトークンを持たず、
+  **ログイン状態はv2と共通**になる。このため、v1とv2は同一オリジンで配信する必要がある
+  (例: v2が `https://skyshare.nekono.dev/`、v1が `https://skyshare.nekono.dev/legacy/`)。
+- 別のタブのv2でアカウントが切り替わることがあるため、投稿の直前に、有効なアカウントが
+  画面のアカウントと同じことを確かめる(`PostButton.tsx`)。
+- 添付画像の圧縮とサムネイルの合成は、ブラウザ内で行う(`src/lib/image/`)。v2とは別のビルドのため、
+  `src/lib/image/postImageProcessing/`(リポジトリのルート側)から必要な処理を複製している。
+- 送信内容の形は `buildEntryFormData.ts` で組み立てる。v2の入力の形とずれると、エラーにならずに
+  X用ページだけが作られなくなるため、ルート側の `tests/unit/legacy/entryFormData.test.ts` が
+  v2の入力スキーマに通して検査する。
+- 投稿のレコードには `version: "v1"` が付き、v2からの投稿(`"v2"`)と区別できる。
+- リンクカードの情報は、v2と共通のOGP抽出サービス(`PUBLIC_OGP_EXTRACTOR_API`)から取得する(`lib/getOgp.ts`)。
+- Firebase Functionsバックエンド(`_legacy/backend`)は、v1の画面からは呼び出さない。
 
 ## Debug
 

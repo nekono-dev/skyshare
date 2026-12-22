@@ -2,7 +2,7 @@
  * Verifies OAuth session refresh, revocation, and nonce handling.
  */
 // 期限が近いときだけ更新し、更新は同じアカウントのトークンに限り、失敗の種類を正しい状態コードに写す
-import { describe, expect, it, vi } from "vitest"
+import { beforeAll, describe, expect, it, vi } from "vitest"
 import {
     ensureFreshOAuthSession,
     resumeOAuthSession,
@@ -68,6 +68,11 @@ const failureStatus = async (
     if (result.ok) throw new Error("expected a failure")
     return result.status
 }
+
+// @atproto/api は初回の読み込み（変換）が重いため、各テストの制限時間に含めず先に済ませる
+beforeAll(async () => {
+    await import("@atproto/api")
+}, 180_000)
 
 describe("ensureFreshOAuthSession", () => {
     it("does not call the token endpoint while the access token is still fresh", async () => {
