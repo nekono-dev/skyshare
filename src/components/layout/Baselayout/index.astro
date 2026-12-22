@@ -19,7 +19,6 @@ interface Props {
     pageCaption?: string
 }
 import Metadatas from "@/components/layout/Metadatas/index.astro"
-import StatusBarTint from "@/components/layout/StatusBarTint/index.astro"
 import { createTranslator, type MessageKey } from "@/lib/i18n/translate"
 import { serviceName } from "@/vars"
 import AuthorizationReturn from "@/components/schedule/AuthorizationReturn"
@@ -147,6 +146,5 @@ const bodyClass = hasNav ? `${ui.root} ${ui["with-nav"]}` : ui.root
         <slot name="footer" />
         <!-- 予約投稿の許可の画面から戻ったときの完了と結果の表示 -->
         <AuthorizationReturn client:load />
-        <StatusBarTint />
     </body>
 </html>
