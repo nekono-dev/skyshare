@@ -1,7 +1,9 @@
 /**
  * 単一画像のクロップ操作を提供するコンポーネント。
  *
- * - ズーム値は外部から同期でき、最小ズームは外部スライダー向けに通知する。
+ * - ズーム値は呼び出し元だけが持つ。ここにも持って互いに書き戻すと、素早い操作で値が食い違ったときに
+ *   更新が止まらなくなり、画面全体が消える（React の更新回数の上限）。
+ * - 最小ズームは外部スライダー向けに通知する。
  */
 import React, { useEffect, useRef, useState } from "react"
 import Cropper, { type Area } from "react-easy-crop"
@@ -16,10 +18,13 @@ export type SlotCropState = {
 type Props = {
   imageUrl: string
   aspect: number
-  /** 外部（呼び出し元のズームスライダー）から指定されたズーム値。指定時はこの値に同期する。 */
-  externalZoom?: number
+  /** 現在のズーム値（呼び出し元が持つ） */
+  zoom: number
+  /** ズーム値の変更（2本指の操作・ホイール・読み込み時の初期化）を通知する */
+  onZoomChange: (zoom: number) => void
   initialCropPixels?: Area | null // natural image pixels
-  onChange?: (state: SlotCropState) => void
+  /** 切り抜き位置の変化を通知する（ズーム値は含まない） */
+  onChange?: (state: Omit<SlotCropState, "zoom">) => void
   /** 画像読み込み完了時に算出した最小ズームを報告する（外部スライダーの min 値に使う）。 */
   onMinZoomChange?: (minZoom: number) => void
 }
@@ -30,7 +35,8 @@ type Props = {
  * Input:
  * - `imageUrl`: 編集対象画像 URL
  * - `aspect`: 切り抜きアスペクト比
- * - `externalZoom`: 外部スライダーからの上書きズーム値
+ * - `zoom`: 現在のズーム値
+ * - `onZoomChange`: ズーム値の変更通知
  * - `initialCropPixels`: 初期切り抜き領域（自然画像座標）
  * - `onChange`: クロップ状態変化通知
  * - `onMinZoomChange`: 最小ズーム算出通知
@@ -45,14 +51,14 @@ type Props = {
 const CropSlot: React.FC<Props> = ({
   imageUrl,
   aspect,
-  externalZoom,
+  zoom,
+  onZoomChange,
   initialCropPixels = null,
   onChange,
   onMinZoomChange,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const [crop, setCrop] = useState({ x: 0, y: 0 })
-  const [zoom, setZoom] = useState(1)
   const [minZoom, setMinZoom] = useState(1)
   const [cropFrameSize, setCropFrameSize] = useState<{
     width: number
@@ -97,18 +103,11 @@ const CropSlot: React.FC<Props> = ({
 
   useEffect(() => {
     setCrop({ x: 0, y: 0 })
-    setZoom(1)
+    onZoomChange(1)
     setMinZoom(1)
     isInitializedRef.current = false
-  }, [imageUrl])
-
-  // 外部（呼び出し元のズームスライダー）からズーム値が指定された場合、内部状態へ反映する。
-  useEffect(() => {
-    if (externalZoom !== undefined && externalZoom !== zoom) {
-      setZoom(externalZoom)
-    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [externalZoom])
+  }, [imageUrl])
 
   /**
    * 画像読み込み完了時に最小ズームと初期位置を計算する。
@@ -168,7 +167,7 @@ const CropSlot: React.FC<Props> = ({
         x: Number(xPercent.toFixed(4)),
         y: Number(yPercent.toFixed(4)),
       }
-      setZoom(calculatedZoom)
+      onZoomChange(calculatedZoom)
       setCrop(nextCrop)
       isInitializedRef.current = true
       // 復元対象の cropPixels は算出済みのため、react-easy-crop 側の再計算完了を
@@ -177,13 +176,12 @@ const CropSlot: React.FC<Props> = ({
       // （幅・高さ 0 になることがある）を親へ伝えてしまう不具合があったため。
       onChange?.({
         crop: nextCrop,
-        zoom: calculatedZoom,
         cropPixels: initialCropPixels,
       })
       return
     }
 
-    setZoom(requiredMinZoom)
+    onZoomChange(requiredMinZoom)
     isInitializedRef.current = true
   }
 
@@ -200,7 +198,7 @@ const CropSlot: React.FC<Props> = ({
   const handleCropComplete = (_area: Area, areaPixels: Area) => {
     if (!isInitializedRef.current) return
     if (onChange) {
-      onChange({ crop, zoom, cropPixels: areaPixels })
+      onChange({ crop, cropPixels: areaPixels })
     }
   }
 
@@ -221,7 +219,7 @@ const CropSlot: React.FC<Props> = ({
         cropSize={cropFrameSize ?? undefined}
         restrictPosition
         onCropChange={setCrop}
-        onZoomChange={setZoom}
+        onZoomChange={onZoomChange}
         onCropComplete={handleCropComplete}
         onMediaLoaded={handleMediaLoaded}
       />

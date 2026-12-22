@@ -104,15 +104,18 @@ export const Component: React.FC<Props> = ({
    *
    * Input:
    * - `idx`: 対象スロット index
-   * - `state`: 新しいクロップ状態
+   * - `state`: 新しい切り抜き位置（ズーム値は `handleZoomChange` だけが更新する）
    *
    * Output:
    * - 返り値なし（`cropStates` を更新）
    */
-  const handleSlotChange = (idx: number, state: SlotCropState) => {
+  const handleSlotChange = (
+    idx: number,
+    state: Omit<SlotCropState, "zoom">,
+  ) => {
     setCropStates(prev => {
       const next = prev.slice()
-      next[idx] = state
+      next[idx] = { ...next[idx], ...state }
       return next
     })
   }
@@ -136,16 +139,16 @@ export const Component: React.FC<Props> = ({
   }
 
   /**
-   * ズームスライダー操作を該当スロットのクロップ状態へ反映する。
+   * ズーム値の変更（スライダー・画像上の操作）を該当スロットのクロップ状態へ反映する。
    *
    * Input:
    * - `idx`: 対象スロット index
-   * - `zoom`: スライダーの新しい値
+   * - `zoom`: 新しいズーム値
    *
    * Output:
-   * - 返り値なし（`cropStates[idx].zoom` を更新。`CropSlot` へ外部ズームとして伝播する）
+   * - 返り値なし（`cropStates[idx].zoom` を更新。`CropSlot` はこの値で表示する）
    */
-  const handleZoomSliderChange = (idx: number, zoom: number) => {
+  const handleZoomChange = (idx: number, zoom: number) => {
     setCropStates(prev => {
       const next = prev.slice()
       next[idx] = { ...next[idx], zoom }
@@ -216,7 +219,8 @@ export const Component: React.FC<Props> = ({
                 imageUrl={imageUrls[i]}
                 aspect={def.w / def.h}
                 initialCropPixels={cropStates[i]?.cropPixels ?? null}
-                externalZoom={cropStates[i]?.zoom}
+                zoom={cropStates[i]?.zoom ?? 1}
+                onZoomChange={zoom => handleZoomChange(i, zoom)}
                 onChange={s => handleSlotChange(i, s)}
                 onMinZoomChange={value => handleMinZoomChange(i, value)}
               />
@@ -233,7 +237,7 @@ export const Component: React.FC<Props> = ({
               max={8}
               step={0.01}
               value={cropStates[i]?.zoom ?? 1}
-              onChange={zoom => handleZoomSliderChange(i, zoom)}
+              onChange={zoom => handleZoomChange(i, zoom)}
             />
           ))}
         </div>
