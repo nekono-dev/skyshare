@@ -16,6 +16,9 @@ export const BSKY_POST_COLLECTION = "app.bsky.feed.post"
  */
 export { MAX_THREAD_POST_COUNT }
 
+/** 投稿元の画面の世代。レコードの `version` に入れ、v1 と v2 の投稿を区別する */
+export type PostVersion = "v1" | "v2"
+
 /**
  * `app.bsky.feed.post` レコードの値を組み立てる（副作用なし）。
  *
@@ -30,13 +33,14 @@ export { MAX_THREAD_POST_COUNT }
  * - `selfLabel`: 自己ラベル値（未指定時は undefined）
  * - `reply`: スレッド化(reply chain)する場合の root/parent。未指定時は通常投稿
  * - `createdAt`: ISO 8601 の作成日時
+ * - `version`: 投稿元の画面の世代。未指定時は `"v2"`
  *
  * Output:
  * - `app.bsky.feed.post` レコードの値（`$type`込み）
  *
  * 例:
  * - 入力: `text="Hello world"`, `facets=[]`, `langs=["ja"]`, `embed={ $type: "..." }`, `selfLabel="sexual"`, `createdAt="2026-01-01T00:00:00.000Z"`
- * - 出力: `{ $type: "app.bsky.feed.post", text: "Hello world", ..., createdAt: "2026-01-01T00:00:00.000Z", via: "Skyshare" }`
+ * - 出力: `{ $type: "app.bsky.feed.post", text: "Hello world", ..., createdAt: "2026-01-01T00:00:00.000Z", via: "Skyshare", version: "v2" }`
  */
 export const buildBskyPostRecord = (params: {
     text: string
@@ -46,8 +50,18 @@ export const buildBskyPostRecord = (params: {
     selfLabel: string | undefined
     reply: BskyReplyRef | undefined
     createdAt: string
+    version?: PostVersion
 }): Record<string, unknown> => {
-    const { text, facets, langs, embed, selfLabel, reply, createdAt } = params
+    const {
+        text,
+        facets,
+        langs,
+        embed,
+        selfLabel,
+        reply,
+        createdAt,
+        version = "v2",
+    } = params
 
     // selfLabel が指定されている場合は com.atproto.label.defs#selfLabels 形式に変換する
     const labels = selfLabel
@@ -67,6 +81,7 @@ export const buildBskyPostRecord = (params: {
         reply,
         createdAt,
         via: serviceName,
+        version,
     }
 }
 

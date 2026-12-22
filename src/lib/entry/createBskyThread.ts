@@ -13,7 +13,11 @@ import type {
     BskyReplyRef,
     BskyStrongRef,
 } from "@/lib/atproto/recordTypes"
-import { buildBskyPostRecord, BSKY_POST_COLLECTION } from "@/lib/atproto/post"
+import {
+    buildBskyPostRecord,
+    BSKY_POST_COLLECTION,
+    type PostVersion,
+} from "@/lib/atproto/post"
 import { ENTRY_COLLECTION } from "@/lib/atproto/nsid"
 import {
     buildThreadgateRecord,
@@ -83,6 +87,7 @@ type WriteOp = {
  * - `firstReply`: 先頭の投稿が接続する既存スレッドへのStrongRef（未指定なら通常投稿として開始）
  * - `entryInput`: 指定時のみ、`source`を常にスレッド先頭（`posts[0]`）とするskyshare entryを
  *   同じバッチで1件だけ作成する
+ * - `version`: 投稿元の画面の世代（全投稿に付ける。未指定なら`buildBskyPostRecord`の既定値）
  *
  * Output:
  * - `{posts, skyshareEntry?}`。`posts`は入力と同じ順番の`ThreadPostResult[]`、
@@ -103,6 +108,7 @@ export const createBskyThread = async (
     posts: ThreadPostInput[],
     firstReply?: BskyReplyRef,
     entryInput?: ThreadEntryInput,
+    version?: PostVersion,
 ): Promise<CreateBskyThreadResult> => {
     const writes: WriteOp[] = []
     const postWriteIndexes: number[] = []
@@ -138,6 +144,7 @@ export const createBskyThread = async (
             selfLabel: post.selfLabel,
             reply,
             createdAt,
+            version,
         })
 
         const cid = (await cidForLex(record as unknown as LexValue)).toString()

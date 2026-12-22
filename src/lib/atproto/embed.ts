@@ -134,7 +134,7 @@ export const createExternalEmbed = (ogMeta: BskyOgMeta, thumbBlob: any) => {
             uri: ogMeta.url,
             title: ogMeta.title,
             description: ogMeta.description,
-            thumb: thumbBlob,
+            ...(thumbBlob ? { thumb: thumbBlob } : {}),
         },
     }
 }

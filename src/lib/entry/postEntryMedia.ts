@@ -151,10 +151,11 @@ export const preparePostMedia = async (
             return { ok: false, status: 500 }
         }
         embed = createImageEmbed(uploadedImages, imagesMeta)
-    } else if (ogMeta && ogImage) {
+    } else if (ogMeta) {
+        // 画像の無いページのリンクカードは、サムネイル無しで付ける
         let uploadedOgImage: any
         try {
-            uploadedOgImage = await uploadBlob(agent, ogImage)
+            if (ogImage) uploadedOgImage = await uploadBlob(agent, ogImage)
         } catch (err) {
             console.error("createEntry: ogImage upload failed", err)
             return { ok: false, status: 500 }
