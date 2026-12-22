@@ -3,7 +3,9 @@
  *
  * - 最初の要求で位置と body のスタイルを保存し、最後の解放で復元する。
  * - ロック中に再取得した `window.scrollY` は 0 になるため、内側の要求では保存位置を更新しない。
+ * - 最後の解放は「すべてのダイアログが閉じた」時点なので、ステータスバーの色の戻しもここで行う。
  */
+import { clearStatusBarTint, flashStatusBarTint } from "./statusBarTint"
 
 let lockCount = 0
 let savedScrollY = 0
@@ -26,6 +28,8 @@ export const acquireScrollLock = () => {
 
     lockCount += 1
     if (lockCount > 1) return
+
+    clearStatusBarTint()
 
     savedScrollY = window.scrollY
     savedBodyStyle = {
@@ -51,7 +55,9 @@ export const acquireScrollLock = () => {
 export const releaseScrollLock = () => {
     if (typeof document === "undefined") return
 
-    lockCount = Math.max(0, lockCount - 1)
+    // 要求が無いまま解放されたときは何もしない
+    if (lockCount === 0) return
+    lockCount -= 1
     if (lockCount > 0) return
 
     if (savedBodyStyle) {
@@ -63,4 +69,5 @@ export const releaseScrollLock = () => {
         savedBodyStyle = null
     }
     window.scrollTo(0, savedScrollY)
+    flashStatusBarTint()
 }
