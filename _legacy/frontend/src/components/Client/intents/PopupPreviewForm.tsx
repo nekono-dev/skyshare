@@ -96,7 +96,6 @@ export const Component = ({
                         kind: "xcom",
                         postText: popupPreviewOptions.postText,
                     }}
-                    disabled={false}
                 />
                 {readShowTaittsuu(false) && (
                     <ShareButton
@@ -113,7 +112,6 @@ export const Component = ({
                             kind: "taittsuu",
                             postText: popupPreviewOptions.postText,
                         }}
-                        disabled={false}
                     />
                 )}
             </div>

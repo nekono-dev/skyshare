@@ -26,7 +26,7 @@ class Intents {
                     url: "twitter://post?message=CONTENT",
                 },
             ],
-            default: "https://twitter.com/intent/tweet?text=CONTENT",
+            default: "https://x.com/intent/post?text=CONTENT",
         },
         {
             kind: "taittsuu",
