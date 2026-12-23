@@ -6,13 +6,20 @@ import {
   parentCandidates,
   resolveBranch,
 } from "./config.mjs"
+import { outsideSegments } from "./target.mjs"
 
 // コマンド文字列を ; && || | 改行で分割する（引用符内は考慮しない簡易実装）
-const splitSegments = cmd =>
-  cmd
-    .split(/&&|\|\||[;|\n]/)
-    .map(s => s.trim())
-    .filter(Boolean)
+// before / after は前後の区切り記号（cd が後続に効くかの判定に使う）
+const splitSegments = cmd => {
+  const parts = cmd.split(/(&&|\|\||[;|\n])/)
+  const out = []
+  for (let i = 0; i < parts.length; i += 2) {
+    const text = parts[i].trim()
+    if (text)
+      out.push({ text, before: parts[i - 1] ?? "", after: parts[i + 1] ?? "" })
+  }
+  return out
+}
 
 // 先頭の環境変数代入・sudo 等を除いたトークン列にする
 function tokenize(segment) {
@@ -249,16 +256,19 @@ function isUpstreamSync(sub, args, branch, cfg, ctx) {
  * @param {string} command 実行しようとするシェルコマンド
  * @param {string} branch 現在のブランチ名
  * @param {import("./config.mjs").Config} cfg 設定（parseConfig / loadConfig の戻り値）
- * @param {{merging?: boolean, synced?: boolean}} [ctx] 現在の git の状態（取り込み中か、親の取り込みだけを含むか）
+ * @param {{merging?: boolean, synced?: boolean, repo?: object}} [ctx] 現在の git の状態（取り込み中か、親の取り込みだけを含むか）
+ * ctx.repo を渡すと、本リポジトリの外を対象にすると確かめられた git コマンドは判定しない（target.mjs）
  * @returns {string|null} 拒否理由（許可なら null）
  */
 export function judge(command, branch, cfg, ctx = {}) {
   const here = resolveBranch(cfg, branch)
   const onProtected = !!here?.protected
-  for (const seg of splitSegments(command)) {
-    const t = tokenize(seg)
+  const segments = splitSegments(command)
+  const outside = outsideSegments(segments, ctx.repo)
+  for (const [i, { text }] of segments.entries()) {
+    const t = tokenize(text)
     if (t[0] === "gh" && t[1] === "pr" && t[2] === "merge") return "gh pr merge"
-    if (t[0] !== "git") continue
+    if (t[0] !== "git" || outside[i]) continue
     const { sub, args } = gitSub(t)
     if (
       onProtected &&

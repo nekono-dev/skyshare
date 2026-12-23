@@ -31,8 +31,15 @@ export const TEMPLATES = {
 }
 export const DEFAULT_TEMPLATE = "gitflow"
 export const INITIAL_CONFIG = TEMPLATES[DEFAULT_TEMPLATE]
+// install の --setup で選ぶ依存導入コマンドのプリセット。指定しなければ setup は書き込まない。
+// 対象を作業フォルダに限る。限らないと、package.json が無いブランチでは親フォルダ（元の作業コピー）へ
+// さかのぼって、そちらの node_modules を書き換える。npm の --prefix はグローバル設定の参照先まで変えるので使わない
+export const SETUP_PRESETS = {
+  npm: [`node -e "require('fs').accessSync('package.json')" && npm ci`],
+  pnpm: ["pnpm --dir . install --frozen-lockfile"], // beta
+}
 
-// 設定は branches をルートにし、キーは固定名（main）か末尾が /* のパターン（dev/*）。
+// 設定は branches をルートにし（ほかの全体の項目は default、manualFile、setup）、キーは固定名（main）か末尾が /* のパターン（dev/*）。
 // 各ブランチのキーは次の4つだけで、既定値はどのブランチでも同じ（ほかのキーは無視する）。
 //   parent    切り出し元（根のブランチは書かない）。固定名か、パターン（"develop/*"）またはそのリスト。
 //             パターンを指す場合、ブランチ名は <接頭辞><ID>/<名前>（ID は親の "*" に当たる任意の文字列。feature/blog/api の親は develop/blog）
@@ -88,6 +95,7 @@ export function parseConfig(raw) {
     branches: rawBranches,
     default: def,
     manualFile = DEFAULT_MANUAL_FILE,
+    setup = [],
   } = raw
   if (
     !rawBranches ||
@@ -104,6 +112,11 @@ export function parseConfig(raw) {
     manualFile.split(/[\\/]/).includes("..")
   )
     fail("manualFile must be a relative path inside the repository")
+  if (
+    !Array.isArray(setup) ||
+    !setup.every(s => typeof s === "string" && s.trim())
+  )
+    fail("setup must be a list of commands")
 
   const branches = {}
   for (const [key, v = {}] of Object.entries(rawBranches)) {
@@ -212,7 +225,7 @@ export function parseConfig(raw) {
     !(branches[def]?.pattern && branches[def].parents.length)
   )
     fail(`default "${def}" must be a pattern in branches that has parent`)
-  return { default: def ?? null, manualFile, branches }
+  return { default: def ?? null, manualFile, setup, branches }
 }
 
 /** dir 直下の config.json を読む。なければ初期設定。不正な内容は例外 */
