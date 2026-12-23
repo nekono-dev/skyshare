@@ -16,7 +16,7 @@ export const privacy = {
     "privacy.collected.intro": "本サービスは、次の情報を扱います。",
     "privacy.collected.login": "Blueskyアカウントに関する認証情報",
     "privacy.collected.schedule":
-        "予約投稿機能有効化時は、添付画像を含む投稿内容およびBlueskyアカウントに関する認証情報",
+        "予約投稿の利用時は、添付画像を含む投稿内容。旧方式の予約が残っている場合は、その実行に必要な Bluesky アカウントに関する認証情報",
     "privacy.collected.traffic":
         "ホスティングプロバイダが収集するIPアドレスやブラウザ情報",
     "privacy.collected.analytics": "Google アナリティクスによる利用状況",
@@ -38,6 +38,8 @@ export const privacy = {
         "次の場合を除き、利用者の情報を第三者と共有しません。",
     "privacy.external.item1":
         "利用者の操作に基づく、Bluesky への投稿や他の SNS への共有",
+    "privacy.external.chronosky":
+        "予約投稿の利用時の、予約投稿サービス Chronosky（https://chronosky.app/）への、アカウントの識別子・投稿内容・添付画像の送信",
     "privacy.external.item2":
         "本サービスの配信とデータの保管を委託するホスティングプロバイダでの取り扱い",
     "privacy.external.item3": "アクセス解析のための Google への送信",
@@ -48,9 +50,9 @@ export const privacy = {
     "privacy.retention.item1":
         "ログインの情報は、ブラウザに7日間保存し、ログアウトすると削除します。",
     "privacy.retention.item2":
-        "予約の内容と画像は、投稿に成功するか取り消した時点で削除します。失敗した予約は7日後に、残った画像も15日以内に削除します。",
+        "予約の内容と画像は Chronosky に登録し、本サービスには保存しません。旧方式の予約の内容と画像は、投稿に成功するか取り消した時点で削除します。失敗した旧方式の予約は7日後に、残った画像も15日以内に削除します。",
     "privacy.retention.item3":
-        "予約投稿機能有効化時は、認証情報が無効になった、または機能が30日使われていない場合に削除されます。",
+        "旧方式の予約のための認証情報は、旧方式の予約がなくなった後に、順次削除します。",
     "privacy.retention.item4":
         "通信の情報は、ホスティングプロバイダが定める期間に限り保持されます。",
     "privacy.retention.item5":
@@ -76,7 +78,7 @@ export const privacy = {
     "privacy.rights.intro":
         "利用者は、ご自身の情報の開示・訂正・削除を求めることができます。上記の連絡先までご連絡ください。",
     "privacy.rights.self":
-        "予約投稿の変更・取消・削除は投稿フォームの「下書き・予約」から行えます。予約機能を無効化した場合、予約内容およびBlueskyアカウントに関する認証情報は削除されます。",
+        "予約投稿の変更・取消は投稿フォームの「下書き・予約」から行えます。予約投稿を無効化しても、Chronosky に登録した予約は残ります。Chronosky が保持する情報については、Chronosky へお問い合わせください。",
     "privacy.rights.survey": "アンケートの回答は、送信後に取り消せません。",
     "privacy.revision.title": "このポリシーの変更",
     "privacy.revision.body":

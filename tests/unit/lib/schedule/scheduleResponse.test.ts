@@ -2,7 +2,7 @@
  * Verifies JSON response status, body, and cache headers for schedules.
  */
 import { describe, expect, it } from "vitest"
-import { codeErrorResponse } from "@/lib/schedule/scheduleResponse"
+import { scheduleErrorResponse } from "@/lib/schedule/scheduleResponse"
 import { jsonResponse } from "@/util/http"
 
 describe("JSON responses with no-store caching", () => {
@@ -39,9 +39,13 @@ describe("JSON responses with no-store caching", () => {
     })
 })
 
-describe("codeErrorResponse returns machine-readable errors", () => {
+describe("scheduleErrorResponse returns machine-readable errors", () => {
     it("returns the status and error body with no-store", async () => {
-        const res = codeErrorResponse(409, "ScheduleRunning")
+        const res = scheduleErrorResponse({
+            ok: false,
+            status: 409,
+            code: "ScheduleRunning",
+        })
         expect(res.status).toBe(409)
         expect(await res.json()).toEqual({ error: "ScheduleRunning" })
         expect(res.headers.get("cache-control")).toBe("no-store")

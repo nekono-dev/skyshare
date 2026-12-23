@@ -3,18 +3,20 @@ export const schedule = {
     "schedule.submit": "予約",
     "schedule.submitAll": "すべて予約",
     "schedule.unavailableVideo": "動画を含む投稿は予約できません。",
-    "schedule.unavailableDisabled": "予約投稿は、設定で有効にすると使えます。",
-    "schedule.unavailableLimits": "予約の制限値を取得できませんでした。",
+    "schedule.unavailableDisabled":
+        "予約投稿を使うには、設定で有効にして、Chronosky に接続してください。",
+    "schedule.unavailableLimits": "Chronosky との接続を確認できていません。",
     "schedule.sending": "予約しています…",
+    "schedule.cancelling": "予約を取り消しています…",
     "schedule.created": "予約しました。",
     "schedule.updated": "予約を更新しました。",
     "schedule.cancelled": "予約を取り消しました。",
     "schedule.loadingEdit": "予約を読み込んでいます…",
     "schedule.applied": "予約をフォームに読み込みました。",
     "schedule.runAtLabel": "{date}に予約",
-    "schedule.setupGuide.title": "予約投稿を有効にしていません",
+    "schedule.setupGuide.title": "予約投稿の準備ができていません",
     "schedule.setupGuide.message":
-        "設定画面で機能を有効にすると、予約投稿を使うことができます。",
+        "設定画面で予約投稿を有効にし、Chronosky との接続を確認すると使えます。",
     "schedule.setupGuide.open": "設定を開く",
     "schedule.setupGuide.close": "閉じる",
     "schedule.picker.button": "予約日時を指定",
@@ -23,11 +25,13 @@ export const schedule = {
     "schedule.picker.set": "設定",
     "schedule.picker.clear": "解除",
     "schedule.picker.close": "閉じる",
-    "schedule.picker.slotsLabel": "待機中の予約の枠",
-    "schedule.picker.slotsRemaining": "残り{remaining}件（{max}件まで）",
-    "schedule.picker.slotsFull":
+    "schedule.picker.slots.pending": "待機中の予約",
+    "schedule.picker.slots.monthly": "30日間の予約",
+    "schedule.picker.slotsCount": "{used} / {max}件",
+    "schedule.picker.slotsFull.pending":
         "待機中の予約が上限に達しています。不要な予約を取り消すと予約できます。",
-    "schedule.picker.expiresAt": "認証情報の有効期限: {date}",
+    "schedule.picker.slotsFull.monthly":
+        "30日間に予約できる件数の上限に達しています。",
     "schedule.range.tooSoon":
         "現在から{minutes}分後以降の日時を指定してください。",
     "schedule.range.tooLate":
@@ -38,84 +42,102 @@ export const schedule = {
     "schedule.editCancel.continue": "編集を続ける",
     "schedule.setting.label": "予約投稿",
     "schedule.setting.description":
-        "日時を指定して投稿できます。有効にすると、Bluesky で予約投稿の権限を許可します。{image}の予約投稿のみ対応しています。",
+        "日時を指定して投稿できます。予約は、Bluesky の予約投稿サービス{link}に登録されます。{image}の予約投稿のみ対応しています。",
     "schedule.setting.mediaImageAlt": "画像",
-    "schedule.setting.mediaVideoAlt": "動画",
-    "schedule.setting.chronoskyLead":
-        "{video}の予約投稿や、高度な機能については{link}をご利用ください。",
     "schedule.setting.chronoskyName": "Chronosky",
     "schedule.setting.chronoskyAria":
         "Chronosky（Bluesky の予約投稿サービス、新しいタブで開く）",
-    "schedule.setting.disableTitle": "予約投稿を無効にする",
-    "schedule.setting.disableMessage":
-        "待機中の予約{pending}件と、失敗した予約の履歴{failed}件も削除されます。よろしいですか。",
-    "schedule.setting.disableMessagePending":
-        "待機中の予約{count}件も取り消されます。よろしいですか。",
-    "schedule.setting.disableMessageFailed":
-        "失敗した予約の履歴{count}件も削除されます。よろしいですか。",
-    "schedule.setting.disableMessageNone":
-        "Bluesky での予約投稿の許可を取り消し、保管した認可の情報を削除します。よろしいですか。",
-    "schedule.setting.disableConfirm": "無効にする",
-    "schedule.setting.disabled": "予約投稿を無効にしました。",
-    "schedule.setting.disabledWithDelete":
-        "予約投稿を無効にし、{count}件の予約を削除しました。",
-    "schedule.credential.title": "予約投稿を有効にする",
-    "schedule.credential.privacy":
-        "認証情報はSkyshareに保存されます。情報の扱いは{link}をご覧ください。",
-    "schedule.credential.intro":
-        "Skyshareが予約した日時にBlueskyへ投稿することを許可します。",
-    "schedule.credential.account":
-        "{handle} アカウントの予約機能を有効化します。",
+    "schedule.setting.disabled":
+        "予約投稿を無効にしました。登録済みの予約は Chronosky に残り、予定どおり投稿されます。",
+    "schedule.connection.title": "Chronosky との接続",
+    "schedule.connection.loading": "Chronosky との接続を確認しています…",
+    "schedule.connection.ready":
+        "予約の前に、{link}の設定で「スケジューラー認可」が「認可済み」になっていることを確認してください。",
+    "schedule.connection.permissionRequired":
+        "予約には、Bluesky で{link}を使う権限の許可が必要です。",
+    "schedule.connection.signupRequired":
+        "予約には{link}への登録が必要です。登録した後に、もう一度確認してください。",
+    "schedule.connection.unavailable":
+        "{link}に接続できませんでした。時間をおいて、もう一度お試しください。",
+    "schedule.connection.code": "エラー: {code}",
+    "schedule.connection.authorize": "Bluesky で許可する",
+    "schedule.connection.recheck": "もう一度確認する",
+    "schedule.connection.authorized": "Chronosky を使う権限を許可しました。",
     "schedule.credential.startFailed":
         "Bluesky の許可の画面を開けませんでした。時間をおいて、もう一度お試しください。",
-    "schedule.authResult.ok": "予約投稿を有効にしました。",
-    "schedule.authResult.title": "Bluesky での予約投稿の許可",
+    "schedule.authResult.title": "Chronosky を使う権限の許可",
     "schedule.authResult.close": "閉じる",
     "schedule.authResult.Denied":
-        "Bluesky で許可されなかったため、予約投稿は無効のままです。",
+        "Bluesky で許可されなかったため、Chronosky で予約できません。",
     "schedule.authResult.AccountMismatch":
-        "ログイン中とは別のアカウントで許可されたため、有効にしませんでした。同じアカウントで許可してください。",
-    "schedule.authResult.SessionRequired":
-        "ログインの期限が切れていたため、有効にできませんでした。ログインし直してから、もう一度お試しください。",
+        "ログイン中とは別のアカウントで許可されました。同じアカウントで許可してください。",
     "schedule.authResult.failed":
-        "予約投稿を有効にできませんでした。時間をおいて、もう一度お試しください。",
-    "schedule.credential.submit": "認証する",
-    "schedule.credential.cancel": "キャンセル",
+        "許可を完了できませんでした。時間をおいて、もう一度お試しください。",
     "schedule.list.empty": "予約はありません。",
     "schedule.list.pendingTitle": "待機中",
-    "schedule.list.historyTitle": "履歴",
+    "schedule.list.runningTitle": "投稿中",
+    "schedule.list.failedTitle": "投稿できなかった予約が{count}件あります",
+    "schedule.list.failedLink": "Chronoskyで確認する",
     "schedule.list.postCount": "{count}件の投稿",
     "schedule.list.edit": "この予約を編集する",
     "schedule.list.deleteHistory": "履歴を削除",
-    "schedule.list.restore": "フォームに書き戻す",
-    "schedule.list.more": "さらに表示",
+    "schedule.list.restore": "書き戻す",
+    "schedule.list.restoreAria": "フォームに書き戻す",
     "schedule.list.reload": "再読み込み",
     "schedule.list.loadFailed": "予約の一覧を取得できませんでした。",
     "schedule.list.deleteTitle": "履歴の削除",
     "schedule.list.deleteMessage":
         "この予約の履歴を削除します。よろしいですか。",
     "schedule.list.deleteConfirm": "削除する",
-    "schedule.status.pending": "待機中",
-    "schedule.status.running": "実行中",
-    "schedule.status.failed": "失敗",
     "schedule.error.invalid": "予約の内容が正しくありません。",
     "schedule.error.notFound":
-        "予約が見つかりませんでした。すでに実行されたか、取り消された可能性があります。",
-    "schedule.error.credentialRequired":
-        "予約投稿が無効です。設定で予約投稿を有効にしてください。",
+        "予約が見つかりませんでした。すでに投稿されたか、取り消された可能性があります。",
     "schedule.error.running": "実行中のため操作できません。",
     "schedule.error.tooMany":
         "予約の件数が上限に達しています。先に不要な予約を取り消してください。",
     "schedule.error.server": "予約の処理に失敗しました。",
     "schedule.failure.CredentialMissing":
-        "予約投稿が無効になっていたため、投稿できませんでした。設定で予約投稿を有効にしてください。",
+        "予約用の許可がなくなっていたため、投稿できませんでした。フォームに書き戻して、もう一度予約してください。",
     "schedule.failure.CredentialInvalid":
-        "予約用の認可の情報を読み出せませんでした。設定で予約投稿を有効にし直してください。",
+        "予約用の許可の情報を読み出せませんでした。フォームに書き戻して、もう一度予約してください。",
     "schedule.failure.CredentialExpired":
-        "Bluesky での予約投稿の許可が無効になっていました。設定で予約投稿を有効にし直してください。",
+        "予約用の許可が無効になっていました。フォームに書き戻して、もう一度予約してください。",
     "schedule.failure.InvalidRecord": "投稿の内容が受け付けられませんでした。",
     "schedule.failure.ImageMissing": "添付した画像が見つかりませんでした。",
     "schedule.failure.RetryExceeded":
         "一時的な失敗が続き、投稿できませんでした。",
     "schedule.failure.unknown": "投稿できませんでした。",
+    "schedule.threadTooLong": "予約できるスレッドは{max}件までです。",
+    "schedule.sharedGate":
+        "予約では、先頭の投稿の設定がスレッド全体に使われます。",
+    "schedule.list.legacy": "旧方式",
+    "schedule.list.legacyNote":
+        "Skyshare が予定どおり投稿します。編集はできません。",
+    "schedule.list.cancel": "予約を取り消す",
+    "schedule.list.cancelTitle": "予約の取り消し",
+    "schedule.list.cancelMessage":
+        "この予約を取り消し、内容を削除します。よろしいですか。",
+    "schedule.error.permissionRequired":
+        "Chronosky を使う権限がありません。設定画面で許可してください。",
+    "schedule.error.signupRequired":
+        "Chronosky に登録していません。設定画面の案内から登録してください。",
+    "schedule.error.unavailable":
+        "Chronosky に接続できませんでした。時間をおいて、もう一度お試しください。",
+    "schedule.error.slotTaken":
+        "ほかの予約との間隔が短すぎます。日時を変えてください（無料プランは10分以上あける必要があります）。",
+    "schedule.error.tooSoon":
+        "予約の日時が近すぎます。5分より先の日時を指定してください。",
+    "schedule.error.tooLate":
+        "予約の日時が、Chronosky のプランで指定できる範囲を超えています。",
+    "schedule.error.monthlyLimit":
+        "Chronosky で30日間に予約できる件数の上限に達しています。",
+    "schedule.error.threadTooLong":
+        "スレッドの件数が、Chronosky のプランで予約できる上限を超えています。",
+    "schedule.error.imagesTooLarge":
+        "画像の枚数か容量が、予約できる上限（1件の予約で35枚・合計10MB）を超えています。",
+    "schedule.error.unsupported":
+        "Skyshare で編集できない内容（動画・引用など）を含む予約です。Chronosky の画面で編集してください。",
+    "schedule.error.notRecreated":
+        "元の予約は取り消されましたが、新しい内容で予約できませんでした。入力は残っています。もう一度「予約」を押してください。",
+    "schedule.error.imageMissing": "予約の画像を取得できませんでした。",
 } as const

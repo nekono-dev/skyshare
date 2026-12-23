@@ -1,5 +1,5 @@
 /**
- * 予約の編集画面へ画像を戻す API。
+ * 旧方式の予約の画像を、一覧とフォームへ返す API。
  *
  * - 自分の待機中または失敗の予約だけを対象にし、該当しない予約は 404、実行中は 409。
  * - 保管時の content-type を返し、キャッシュを禁止する。
@@ -9,8 +9,8 @@ import type { APIRoute } from "astro"
 
 import { errorResponseFromStatus } from "@/util/http"
 import * as GetSchema from "@/lib/api/schema/v2/schedules/[id]/images/[index]/get"
-import { codeErrorResponse } from "@/lib/schedule/scheduleResponse"
-import { getScheduleImage } from "@/lib/schedule/scheduleImage"
+import { scheduleErrorResponse } from "@/lib/schedule/scheduleResponse"
+import { getLegacyScheduleImage } from "@/lib/schedule/legacy/schedules"
 
 export const GET: APIRoute = async ({ params, locals }) => {
     try {
@@ -20,16 +20,12 @@ export const GET: APIRoute = async ({ params, locals }) => {
         const path = GetSchema.PathParamsSchema.safeParse(params)
         if (!path.success) return errorResponseFromStatus(400)
 
-        const result = await getScheduleImage({
+        const result = await getLegacyScheduleImage({
             did: session.did,
             id: path.data.id,
             index: path.data.index,
         })
-        if (!result.ok) {
-            return result.code
-                ? codeErrorResponse(result.status, result.code)
-                : errorResponseFromStatus(result.status)
-        }
+        if (!result.ok) return scheduleErrorResponse(result)
         return new Response(result.value.bytes, {
             status: 200,
             headers: {

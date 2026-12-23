@@ -5,14 +5,14 @@
  */
 
 /** 戻りの用途 */
-export type ReturnPurpose = "schedule" | "session"
+export type ReturnPurpose = "session" | "chronosky"
 
 const RETURN_COOKIE = "oauth_return"
 
 /** 用途ごとの既定のページ */
 const DEFAULT_RETURN_PATHS: Record<ReturnPurpose, string> = {
-    schedule: "/settings/",
     session: "/login/",
+    chronosky: "/settings/",
 }
 
 const COOKIE_PATH = "/oauth/callback/"
@@ -23,7 +23,7 @@ const COOKIE_MAX_AGE = 10 * 60
 const MAX_PATH_LENGTH = 512
 
 const isPurpose = (value: unknown): value is ReturnPurpose =>
-    value === "schedule" || value === "session"
+    value === "session" || value === "chronosky"
 
 /**
  * 同じオリジンのページのパスとして受け付けられるかを判定する。
@@ -65,14 +65,14 @@ export const clearReturnCookie = (): string =>
  * 例:
  * - 入力: `"oauth_return=session%3A%2Faccounts%2F"` → 出力: `{ purpose: "session", path: "/accounts/" }`
  * - 入力: `"oauth_return=session%3A%2F%2Fevil.example%2F"` → 出力: `{ purpose: "session", path: "/login/" }`
- * - 入力: `null` → 出力: `{ purpose: "schedule", path: "/settings/" }`
+ * - 入力: `null` → 出力: `{ purpose: "chronosky", path: "/settings/" }`
  */
 export const readReturn = (
     cookieHeader: string | null,
 ): { purpose: ReturnPurpose; path: string } => {
     const fallback = {
-        purpose: "schedule" as const,
-        path: DEFAULT_RETURN_PATHS.schedule,
+        purpose: "chronosky" as const,
+        path: DEFAULT_RETURN_PATHS.chronosky,
     }
     for (const part of (cookieHeader ?? "").split(";")) {
         const [name, ...rest] = part.trim().split("=")

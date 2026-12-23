@@ -80,7 +80,6 @@ describe("Bluesky login completion responses", () => {
             "session=fixture",
             "accounts-a=1",
             "accounts-b=2",
-            expect.stringMatching(/^[^=]+=/),
         ])
     })
 

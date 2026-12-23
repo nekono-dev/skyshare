@@ -212,7 +212,7 @@ gh variable list -R <owner>/<repo> # 登録できたか確認する
 - `dev/**` のプレビューは `develop` の環境の設定を使う。
 - ブランチと配備先の Worker・ドメインの対応は、`deploy.yaml` の `resolve` ジョブ（ブランチ名の規則）と `scripts/config/render-deploy-config.mjs`（Worker 名・ドメイン）にある（5.3）。変えるときは両方を直す。
 - `release/**` はすべて同じ本番の Worker・D1・R2 に配備するため、配備は直列化している。古いリリースのブランチを選んだ手動実行で本番を巻き戻さないよう、新しい名前でリリースを切る。本番へのリリースは明示的な依頼に基づいて行う。
-- `wrangler preview` では Cron が動かない。予約の自動投稿は develop 環境（`https://develop.<SITE_HOST>`）で確認する。D1・R2 は本番と別なので、本番の予約には触れない。
+- `wrangler preview` では Cron が動かない。新しい予約は Chronosky が投稿するため、プレビューでも確認できる。旧方式の予約（6.5）の自動投稿は develop 環境（`https://develop.<SITE_HOST>`）で確認する。D1・R2 は本番と別なので、本番の予約には触れない。
 
 ### 5.2 CI の流れ（deploy.yaml）
 
@@ -329,9 +329,9 @@ error: shared-config: リポジトリ（または組織）の変数 SURVEY_CONFI
     `SURVEY_HASH_KEY` も同じ手順で名前を替える。
 - 鍵を替えたいときは、配信先からシークレットを削除して配備し直す（`npx wrangler secret delete <名前> --name <Worker 名>`。develop ではプレビューの基本設定からも消す）。
 
-### 6.5 D1・R2（予約投稿）
+### 6.5 D1・R2（旧方式の予約投稿・アンケート）
 
-予約投稿は D1・R2・Cron Trigger を使う（無料枠の範囲）。初回の配備の前に、本番用と develop 用を作る。プレビューは develop 用を共用する。
+予約投稿は、Bluesky の予約投稿サービス Chronosky の API で行い、Skyshare には予約を保存しない（6.6）。D1（データベース）・R2（ファイル置き場）・Cron Trigger（定期実行）は、移行前に Skyshare へ登録された「旧方式の予約」の投稿と、アンケートに使う。初回の配備の前に、本番用と develop 用を作る。プレビューは develop 用を共用する。
 
 ```sh
 npx wrangler d1 create skyshare # database_id の登録は不要（名前で解決する）
@@ -341,6 +341,17 @@ for b in skyshare-schedule-images skyshare-schedule-images-develop; do
   npx wrangler r2 bucket lifecycle add "$b" expire-15d --expire-days 15 -y # 削除漏れの画像を自動で消す（予約は14日後まで）
 done
 ```
+
+旧方式の予約は、新しく作れず、編集もできない（一覧・取り消し・投稿だけが動く）。処理は `src/lib/schedule/legacy/` にまとめてあり、次の両方を満たしたら、フォルダごと撤去する版をマージできる。
+
+- 移行版を本番へ配備してから 21 日以上たっている（旧方式の予約は最長 14 日先で、失敗の履歴は 7 日で消えるため）。
+- 本番に旧方式の予約が残っていない。次の結果が 0 件であること:
+
+  ```sh
+  npx wrangler d1 execute skyshare --remote --command "SELECT COUNT(*) FROM scheduled_posts WHERE status IN ('pending', 'running')"
+  ```
+
+旧方式の予約がなくなったアカウントの認証情報は、1 日 1 回の後片付けが、Bluesky での許可を取り消してから削除する（1 日 10 アカウントまで）。撤去の前に `schedule_credentials` も 0 件になっていることを確かめる。
 
 アンケートの結果の保管先（R2）も、配備の前に作る。**本番用 `skyshare-survey-results` を、結果の集計を含むリリースを配備するより先に作成する**（`wrangler.jsonc` に宣言があるため、バケットが無いと配備が失敗する）。develop 用は `skyshare-survey-results-develop` で、プレビューは develop 用を共用する。ライフサイクルは付けない（結果は残す）。
 
@@ -362,12 +373,14 @@ done
 - 手元の開発サーバーは、取得した結果を記憶している。保管先の内容（公開の切り替えなど）を更新したあとは、開発サーバーを再起動する。
 - 既存のプレビューは、公開の切り替えをしても、次のプッシュ（再配備）まで更新されない。本番・develop の反映には、`publish`・`unpublish` が起動する再配備を使う（5.1）。
 
-### 6.6 OAuth（予約と Bluesky ログイン）
+### 6.6 OAuth（Bluesky ログイン）と Chronosky
 
-- ログインと予約の許可は、同じ Bluesky の OAuth クライアントで得る。クライアントのメタデータは `/oauth/client-metadata.json`（client_id）と `/oauth/jwks.json`（公開鍵）で公開し、戻り先は `/oauth/callback/`。Bluesky の認可サーバーがこれらを取りに来るため、本番とプレビューには公開された https の配信元が要る。
+- ログインと Chronosky を使う許可は、同じ Bluesky の OAuth クライアントで得る。クライアントのメタデータは `/oauth/client-metadata.json`（client_id）と `/oauth/jwks.json`（公開鍵）で公開し、戻り先は `/oauth/callback/`。Bluesky の認可サーバーがこれらを取りに来るため、本番とプレビューには公開された https の配信元が要る。
 - シークレットの名前は `OAUTH_CLIENT_KEY`。鍵を替えると `kid` が変わり、古い鍵で得た認可は更新できなくなるため、利用者は設定で許可し直す。
 - OAuth でログインできるのは、Bluesky がホスティングするアカウント（bsky.social など）だけ。それ以外のアカウントと、旧形式の投稿の削除は、アプリパスワードでログインする。
 - ローカル（`npm run dev`）では、配信元がループバック（`localhost`）のため、開発用の公開クライアント（`http://localhost?...`）として振る舞い、秘密鍵を使わない。戻り先は `http://127.0.0.1:4322/oauth/callback/` に限られるため、`scripts/dev/oauth-loopback-forwarder.ts` が `127.0.0.1:4322` で受けて `https://localhost:4321` へ転送する。ブラウザでは `https://localhost:4321` を開く（cookie がホストごとのため）。
+- Chronosky の API は、Worker が利用者の PDS（投稿を保管するサーバー）へ `atproto-proxy` ヘッダー付きで送り、PDS が本人の証明を付けて Chronosky へ転送する。Skyshare 側に Chronosky の鍵や登録は要らない。宛先と権限は `src/lib/chronosky/service.ts`、API の仕様は [Chronosky の開発者資料](https://docs.chronosky.app/ja/developers/) を正とする。
+- 利用者は、Chronosky への登録と、Chronosky の画面でのスケジューラの認可（180 日ごとに更新）を自分で行う。認可の有無は API から分からず、認可がない予約は受け付けられた後に、投稿の時刻に失敗する。
 
 ### 6.7 不具合の報告・機能の提案（GitHub Issue）
 

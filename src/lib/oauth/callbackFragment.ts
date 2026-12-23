@@ -46,7 +46,7 @@ export const toAuthorizationFragment = (
  *
  * 例:
  * - 入力: `("#oauthReturn=session&code=c", "session")` → 出力: `{ code: "c" }`
- * - 入力: `("#oauthReturn=session&code=c", "schedule")` → 出力: `null`
+ * - 入力: `("#oauthReturn=session&code=c", "chronosky")` → 出力: `null`
  */
 export const readAuthorizationFragment = (
     hash: string,

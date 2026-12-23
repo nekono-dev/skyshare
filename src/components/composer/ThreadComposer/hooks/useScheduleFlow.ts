@@ -2,11 +2,8 @@
  * 予約日時・編集中の予約・取り消しに関する状態と手順を管理する。
  * 予約の取り消しと適用は下書きフローにも依存するため、フォーム本体が組み合わせる。
  */
-import { type Dispatch, type SetStateAction, useEffect, useState } from "react"
-import {
-    cancelSchedule,
-    fetchPendingCount,
-} from "@/lib/schedule/submitSchedule"
+import { type Dispatch, type SetStateAction, useState } from "react"
+import { cancelSchedule } from "@/lib/schedule/submitSchedule"
 import {
     applyRunAtChange,
     initialScheduleMode,
@@ -33,25 +30,11 @@ export const useScheduleFlow = ({
 
     const [runAtPickerOpen, setRunAtPickerOpen] = useState(false)
 
-    // 日時の指定を開くたびに取得する、待機中の予約の件数（取得前・失敗は null）
-    const [pendingCount, setPendingCount] = useState<number | null>(null)
-    useEffect(() => {
-        if (!runAtPickerOpen) return
-        let cancelled = false
-        setPendingCount(null)
-        void fetchPendingCount().then(count => {
-            if (!cancelled) setPendingCount(count)
-        })
-        return () => {
-            cancelled = true
-        }
-    }, [runAtPickerOpen])
-
     const [editChoiceOpen, setEditChoiceOpen] = useState(false)
     const [editChoiceBusy, setEditChoiceBusy] = useState(false)
     const [scheduleLoading, setScheduleLoading] = useState(false)
 
-    // 失敗した予約から書き戻した入力のとき、その履歴の識別子。送信に成功したら履歴を削除する
+    // 旧方式の失敗した予約から書き戻した入力のとき、その履歴の識別子。送信に成功したら履歴を削除する
     const [restoredFailedId, setRestoredFailedId] = useState<string | null>(
         null,
     )
@@ -99,8 +82,6 @@ export const useScheduleFlow = ({
         setScheduleMode,
         runAtPickerOpen,
         setRunAtPickerOpen,
-        pendingCount,
-        setPendingCount,
         editChoiceOpen,
         setEditChoiceOpen,
         editChoiceBusy,

@@ -2,6 +2,11 @@
  * Defines fake Bluesky responses shared by E2E and route tests.
  * Authorization state and written records live in the request store.
  */
+import {
+    createFakeChronosky,
+    replyChronosky,
+    type FakeChronosky,
+} from "../fakeChronosky"
 import type { FakeBlueskyFixtures } from "./types"
 
 export type FakeReply = {
@@ -20,10 +25,13 @@ export type FakeRecord = { readonly cid: string; readonly value: unknown }
 export type FakeStore = {
     readonly par: Map<string, Record<string, string>>
     readonly records: Map<string, FakeRecord>
+    /** PDS が転送する先の Chronosky の状態 */
+    readonly chronosky: FakeChronosky
 }
 export const createFakeStore = (): FakeStore => ({
     par: new Map(),
     records: new Map(),
+    chronosky: createFakeChronosky(),
 })
 
 export type FakeRequest = {
@@ -51,6 +59,7 @@ const json = (status: number, body: unknown): FakeReply => ({
     body,
     headers: { "content-type": "application/json" },
 })
+const CHRONOSKY_PATH = "/xrpc/app.chronosky."
 const pathIs = (path: string) => (url: URL) => url.pathname === path
 const formOf = (body: string): URLSearchParams => new URLSearchParams(body)
 const newRequestUri = () =>
@@ -294,6 +303,20 @@ const ROUTES: readonly Route[] = [
                 },
             }),
     },
+    // PDS は `app.chronosky.*` を Chronosky へ転送する
+    ...["GET", "POST"].map((method): Route => ({
+        method,
+        match: url => url.pathname.startsWith(CHRONOSKY_PATH),
+        handle: ({ url, body, store }) => {
+            const reply = replyChronosky(
+                store.chronosky,
+                url.pathname.slice(CHRONOSKY_PATH.length),
+                url.searchParams,
+                body,
+            )
+            return json(reply.status, reply.body)
+        },
+    })),
 ]
 
 /** Returns a route response, or `undefined` when the caller should return 404. */

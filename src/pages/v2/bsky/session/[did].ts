@@ -4,7 +4,6 @@
  * - 対象がアクティブなら `atp_session` を失効させ、プール中なら `atp_account_<n>` から取り除く。どちらにも無ければ 404。
  * - OAuth のセッションは、cookie から除く前に更新用トークンを認可サーバーで取り消す。
  */
-import { makeScheduleHintClearCookie } from "@/lib/schedule/availabilityHint"
 import type { APIRoute } from "astro"
 
 import {
@@ -72,8 +71,6 @@ export const DELETE: APIRoute = async ({ params, request }) => {
                 "set-cookie",
                 makeClearSetCookie(SESSION_COOKIE_NAME),
             )
-            // アクティブなアカウントが変わるため、予約投稿の登録状態のヒント cookie を失効させる
-            headers.append("set-cookie", makeScheduleHintClearCookie())
         } else {
             const nextPool = pool.filter((_, index) => index !== poolIndex)
             for (const cookie of makeAccountsSetCookies(nextPool)) {

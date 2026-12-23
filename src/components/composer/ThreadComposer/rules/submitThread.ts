@@ -186,7 +186,7 @@ const buildPostItem = async (segment: SegmentState) => {
  * （`POST /v2/schedules`）に共通のリクエスト本文（`posts` とトップレベルの entry 指定）を組み立てる。
  *
  * Input:
- * - `params`: セグメント配列一式
+ * - `params`: セグメント配列一式。`manualImageAttach` が真なら entry を付けない
  *
  * Output:
  * - 成功時 `{ ok: true, body, wantsSkyshareEntry }`、失敗時 `{ ok: false, messageKey }`

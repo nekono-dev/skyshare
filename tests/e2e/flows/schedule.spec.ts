@@ -1,6 +1,5 @@
 /**
- * Verifies that a scheduled post can be enabled, created, and listed.
- * Cron execution is covered by route tests.
+ * Verifies that a scheduled post can be enabled, created on fake Chronosky, and listed.
  */
 import { expect, test } from "@playwright/test"
 import { fakeRequestPaths, loginWithAppPassword } from "./support"
@@ -21,20 +20,18 @@ test.describe("schedule flow", () => {
         await loginWithAppPassword(page)
         const before = (await fakeRequestPaths()).length
 
-        // The fake Bluesky skips the OAuth consent screen and redirects back to enable scheduling.
+        // Turning the switch on shows the state of the Chronosky connection.
         await page.goto("/settings/")
         await page.waitForLoadState("networkidle")
         // The switch input is visually hidden, so click its label.
         await page.locator('label[for="setting-scheduledPost"]').click()
-        await page
-            .getByTestId("schedule-credential-dialog")
-            .getByRole("button", { name: "認証する" })
-            .click()
         await expect(
             page.getByRole("switch", { name: "予約投稿" }),
-        ).toBeChecked({
-            timeout: 30_000,
-        })
+        ).toBeChecked()
+        await expect(page.getByTestId("chronosky-connection")).toHaveAttribute(
+            "data-state",
+            "ready",
+        )
 
         // Schedule a post for the selected date and time.
         await page.goto("/post/")
@@ -55,10 +52,10 @@ test.describe("schedule flow", () => {
         )
         await page.getByRole("button", { name: "予約", exact: true }).click()
         expect((await scheduled).status()).toBe(200)
-        // Creating a schedule does not write to fake Bluesky; Cron performs the post at its scheduled time.
-        expect((await fakeRequestPaths()).slice(before)).not.toContain(
-            "POST /xrpc/com.atproto.repo.applyWrites",
-        )
+        // The schedule goes to Chronosky, and nothing is posted to fake Bluesky.
+        const paths = (await fakeRequestPaths()).slice(before)
+        expect(paths).toContain("POST /xrpc/app.chronosky.schedule.createPost")
+        expect(paths).not.toContain("POST /xrpc/com.atproto.repo.applyWrites")
 
         // The created item appears in the scheduled list without executing it.
         await page.goto("/post/")

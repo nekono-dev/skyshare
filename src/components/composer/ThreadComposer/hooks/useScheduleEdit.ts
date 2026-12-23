@@ -124,8 +124,11 @@ export const useScheduleEdit = ({
             setLoadedDraft(null)
             if (loaded.detail.status === "failed") {
                 // 失敗した予約は、日時の無い新規の入力として戻す（送信に成功したら元の履歴を削除する）
+                // Chronosky の失敗の履歴は削除できないため、旧方式だけを対象にする
                 setScheduleMode(initialScheduleMode)
-                setRestoredFailedId(id)
+                setRestoredFailedId(
+                    loaded.detail.source === "legacy" ? id : null,
+                )
             } else {
                 setScheduleMode(editScheduleMode(id, loaded.runAt))
                 setRestoredFailedId(null)

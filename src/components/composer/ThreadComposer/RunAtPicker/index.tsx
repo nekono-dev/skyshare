@@ -9,11 +9,10 @@ import { useEffect, useState } from "react"
 import Overlay from "@/components/common/dialog/Overlay"
 import calendarIcon from "@/images/calendar.svg"
 import calendarWhiteIcon from "@/images/calendar-white.svg"
-import { useLocale, useT } from "@/components/i18n/useTranslation"
+import { useT } from "@/components/i18n/useTranslation"
 import {
   checkRunAt,
   defaultRunAt,
-  formatExpiryDate,
   fromLocalInputValue,
   toLocalInputValue,
   type RunAtLimits,
@@ -21,8 +20,18 @@ import {
 import styles from "./index.module.css"
 import ui from "@/styles/ui.module.css"
 
-/** 待機中の予約の枠。`consumes` はこの予約が新たに枠を使うか（編集中の予約は使わない） */
-export type ScheduleSlots = { used: number; max: number; consumes: boolean }
+/** 件数を表示する枠。待機中の予約と、30 日間に予約した件数 */
+const SLOT_KINDS = ["pending", "monthly"] as const
+type SlotCount = { used: number; max: number }
+
+/** 予約の枠。`consumes` はこの予約が新たに枠を使うか（編集中の予約は使わない） */
+export type ScheduleSlots = Record<(typeof SLOT_KINDS)[number], SlotCount> & {
+  consumes: boolean
+}
+
+/** 上限に対する割合。上限が 0 なら埋まっているとみなす */
+const percent = (count: number, max: number): string =>
+  `${max > 0 ? Math.min(100, (count / max) * 100) : 100}%`
 
 type Props = {
   value: Date | null
@@ -33,10 +42,8 @@ type Props = {
   disabledReason?: string
   /** 予約投稿を使えない状態（無効・制限値の未取得）でボタンを押したとき。渡すと押せる無効表示にする */
   onUnavailable?: () => void
-  /** 待機中の予約の枠。取得前・取得の失敗は null（枠の表示を出さない） */
+  /** 予約の枠。取得前・取得の失敗は null（枠の表示を出さない） */
   slots?: ScheduleSlots | null
-  /** 許可の有効期限の目安。予約の登録で延長される有効期限の日付を表示する */
-  expiresAt?: Date | null
   onChange: (next: Date | null) => void
   /** 開く操作を外から行うための状態（フォーム内の実行日時の行から開く） */
   open?: boolean
@@ -50,13 +57,11 @@ export const Component = ({
   disabledReason,
   onUnavailable,
   slots = null,
-  expiresAt = null,
   onChange,
   open: openProp,
   onOpenChange,
 }: Props) => {
   const { t } = useT()
-  const locale = useLocale()
   const [openState, setOpenState] = useState(false)
   const open = openProp ?? openState
   const setOpen = (next: boolean) => {
@@ -92,8 +97,9 @@ export const Component = ({
         : ""
 
   // 新たに枠を使う予約で空きが無ければ、日時を設定できない
-  const remaining = slots ? Math.max(0, slots.max - slots.used) : null
-  const full = slots !== null && slots.consumes && remaining === 0
+  const fullKind = slots?.consumes
+    ? SLOT_KINDS.find(kind => slots[kind].used >= slots[kind].max)
+    : undefined
 
   return (
     <>
@@ -141,46 +147,47 @@ export const Component = ({
               />
             </div>
           </div>
-          {slots && remaining !== null && (
+          {slots && (
             <div className={styles.slots} data-testid="schedule-slots">
-              <div className={styles["slots-label"]}>
-                <span>{t("schedule.picker.slotsLabel")}</span>
-                <span>
-                  {t("schedule.picker.slotsRemaining", {
-                    remaining,
-                    max: slots.max,
-                  })}
-                </span>
-              </div>
-              <div
-                className={styles["slots-bar"]}
-                role="meter"
-                aria-label={t("schedule.picker.slotsLabel")}
-                aria-valuemin={0}
-                aria-valuemax={slots.max}
-                aria-valuenow={Math.min(slots.used, slots.max)}
-                aria-valuetext={t("schedule.picker.slotsRemaining", {
-                  remaining,
-                  max: slots.max,
-                })}
-              >
-                {Array.from({ length: slots.max }, (_, i) => (
-                  <span
-                    key={i}
-                    className={styles["slot"]}
-                    data-state={
-                      i < slots.used
-                        ? "used"
-                        : slots.consumes && i === slots.used
-                          ? "next"
-                          : "free"
-                    }
-                  />
-                ))}
-              </div>
-              {full && (
+              {SLOT_KINDS.map(kind => {
+                const { used, max } = slots[kind]
+                const count = t("schedule.picker.slotsCount", { used, max })
+                return (
+                  <div
+                    key={kind}
+                    className={styles.slot}
+                    data-full={used >= max}
+                  >
+                    <div className={styles["slot-label"]}>
+                      <span>{t(`schedule.picker.slots.${kind}`)}</span>
+                      <span className={styles["slot-count"]}>{count}</span>
+                    </div>
+                    <div
+                      className={styles["slot-bar"]}
+                      role="meter"
+                      aria-label={t(`schedule.picker.slots.${kind}`)}
+                      aria-valuemin={0}
+                      aria-valuemax={max}
+                      aria-valuenow={Math.min(used, max)}
+                      aria-valuetext={count}
+                    >
+                      <span
+                        className={styles["slot-used"]}
+                        style={{ width: percent(used, max) }}
+                      />
+                      {slots.consumes && !fullKind && (
+                        <span
+                          className={styles["slot-next"]}
+                          style={{ width: percent(1, max) }}
+                        />
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+              {fullKind && (
                 <div className={styles.error} role="alert">
-                  {t("schedule.picker.slotsFull")}
+                  {t(`schedule.picker.slotsFull.${fullKind}`)}
                 </div>
               )}
             </div>
@@ -188,13 +195,6 @@ export const Component = ({
           {rangeMessage && (
             <div className={styles.error} role="alert">
               {rangeMessage}
-            </div>
-          )}
-          {expiresAt && (
-            <div className={styles.expiry} data-testid="schedule-expiry">
-              {t("schedule.picker.expiresAt", {
-                date: formatExpiryDate(expiresAt, locale),
-              })}
             </div>
           )}
           <div className={styles.actions}>
@@ -220,7 +220,7 @@ export const Component = ({
             <button
               type="button"
               className={`${ui["base-button"]} ${ui["text-button"]} ${ui["blue-button"]}`}
-              disabled={range !== "ok" || !picked || full}
+              disabled={range !== "ok" || !picked || fullKind !== undefined}
               onClick={() => {
                 if (!picked) return
                 setOpen(false)

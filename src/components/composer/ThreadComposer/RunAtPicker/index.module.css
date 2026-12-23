@@ -20,42 +20,52 @@
   height: var(--size-icon-button);
 }
 
-/* 待機中の予約の枠。上限の件数ぶんのマスを横に並べ、使用済み・この予約が使う枠・空きを塗り分ける */
+/* 予約の枠。件数と、上限に対する割合の棒を、枠の種類ごとに並べる */
 :local(.slots) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 12px);
+  font-size: var(--font-size-sm);
+}
+
+:local(.slot) {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
 }
 
-:local(.slots-label) {
+:local(.slot-label) {
   display: flex;
   justify-content: space-between;
-  font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }
 
-:local(.slots-bar) {
-  display: flex;
-  gap: var(--space-0);
+:local(.slot-count) {
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
 }
 
-:local(.slot) {
-  flex: 1 1 0;
-  height: 10px;
+:local(.slot-bar) {
+  display: flex;
+  height: 6px;
+  overflow: hidden;
   border-radius: var(--radius-pill);
   background: var(--color-gray);
 }
 
-:local(.slot)[data-state="used"] {
+:local(.slot-used) {
   background: var(--color-bluesky);
 }
 
-:local(.slot)[data-state="next"] {
+/* この予約が新たに使う 1 件分 */
+:local(.slot-next) {
   background: color-mix(in srgb, var(--color-bluesky) 40%, transparent);
 }
 
-/* 許可の有効期限の目安。予約の操作の補足として控えめに示す */
-:local(.expiry) {
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
+:local(.slot)[data-full="true"] :local(.slot-count) {
+  color: var(--color-red-text);
+}
+
+:local(.slot)[data-full="true"] :local(.slot-used) {
+  background: var(--color-red-text);
 }

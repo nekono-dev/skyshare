@@ -3,17 +3,15 @@ import { env } from "cloudflare:test"
 import { beforeEach, describe, expect, it } from "vitest"
 import {
     claimSchedulesByIds,
-    CREDENTIAL_IDLE_SECONDS,
     findRunnable,
-    insertSchedule,
     STALE_SECONDS,
-} from "@/lib/schedule/store"
+} from "@/lib/schedule/legacy/store"
 import {
     HOUSEKEEPING_MINUTE_OF_DAY_UTC,
     isHousekeepingTime,
     runHousekeeping,
     runScheduledPosts,
-} from "@/lib/schedule/runner"
+} from "@/lib/schedule/legacy/runner"
 import {
     fakePds,
     NOW,
@@ -22,6 +20,7 @@ import {
     scheduleState,
     seedCredential,
     resetScheduleTables,
+    insertSchedule,
 } from "./support"
 
 const queue = async (
@@ -160,36 +159,39 @@ describe("runScheduledPosts: budget and housekeeping", () => {
 })
 
 describe("runHousekeeping", () => {
-    it("deletes idle credentials but keeps credentials with pending schedules", async () => {
+    const credentialDids = async () => {
+        const { results } = await env.DB.prepare(
+            "SELECT did FROM schedule_credentials ORDER BY did",
+        ).all<{ did: string }>()
+        return results.map(row => row.did)
+    }
+    const ALICE = "did:plc:testfixturealice0000000000"
+    const BOB = "did:plc:testfixturebob0000000000"
+
+    it("revokes and deletes the credential of an account with no remaining schedule, and keeps the others", async () => {
         await resetScheduleTables()
-        const old = NOW - CREDENTIAL_IDLE_SECONDS - 1
-        await seedCredential("did:plc:testfixturealice0000000000")
-        await seedCredential("did:plc:testfixturebob0000000000")
-        await env.DB.prepare(
-            "UPDATE schedule_credentials SET updated_at = ? WHERE did IN (?, ?)",
-        )
-            .bind(
-                old,
-                "did:plc:testfixturealice0000000000",
-                "did:plc:testfixturebob0000000000",
-            )
-            .run()
-        await queue("h-active-credential", NOW + 3600, {
-            did: "did:plc:testfixturebob0000000000",
+        await seedCredential(ALICE)
+        await seedCredential(BOB)
+        await queue("h-alice-failed", NOW - 60, {
+            did: ALICE,
+            status: "failed",
         })
-        await runHousekeeping(scheduleEnv(), NOW)
-        const idle = await env.DB.prepare(
-            "SELECT did FROM schedule_credentials WHERE did = ?",
-        )
-            .bind("did:plc:testfixturealice0000000000")
-            .first()
-        const active = await env.DB.prepare(
-            "SELECT did FROM schedule_credentials WHERE did = ?",
-        )
-            .bind("did:plc:testfixturebob0000000000")
-            .first()
-        expect(idle).toBeNull()
-        expect(active).not.toBeNull()
+        await queue("h-bob-pending", NOW + 3600, { did: BOB })
+        const { fetchImpl, calls } = fakePds()
+        await runHousekeeping(scheduleEnv(), NOW, fetchImpl)
+        expect(await credentialDids()).toEqual([BOB])
+        const revoked = calls.filter(call => call.url.includes("/revoke"))
+        expect(revoked).toHaveLength(1)
+        expect(String(revoked[0]!.body)).toContain("refresh-0-fixture")
+    })
+
+    it("deletes the credential even when the revocation fails", async () => {
+        await resetScheduleTables()
+        await seedCredential(ALICE)
+        await runHousekeeping(scheduleEnv(), NOW, async () => {
+            throw new Error("network down")
+        })
+        expect(await credentialDids()).toEqual([])
     })
 
     it("removes finished schedules past retention together with their staged images", async () => {
