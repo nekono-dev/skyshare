@@ -627,8 +627,14 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
                       slots={
                         scheduleLimits && scheduleConnection?.usage
                           ? {
-                              used: scheduleConnection.usage.pending,
-                              max: scheduleLimits.maxPending,
+                              pending: {
+                                used: scheduleConnection.usage.pending,
+                                max: scheduleLimits.maxPending,
+                              },
+                              monthly: {
+                                used: scheduleConnection.usage.monthly,
+                                max: scheduleLimits.maxMonthly,
+                              },
                               // 編集中の予約は、すでに枠を使っている
                               consumes: scheduleMode.kind !== "editing",
                             }

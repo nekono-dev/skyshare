@@ -86,6 +86,7 @@ describe("useScheduleAvailability", () => {
           minLeadSeconds: 300,
           maxLeadSeconds: 30 * 24 * 60 * 60,
           maxPending: 15,
+          maxMonthly: 50,
           maxThreadPosts: 5,
         },
       }),

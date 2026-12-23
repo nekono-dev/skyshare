@@ -25,10 +25,13 @@ export const schedule = {
     "schedule.picker.set": "設定",
     "schedule.picker.clear": "解除",
     "schedule.picker.close": "閉じる",
-    "schedule.picker.slotsLabel": "待機中の予約の枠",
-    "schedule.picker.slotsRemaining": "残り{remaining}件（{max}件まで）",
-    "schedule.picker.slotsFull":
+    "schedule.picker.slots.pending": "待機中の予約",
+    "schedule.picker.slots.monthly": "30日間の予約",
+    "schedule.picker.slotsCount": "{used} / {max}件",
+    "schedule.picker.slotsFull.pending":
         "待機中の予約が上限に達しています。不要な予約を取り消すと予約できます。",
+    "schedule.picker.slotsFull.monthly":
+        "30日間に予約できる件数の上限に達しています。",
     "schedule.range.tooSoon":
         "現在から{minutes}分後以降の日時を指定してください。",
     "schedule.range.tooLate":

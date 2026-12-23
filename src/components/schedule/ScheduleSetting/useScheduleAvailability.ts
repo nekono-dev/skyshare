@@ -24,6 +24,7 @@ export type ScheduleLimits = {
     minLeadSeconds: number
     maxLeadSeconds: number
     maxPending: number
+    maxMonthly: number
     maxThreadPosts: number
 }
 
@@ -88,6 +89,7 @@ export const useScheduleAvailability = (
                   minLeadSeconds: MIN_LEAD_SECONDS,
                   maxLeadSeconds: plan.maxScheduleDays * 24 * 60 * 60,
                   maxPending: plan.maxPending,
+                  maxMonthly: plan.maxMonthly,
                   maxThreadPosts: plan.maxThreadPosts,
               }
             : null,

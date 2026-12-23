@@ -28,10 +28,13 @@ export const schedule = {
     "schedule.picker.set": "Set",
     "schedule.picker.clear": "Clear",
     "schedule.picker.close": "Close",
-    "schedule.picker.slotsLabel": "Scheduled post slots",
-    "schedule.picker.slotsRemaining": "{remaining} left (up to {max})",
-    "schedule.picker.slotsFull":
+    "schedule.picker.slots.pending": "Pending scheduled posts",
+    "schedule.picker.slots.monthly": "Scheduled in 30 days",
+    "schedule.picker.slotsCount": "{used} / {max}",
+    "schedule.picker.slotsFull.pending":
         "You have reached the limit of pending scheduled posts. Cancel one to schedule another.",
+    "schedule.picker.slotsFull.monthly":
+        "You have reached the number of posts you can schedule in 30 days.",
     "schedule.range.tooSoon":
         "Choose a time at least {minutes} minutes from now.",
     "schedule.range.tooLate": "Choose a time within {days} days from now.",
