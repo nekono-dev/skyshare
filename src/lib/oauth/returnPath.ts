@@ -5,7 +5,7 @@
  */
 
 /** 戻りの用途 */
-export type ReturnPurpose = "schedule" | "session"
+export type ReturnPurpose = "schedule" | "session" | "chronosky"
 
 const RETURN_COOKIE = "oauth_return"
 
@@ -13,6 +13,7 @@ const RETURN_COOKIE = "oauth_return"
 const DEFAULT_RETURN_PATHS: Record<ReturnPurpose, string> = {
     schedule: "/settings/",
     session: "/login/",
+    chronosky: "/settings/",
 }
 
 const COOKIE_PATH = "/oauth/callback/"
@@ -23,7 +24,7 @@ const COOKIE_MAX_AGE = 10 * 60
 const MAX_PATH_LENGTH = 512
 
 const isPurpose = (value: unknown): value is ReturnPurpose =>
-    value === "schedule" || value === "session"
+    value === "schedule" || value === "session" || value === "chronosky"
 
 /**
  * 同じオリジンのページのパスとして受け付けられるかを判定する。

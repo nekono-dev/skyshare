@@ -13,6 +13,7 @@ import {
   listSchedules,
 } from "@/client/openapi/client"
 import ConfirmDialog from "@/components/common/dialog/ConfirmDialog"
+import ChronoskyConnection from "@/components/schedule/ChronoskyConnection"
 import CredentialDialog from "@/components/schedule/CredentialDialog"
 import SettingList from "@/components/settings/SettingList"
 import styles from "./index.module.css"
@@ -162,6 +163,7 @@ export const Component = () => {
           },
         ]}
       />
+      <ChronoskyConnection />
       <p className={styles.chronosky} data-testid="schedule-chronosky">
         {renderSlots(raw("schedule.setting.chronoskyLead"), {
           video: (

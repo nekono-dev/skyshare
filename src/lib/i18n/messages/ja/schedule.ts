@@ -59,6 +59,23 @@ export const schedule = {
     "schedule.setting.disabled": "予約投稿を無効にしました。",
     "schedule.setting.disabledWithDelete":
         "予約投稿を無効にし、{count}件の予約を削除しました。",
+    "schedule.connection.title": "Chronosky との接続",
+    "schedule.connection.loading": "Chronosky との接続を確認しています…",
+    "schedule.connection.ready": "{link}で予約できます。",
+    "schedule.connection.usage":
+        "待機中 {pending}/{maxPending}件・30日間の予約 {monthly}/{maxMonthly}件",
+    "schedule.connection.scheduler":
+        "{link}の設定で「スケジューラを承認」していないと、予約しても投稿されません。承認は180日ごとに更新が必要です。",
+    "schedule.connection.permissionRequired":
+        "予約には、Bluesky で{link}を使う権限の許可が必要です。",
+    "schedule.connection.signupRequired":
+        "予約には{link}への登録が必要です。登録した後に、もう一度確認してください。",
+    "schedule.connection.unavailable":
+        "{link}に接続できませんでした。時間をおいて、もう一度お試しください。",
+    "schedule.connection.code": "エラー: {code}",
+    "schedule.connection.authorize": "Bluesky で許可する",
+    "schedule.connection.recheck": "もう一度確認する",
+    "schedule.connection.authorized": "Chronosky を使う権限を許可しました。",
     "schedule.credential.title": "予約投稿を有効にする",
     "schedule.credential.privacy":
         "認証情報はSkyshareに保存されます。情報の扱いは{link}をご覧ください。",

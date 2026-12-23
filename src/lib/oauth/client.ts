@@ -5,6 +5,7 @@
  * - ループバック識別子には権限と戻り先を含め、クライアント証明を付けない。
  */
 import { ENTRY_COLLECTION } from "@/lib/atproto/nsid"
+import { CHRONOSKY_SCOPE } from "@/lib/chronosky/service"
 import {
     type EcPrivateJwk,
     importSigningKey,
@@ -33,6 +34,9 @@ const WRITE_COLLECTIONS = [
  */
 export const SESSION_SCOPE = "atproto transition:generic"
 
+/** ログインの権限に、Chronosky で予約する権限を加えたもの。予約投稿を使う利用者にだけ要求する */
+export const SESSION_WITH_CHRONOSKY_SCOPE = `${SESSION_SCOPE} ${CHRONOSKY_SCOPE}`
+
 /**
  * 予約投稿で要求する権限。予約の実行に必要な、投稿・返信と引用の制限・entry のレコードの作成と上書きと、
  * 画像のアップロードに限る。
@@ -47,7 +51,10 @@ export const SCHEDULE_SCOPE = [
 
 /** クライアントが要求しうるすべての権限（重複を除いた和）。メタデータと開発用の識別子に載せる */
 const CLIENT_SCOPE = [
-    ...new Set([...SESSION_SCOPE.split(" "), ...SCHEDULE_SCOPE.split(" ")]),
+    ...new Set([
+        ...SESSION_WITH_CHRONOSKY_SCOPE.split(" "),
+        ...SCHEDULE_SCOPE.split(" "),
+    ]),
 ].join(" ")
 
 /**

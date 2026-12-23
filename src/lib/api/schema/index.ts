@@ -34,6 +34,7 @@ import { operation as schedulesGetById } from "./v2/schedules/[id]/get"
 import { operation as schedulesPutById } from "./v2/schedules/[id]/put"
 import { operation as scheduleImageGet } from "./v2/schedules/[id]/images/[index]/get"
 import { operation as scheduleLimitsGet } from "./v2/schedules/limits/get"
+import { operation as scheduleConnectionGet } from "./v2/schedules/connection/get"
 import { operation as scheduleCredentialGet } from "./v2/schedules/credential/get"
 import { operation as scheduleAuthorizationPost } from "./v2/schedules/credential/authorization/post"
 import { operation as scheduleAuthorizationCompletionPost } from "./v2/schedules/credential/authorization/completion/post"
@@ -76,6 +77,7 @@ export const paths: ZodOpenApiPathsObject = {
     },
     "/v2/schedules/{id}/images/{index}/": { get: scheduleImageGet },
     "/v2/schedules/limits/": { get: scheduleLimitsGet },
+    "/v2/schedules/connection/": { get: scheduleConnectionGet },
     "/v2/schedules/credential/": {
         get: scheduleCredentialGet,
         delete: scheduleCredentialDelete,

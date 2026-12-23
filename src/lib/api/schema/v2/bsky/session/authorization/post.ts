@@ -4,6 +4,7 @@
  * ユーザー名を受け取らずに Bluesky の認可サーバーへ認可の要求を事前に送り、利用者を送る認可の画面の住所を返す。
  * 再ログインでは `loginHint` のハンドルを認可の画面で入力済みにする。`returnTo` は認可の画面から戻ったときに
  * 表示するページ（同じオリジンのパス）で、戻り先だけに送られる cookie に入る。
+ * `chronosky` を真にすると、ログイン中のアカウントで Chronosky の権限を加えて許可を取り直す。
  */
 import { z } from "zod/v4"
 import type { ZodOpenApiOperationObject } from "zod-openapi"
@@ -17,6 +18,7 @@ export const RequestBodySchema = z
             .refine(isSafeReturnPath, "same-origin path only")
             .optional(),
         loginHint: z.string().min(1).max(253).optional(),
+        chronosky: z.boolean().optional(),
     })
     .strict()
 export type RequestBodyType = z.infer<typeof RequestBodySchema>
@@ -37,6 +39,6 @@ export const operation: ZodOpenApiOperationObject = {
             description: "The URL of the authorization page",
             content: { "application/json": { schema: ResponseBody200Schema } },
         },
-        ...Common.errorResponses(["400", "500", "502"]),
+        ...Common.errorResponses(["400", "401", "500", "502"]),
     },
 }

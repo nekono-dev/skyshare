@@ -1,5 +1,5 @@
 /**
- * 予約投稿の OAuth 戻りを完了し、結果を全ページ共通で表示する。
+ * 予約投稿と Chronosky の権限の OAuth 戻りを完了し、結果を全ページ共通で表示する。
  *
  * - 戻り値は再送防止のため先に URL から除き、SameSite cookie が届かない OAuth 戻りはこのページから完了する。
  * - API クライアントは戻り値がある場合だけ読み込む。
@@ -19,6 +19,7 @@ export const authResultKey = (
   result: string,
 ):
   | "schedule.authResult.ok"
+  | "schedule.connection.authorized"
   | "schedule.authResult.Denied"
   | "schedule.authResult.AccountMismatch"
   | "schedule.authResult.SessionRequired"
@@ -26,6 +27,8 @@ export const authResultKey = (
   switch (result) {
     case "ok":
       return "schedule.authResult.ok"
+    case "chronoskyOk":
+      return "schedule.connection.authorized"
     case "Denied":
       return "schedule.authResult.Denied"
     case "AccountMismatch":
@@ -42,7 +45,9 @@ export const Component = () => {
   const [result, setResult] = useState<string | null>(null)
 
   useEffect(() => {
-    const returned = readAuthorizationFragment(window.location.hash, "schedule")
+    const hash = window.location.hash
+    const chronosky = readAuthorizationFragment(hash, "chronosky")
+    const returned = chronosky ?? readAuthorizationFragment(hash, "schedule")
     if (!returned) return
     const url = new URL(window.location.href)
     url.hash = ""
@@ -51,21 +56,28 @@ export const Component = () => {
     void (async () => {
       let next: string
       try {
-        const { completeScheduleAuthorization } =
+        const { completeScheduleAuthorization, completeSessionAuthorization } =
           await import("@/client/openapi/client")
-        const res = await completeScheduleAuthorization(returned)
-        next =
-          res.status === 200
-            ? res.data.result
-            : res.status === 401
-              ? "SessionRequired"
-              : "failed"
+        if (chronosky) {
+          const res = await completeSessionAuthorization(chronosky)
+          next = res.status !== 200 ? "failed" : res.data.result
+          if (next === "ok") next = "chronoskyOk"
+        } else {
+          const res = await completeScheduleAuthorization(returned)
+          next =
+            res.status === 200
+              ? res.data.result
+              : res.status === 401
+                ? "SessionRequired"
+                : "failed"
+        }
       } catch {
         next = "failed"
       }
       if (cancelled) return
       setResult(next)
-      if (next === "ok") notifyScheduleCredentialChange()
+      if (next === "ok" || next === "chronoskyOk")
+        notifyScheduleCredentialChange()
     })()
     return () => {
       cancelled = true

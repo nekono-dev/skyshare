@@ -61,6 +61,23 @@ export const schedule = {
     "schedule.setting.disabled": "Scheduled posts were turned off.",
     "schedule.setting.disabledWithDelete":
         "Scheduled posts were turned off and {count} scheduled posts were deleted.",
+    "schedule.connection.title": "Connection to Chronosky",
+    "schedule.connection.loading": "Checking the connection to Chronosky…",
+    "schedule.connection.ready": "You can schedule posts with {link}.",
+    "schedule.connection.usage":
+        "Pending {pending}/{maxPending}, scheduled in 30 days {monthly}/{maxMonthly}",
+    "schedule.connection.scheduler":
+        "Scheduled posts are not published until you approve the scheduler in the {link} settings. The approval must be renewed every 180 days.",
+    "schedule.connection.permissionRequired":
+        "To schedule posts, allow the use of {link} on Bluesky.",
+    "schedule.connection.signupRequired":
+        "To schedule posts, sign up for {link}, then check again.",
+    "schedule.connection.unavailable":
+        "Could not connect to {link}. Please try again later.",
+    "schedule.connection.code": "Error: {code}",
+    "schedule.connection.authorize": "Allow on Bluesky",
+    "schedule.connection.recheck": "Check again",
+    "schedule.connection.authorized": "You allowed the use of Chronosky.",
     "schedule.credential.title": "Turn on scheduled posts",
     "schedule.credential.privacy":
         "Your credentials are stored by Skyshare. See the {link} for how the information is handled.",
