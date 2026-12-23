@@ -44,7 +44,6 @@ export const scheduleErrorKey = (
 }
 
 const FAILURE_KEYS = {
-    ChronoskyFailed: "schedule.failure.ChronoskyFailed",
     CredentialMissing: "schedule.failure.CredentialMissing",
     CredentialInvalid: "schedule.failure.CredentialInvalid",
     CredentialExpired: "schedule.failure.CredentialExpired",

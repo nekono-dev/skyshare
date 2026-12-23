@@ -2,12 +2,13 @@
  * 下書き・予約画面の予約タブに、待機中の予約と失敗した予約を表示する。
  * - Chronosky の予約と、旧方式（Skyshare が投稿する方式）の残りの予約を並べる。旧方式は編集できず、取り消しだけができる。
  * - Chronosky の画面でも変更されるため、開くたびに取得し直す。予約機能が無効なら、空表示の代わりに設定へ案内する。
- * - 待機中と失敗の行は、先頭の添付画像があれば縮小表示を右に添える。
+ * - 失敗した予約は折りたたみ、1 件を細い行で示す。フォームへの書き戻しだけができ、詳しくは Chronosky へ案内する。
  */
 import { useCallback, useEffect, useState } from "react"
 import { deleteSchedule, listSchedules } from "@/client/openapi/client"
 import type { ListSchedules200ItemsItem } from "@/client/openapi/model"
 import ConfirmDialog from "@/components/common/dialog/ConfirmDialog"
+import Collapsible from "@/components/common/section/Collapsible"
 import Loading from "@/components/common/Loading"
 import { renderSlots } from "@/components/i18n/renderSlots"
 import { CHRONOSKY_URL } from "@/lib/chronosky/service"
@@ -104,15 +105,13 @@ export const Component = ({
 
   const cancelling = deleteTarget?.status === "pending"
   const pending = items.filter(item => item.status === "pending")
-  const history = items.filter(item => item.status !== "pending")
+  const running = items.filter(item => item.status === "running")
+  const failed = items.filter(item => item.status === "failed")
 
-  /** 1行の状態・実行時刻・件数・本文の冒頭。待機中は見出しが状態を示すため、状態は出さない */
+  /** 1行の実行時刻・件数・本文の冒頭。状態は見出しが示す */
   const summary = (item: Item) => (
     <>
       <span className={styles.meta}>
-        {item.status !== "pending" && (
-          <strong>{t(`schedule.status.${item.status}`)}</strong>
-        )}
         <time dateTime={item.runAt}>{formatDateTime(item.runAt, locale)}</time>
         <span>{t("schedule.list.postCount", { count: item.postCount })}</span>
         {item.source === "legacy" && <span>{t("schedule.list.legacy")}</span>}
@@ -222,58 +221,93 @@ export const Component = ({
         </>
       )}
 
-      {history.length > 0 && (
+      {running.length > 0 && (
         <>
           <h3 className={styles["section-title"]}>
-            {t("schedule.list.historyTitle")}
+            {t("schedule.list.runningTitle")}
           </h3>
           <ul className={styles.list}>
-            {history.map(item => (
+            {running.map(item => (
               <li
                 key={item.id}
                 className={`${ui["base-card"]} ${styles.item}`}
                 data-status={item.status}
               >
                 {withThumbnail(item)}
-                {item.status === "failed" && (
-                  <div className={styles.error}>
-                    {renderSlots(raw(failureMessageKey(item.lastError)), {
-                      link: (
-                        <a
-                          href={CHRONOSKY_URL}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          {t("schedule.setting.chronoskyName")}
-                        </a>
-                      ),
-                    })}
-                  </div>
-                )}
-                {item.status === "failed" && (
-                  <div className={styles.actions}>
-                    <button
-                      type="button"
-                      className={btn("blue")}
-                      onClick={() => onSelect(item.id)}
-                    >
-                      {t("schedule.list.restore")}
-                    </button>
-                    {item.source === "legacy" && (
-                      <button
-                        type="button"
-                        className={btn("white")}
-                        onClick={() => setDeleteTarget(item)}
-                      >
-                        {t("schedule.list.deleteHistory")}
-                      </button>
-                    )}
-                  </div>
-                )}
               </li>
             ))}
           </ul>
         </>
+      )}
+
+      {failed.length > 0 && (
+        <Collapsible
+          className={styles.failed}
+          label={
+            <span className={styles.error}>
+              {t("schedule.list.failedTitle", { count: failed.length })}
+            </span>
+          }
+        >
+          {failed.some(item => item.source === "chronosky") && (
+            <a
+              className={styles["failed-link"]}
+              href={CHRONOSKY_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t("schedule.list.failedLink")}
+            </a>
+          )}
+          <ul className={styles["failed-list"]}>
+            {failed.map(item => (
+              <li
+                key={item.id}
+                className={styles["failed-item"]}
+                data-status={item.status}
+              >
+                <div className={styles["item-content"]}>
+                  {summary(item)}
+                  {/* 旧方式の失敗は Chronosky で確かめられないため、理由をここに出す */}
+                  {item.source === "legacy" && (
+                    <span className={styles.note}>
+                      {renderSlots(raw(failureMessageKey(item.lastError)), {
+                        link: (
+                          <a
+                            href={CHRONOSKY_URL}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            {t("schedule.setting.chronoskyName")}
+                          </a>
+                        ),
+                      })}
+                    </span>
+                  )}
+                </div>
+                <div className={styles["failed-actions"]}>
+                  <button
+                    type="button"
+                    className={btn("white")}
+                    aria-label={`${t("schedule.list.restoreAria")}: ${item.preview}`}
+                    onClick={() => onSelect(item.id)}
+                  >
+                    {t("schedule.list.restore")}
+                  </button>
+                  {item.source === "legacy" && (
+                    <button
+                      type="button"
+                      className={btn("white")}
+                      onClick={() => setDeleteTarget(item)}
+                    >
+                      {t("schedule.list.deleteHistory")}
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Collapsible>
       )}
 
       {loading && <Loading />}

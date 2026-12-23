@@ -77,20 +77,20 @@ export const schedule = {
         "Could not complete the permission. Please try again later.",
     "schedule.list.empty": "No scheduled posts.",
     "schedule.list.pendingTitle": "Pending",
-    "schedule.list.historyTitle": "History",
+    "schedule.list.runningTitle": "Publishing",
+    "schedule.list.failedTitle": "Scheduled posts not published: {count}",
+    "schedule.list.failedLink": "Check on Chronosky",
     "schedule.list.postCount": "{count} posts",
     "schedule.list.edit": "Edit this scheduled post",
     "schedule.list.deleteHistory": "Delete history",
-    "schedule.list.restore": "Restore to form",
+    "schedule.list.restore": "Restore",
+    "schedule.list.restoreAria": "Restore to form",
     "schedule.list.reload": "Reload",
     "schedule.list.loadFailed": "Could not load the scheduled posts.",
     "schedule.list.deleteTitle": "Delete history",
     "schedule.list.deleteMessage":
         "This scheduled post will be removed from the history. Continue?",
     "schedule.list.deleteConfirm": "Delete",
-    "schedule.status.pending": "Pending",
-    "schedule.status.running": "Running",
-    "schedule.status.failed": "Failed",
     "schedule.error.invalid": "The scheduled post is not valid.",
     "schedule.error.notFound":
         "The scheduled post was not found. It may have been published or cancelled.",
@@ -143,6 +143,4 @@ export const schedule = {
         "The original was cancelled, but the new version could not be scheduled. Your input is still here. Press “Schedule” again.",
     "schedule.error.imageMissing":
         "Could not load the images of the scheduled post.",
-    "schedule.failure.ChronoskyFailed":
-        "The post could not be published. Check in the {link} settings that the scheduler is authorized.",
 } satisfies MessageEntries

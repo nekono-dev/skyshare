@@ -1,5 +1,5 @@
 /**
- * 予約一覧の待機中・失敗の行のサムネイル表示を検証する。
+ * 予約一覧の行の表示と、失敗した予約の折りたたみ・書き戻しを検証する。
  */
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
@@ -76,11 +76,14 @@ describe("ScheduleList thumbnails", () => {
     })
   })
 
-  it("画像付きの待機中の行と失敗の行にだけサムネイルを表示し、実行中の行には出さない", async () => {
-    const { container } = render(<ScheduleList active onSelect={() => {}} />)
-    await vi.waitFor(() => {
-      expect(container.querySelectorAll("img")).toHaveLength(2)
-    })
+  it("画像付きの待機中の行にだけサムネイルを表示し、失敗の細い行には出さない", async () => {
+    const { container, findByRole } = render(
+      <ScheduleList active onSelect={() => {}} />,
+    )
+    fireEvent.click(await findByRole("button", { name: /not published: 2/ }))
+    expect(container.querySelectorAll('li[data-status="failed"]')).toHaveLength(
+      2,
+    )
     const sources = [...container.querySelectorAll("img")].map(image => [
       image.closest("li")?.getAttribute("data-status"),
       image.getAttribute("src"),
@@ -88,7 +91,6 @@ describe("ScheduleList thumbnails", () => {
     ])
     expect(sources).toEqual([
       ["pending", "https://cdn.chronosky.app/usercontent/a", ""],
-      ["failed", "/v2/schedules/failed-image/images/5/", ""],
     ])
   })
 
@@ -101,21 +103,6 @@ describe("ScheduleList thumbnails", () => {
     })
     expect(image.nextElementSibling).toBeNull()
     expect(image.previousElementSibling?.textContent).toContain("本文")
-  })
-
-  it("待機中の行には状態の表示を出さず、失敗の行には出す", async () => {
-    const { container } = render(<ScheduleList active onSelect={() => {}} />)
-    await vi.waitFor(() => {
-      expect(
-        container.querySelectorAll('li[data-status="pending"]'),
-      ).toHaveLength(2)
-    })
-    for (const row of container.querySelectorAll('li[data-status="pending"]')) {
-      expect(row.querySelector("strong")).toBeNull()
-    }
-    for (const row of container.querySelectorAll('li[data-status="failed"]')) {
-      expect(row.querySelector("strong")).not.toBeNull()
-    }
   })
 })
 
@@ -175,7 +162,7 @@ describe("ScheduleList sources", () => {
     await waitFor(() => expect(queryByText("old-id")).toBeNull())
   })
 
-  it("does not offer deletion for a failed Chronosky schedule, which its API cannot delete", async () => {
+  it("folds failures into one line, and offers only restoring for a Chronosky one, which its API cannot delete", async () => {
     respond(
       [
         item("post_failed", "chronosky", "failed", {
@@ -184,12 +171,40 @@ describe("ScheduleList sources", () => {
       ],
       "ready",
     )
-    const { container } = render(<ScheduleList active onSelect={() => {}} />)
+    const onSelect = vi.fn()
+    const { container, findByRole, getByRole, queryByText } = render(
+      <ScheduleList active onSelect={onSelect} />,
+    )
+    const summary = await findByRole("button", { name: /not published: 1/ })
+    expect(queryByText("post_failed")).toBeNull()
+
+    fireEvent.click(summary)
+    expect(
+      getByRole("link", { name: "Check on Chronosky" }).getAttribute("href"),
+    ).toBe("https://chronosky.app/")
     const row = await rowOf(container, "post_failed")
     expect(row.querySelectorAll("button")).toHaveLength(1)
-    expect(row.querySelector("a")?.getAttribute("href")).toBe(
-      "https://chronosky.app/",
+    fireEvent.click(row.querySelector("button")!)
+    expect(onSelect).toHaveBeenCalledWith("post_failed")
+  })
+
+  it("keeps the reason and deletion for a failed legacy schedule, without sending the user to Chronosky", async () => {
+    respond(
+      [item("old-id", "legacy", "failed", { lastError: "ImageMissing" })],
+      "ready",
     )
+    deleteSchedule.mockResolvedValue({ status: 200, data: {} })
+    const { container, findByRole, getByRole, queryByRole } = render(
+      <ScheduleList active onSelect={() => {}} />,
+    )
+    fireEvent.click(await findByRole("button", { name: /not published: 1/ }))
+    expect(queryByRole("link", { name: "Check on Chronosky" })).toBeNull()
+    const row = await rowOf(container, "old-id")
+    expect(row.textContent).toContain("An attached image was not found.")
+    fireEvent.click([...row.querySelectorAll("button")].at(-1)!)
+    const buttons = [...getByRole("dialog").querySelectorAll("button")]
+    fireEvent.click(buttons.at(-1)!)
+    await waitFor(() => expect(deleteSchedule).toHaveBeenCalledWith("old-id"))
   })
 
   it("shows the legacy schedules with a warning when Chronosky cannot be read", async () => {

@@ -75,20 +75,20 @@ export const schedule = {
         "許可を完了できませんでした。時間をおいて、もう一度お試しください。",
     "schedule.list.empty": "予約はありません。",
     "schedule.list.pendingTitle": "待機中",
-    "schedule.list.historyTitle": "履歴",
+    "schedule.list.runningTitle": "投稿中",
+    "schedule.list.failedTitle": "投稿できなかった予約が{count}件あります",
+    "schedule.list.failedLink": "Chronoskyで確認する",
     "schedule.list.postCount": "{count}件の投稿",
     "schedule.list.edit": "この予約を編集する",
     "schedule.list.deleteHistory": "履歴を削除",
-    "schedule.list.restore": "フォームに書き戻す",
+    "schedule.list.restore": "書き戻す",
+    "schedule.list.restoreAria": "フォームに書き戻す",
     "schedule.list.reload": "再読み込み",
     "schedule.list.loadFailed": "予約の一覧を取得できませんでした。",
     "schedule.list.deleteTitle": "履歴の削除",
     "schedule.list.deleteMessage":
         "この予約の履歴を削除します。よろしいですか。",
     "schedule.list.deleteConfirm": "削除する",
-    "schedule.status.pending": "待機中",
-    "schedule.status.running": "実行中",
-    "schedule.status.failed": "失敗",
     "schedule.error.invalid": "予約の内容が正しくありません。",
     "schedule.error.notFound":
         "予約が見つかりませんでした。すでに投稿されたか、取り消された可能性があります。",
@@ -140,6 +140,4 @@ export const schedule = {
     "schedule.error.notRecreated":
         "元の予約は取り消されましたが、新しい内容で予約できませんでした。入力は残っています。もう一度「予約」を押してください。",
     "schedule.error.imageMissing": "予約の画像を取得できませんでした。",
-    "schedule.failure.ChronoskyFailed":
-        "投稿できませんでした。{link}の設定で「スケジューラー認可」が「認可済み」か確認してください。",
 } as const
