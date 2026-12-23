@@ -18,7 +18,6 @@ export type ImportCheckOptions = {
     root: string
     allowlistPath: string
     emit: boolean
-    ownerExists: (owner: string) => boolean
 }
 
 export type ImportCheckResult = {
@@ -77,7 +76,7 @@ export const runImportCheck = (
         lines.push(`エラー: 許容リストが無い: ${options.allowlistPath}`)
         return { exitCode: 1, lines }
     }
-    const loaded = loadAllowlist(options.allowlistPath, options.ownerExists)
+    const loaded = loadAllowlist(options.allowlistPath)
     for (const error of loaded.errors) lines.push(`エラー: ${error}`)
 
     const result = checkAllowlist(violations, loaded.entries)
@@ -113,8 +112,6 @@ if (isEntry()) {
             "config/architecture/import-allowlist.json",
         ),
         emit,
-        ownerExists: owner =>
-            fs.existsSync(path.join(repoRoot, ".kiro/steering", `${owner}.md`)),
     })
     for (const line of result.lines) console.log(line)
     process.exitCode = result.exitCode

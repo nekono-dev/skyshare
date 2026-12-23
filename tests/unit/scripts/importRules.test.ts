@@ -8,11 +8,7 @@ import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { scanModules } from "../../../scripts/architecture/import-graph"
 import { regionOf } from "../../../scripts/architecture/regions"
-import {
-    evaluateImportRules,
-    RULE_BASIS,
-    RULE_IDS,
-} from "../../../scripts/architecture/rules"
+import { evaluateImportRules } from "../../../scripts/architecture/rules"
 import { findCycleViolations } from "../../../scripts/architecture/cycles"
 import {
     checkAllowlist,
@@ -213,16 +209,10 @@ describe("Allowlist", () => {
         specifier,
         message: "m",
     })
-    const entry = (
-        ruleId: string,
-        from: string,
-        specifier: string,
-        owner = "structure/checks",
-    ) => ({
+    const entry = (ruleId: string, from: string, specifier: string) => ({
         ruleId: ruleId as "cycle",
         from,
         specifier,
-        owner,
         reason: "テスト用の理由",
     })
     const tmpFile = (content: string) => {
@@ -231,8 +221,6 @@ describe("Allowlist", () => {
         fs.writeFileSync(file, content)
         return file
     }
-    const ownerExists = (owner: string) =>
-        owner === "structure/checks" || owner === "structure"
 
     it("counts listed violations without treating them as failures", () => {
         const result = checkAllowlist(
@@ -254,9 +242,9 @@ describe("Allowlist", () => {
         expect(result.unlisted).toEqual([])
     })
 
-    it("rejects malformed JSON, duplicate keys, unknown rules, and missing owners", () => {
+    it("rejects malformed JSON, duplicate keys, and unknown rules", () => {
         expect(
-            loadAllowlist(tmpFile("{ broken"), ownerExists).errors.length,
+            loadAllowlist(tmpFile("{ broken")).errors.length,
         ).toBeGreaterThan(0)
         const dup = JSON.stringify({
             version: 1,
@@ -265,23 +253,12 @@ describe("Allowlist", () => {
                 entry("cycle", "src/a.ts", "./b"),
             ],
         })
-        expect(
-            loadAllowlist(tmpFile(dup), ownerExists).errors.length,
-        ).toBeGreaterThan(0)
+        expect(loadAllowlist(tmpFile(dup)).errors.length).toBeGreaterThan(0)
         const unknown = JSON.stringify({
             version: 1,
             entries: [entry("nope", "src/a.ts", "./b")],
         })
-        expect(
-            loadAllowlist(tmpFile(unknown), ownerExists).errors.length,
-        ).toBeGreaterThan(0)
-        const noOwner = JSON.stringify({
-            version: 1,
-            entries: [entry("cycle", "src/a.ts", "./b", "no-such-spec")],
-        })
-        expect(
-            loadAllowlist(tmpFile(noOwner), ownerExists).errors.length,
-        ).toBeGreaterThan(0)
+        expect(loadAllowlist(tmpFile(unknown)).errors.length).toBeGreaterThan(0)
     })
 
     it("rejects entries with missing or blank reasons", () => {
@@ -289,14 +266,12 @@ describe("Allowlist", () => {
             ruleId: "cycle",
             from: "src/a.ts",
             specifier: "./b",
-            owner: "structure/checks",
         }
         const empty = { ...missing, reason: "" }
         const blank = { ...missing, reason: "   " }
         for (const bad of [missing, empty, blank]) {
             const loaded = loadAllowlist(
                 tmpFile(JSON.stringify({ version: 1, entries: [bad] })),
-                ownerExists,
             )
             expect(loaded.errors).toHaveLength(1)
             expect(loaded.errors[0]).toMatch(/reason/)
@@ -309,12 +284,12 @@ describe("Allowlist", () => {
             version: 1,
             entries: [entry("cycle", "src/a.ts", "./b")],
         })
-        const loaded = loadAllowlist(tmpFile(ok), ownerExists)
+        const loaded = loadAllowlist(tmpFile(ok))
         expect(loaded.errors).toEqual([])
         expect(loaded.entries).toHaveLength(1)
     })
 
-    it("assigns default owners to drafts that match without unlisted or stale entries", () => {
+    it("creates drafts that match without unlisted or stale entries", () => {
         const violations = [
             viol("cycle", "src/a.ts", "./b"),
             viol(
@@ -325,10 +300,6 @@ describe("Allowlist", () => {
         ]
         const draft = emitAllowlist(violations)
         expect(draft.entries.every(e => e.reason === "")).toBe(true)
-        expect(draft.entries.map(e => e.owner).sort()).toEqual([
-            "structure",
-            "structure/checks",
-        ])
         const result = checkAllowlist(violations, draft.entries)
         expect(result.unlisted).toEqual([])
         expect(result.stale).toEqual([])
@@ -336,8 +307,6 @@ describe("Allowlist", () => {
 })
 
 describe("Import check CLI", () => {
-    // Owner validation checks configured owners, including built-in owners.
-    const ownerExists = (owner: string) => owner.startsWith("structure")
     const writeAllowlist = (entries: unknown[]) => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), "import-cli-"))
         const file = path.join(dir, "import-allowlist.json")
@@ -353,7 +322,6 @@ describe("Import check CLI", () => {
                 "does-not-exist-allowlist.json",
             ),
             emit: false,
-            ownerExists,
         })
         expect(result.exitCode).toBe(1)
     })
@@ -363,7 +331,6 @@ describe("Import check CLI", () => {
             root: violationsRoot,
             allowlistPath: writeAllowlist([]),
             emit: false,
-            ownerExists,
         })
         expect(result.exitCode).toBe(1)
         expect(
@@ -380,7 +347,6 @@ describe("Import check CLI", () => {
             root: violationsRoot,
             allowlistPath: "",
             emit: true,
-            ownerExists,
         })
         expect(draft.exitCode).toBe(0)
         const parsed = JSON.parse(draft.lines.join("\n")) as {
@@ -391,14 +357,12 @@ describe("Import check CLI", () => {
             root: violationsRoot,
             allowlistPath: writeAllowlist(parsed.entries),
             emit: false,
-            ownerExists,
         })
         expect(unfilled.exitCode).toBe(1)
         const result = runImportCheck({
             root: violationsRoot,
             allowlistPath: writeAllowlist(fillReasons(parsed.entries)),
             emit: false,
-            ownerExists,
         })
         expect(result.exitCode).toBe(0)
         expect(result.lines.some(line => line.startsWith("警告"))).toBe(false)
@@ -409,7 +373,6 @@ describe("Import check CLI", () => {
             root: violationsRoot,
             allowlistPath: "",
             emit: true,
-            ownerExists,
         })
         const parsed = JSON.parse(draft.lines.join("\n")) as {
             entries: { reason: string }[]
@@ -418,7 +381,6 @@ describe("Import check CLI", () => {
             root: violationsRoot,
             allowlistPath: writeAllowlist(fillReasons(parsed.entries)),
             emit: false,
-            ownerExists,
         })
         expect(result.exitCode).toBe(0)
         const missing = parsed.entries.map(
@@ -428,7 +390,6 @@ describe("Import check CLI", () => {
             root: violationsRoot,
             allowlistPath: writeAllowlist(missing),
             emit: false,
-            ownerExists,
         })
         expect(negative.exitCode).toBe(1)
         expect(
@@ -443,14 +404,12 @@ describe("Import check CLI", () => {
             ruleId: "cycle",
             from: "src/lib/gone.ts",
             specifier: "./x",
-            owner: "structure/checks",
             reason: "テスト用の理由",
         }
         const draft = runImportCheck({
             root: violationsRoot,
             allowlistPath: "",
             emit: true,
-            ownerExists,
         })
         const parsed = JSON.parse(draft.lines.join("\n")) as {
             entries: { reason: string }[]
@@ -462,7 +421,6 @@ describe("Import check CLI", () => {
                 extra,
             ]),
             emit: false,
-            ownerExists,
         })
         expect(result.exitCode).toBe(0)
         expect(
@@ -471,33 +429,6 @@ describe("Import check CLI", () => {
                     line.startsWith("警告") && line.includes("src/lib/gone.ts"),
             ),
         ).toBe(true)
-    })
-
-    it("returns exit code 1 when the allowlist contains an invalid owner", () => {
-        // A valid reason isolates the owner validation error.
-        const bad = {
-            ruleId: "cycle",
-            from: "src/a.ts",
-            specifier: "./b",
-            owner: "no-such-spec",
-            reason: "テスト用の理由",
-        }
-        const result = runImportCheck({
-            root: violationsRoot,
-            allowlistPath: writeAllowlist([bad]),
-            emit: false,
-            ownerExists,
-        })
-        expect(result.exitCode).toBe(1)
-        // Unlisted violations also cause exit code 1, so verify the owner error line.
-        expect(
-            result.lines.some(
-                line =>
-                    line.startsWith("エラー") &&
-                    line.includes("持ち主 no-such-spec"),
-            ),
-        ).toBe(true)
-        expect(result.lines.some(line => line.includes("reason"))).toBe(false)
     })
 
     describe("utilShared rule", () => {
@@ -513,7 +444,6 @@ describe("Import check CLI", () => {
             ruleId: "utilShared",
             from: "src/util/lonely.ts",
             specifier: "",
-            owner: "structure/checks",
             reason: "テスト用の理由",
         }
 
@@ -522,7 +452,6 @@ describe("Import check CLI", () => {
                 root: utilSharedRoot,
                 allowlistPath: writeAllowlist([]),
                 emit: false,
-                ownerExists: ownerExists,
             })
             expect(result.exitCode).toBe(1)
             expect(
@@ -537,7 +466,6 @@ describe("Import check CLI", () => {
                 root: utilSharedRoot,
                 allowlistPath: writeAllowlist([lonelyEntry]),
                 emit: false,
-                ownerExists: ownerExists,
             })
             expect(result.exitCode).toBe(0)
             expect(result.lines.some(line => line.startsWith("違反:"))).toBe(
@@ -550,7 +478,6 @@ describe("Import check CLI", () => {
                 root: utilSharedOkRoot,
                 allowlistPath: writeAllowlist([]),
                 emit: false,
-                ownerExists: ownerExists,
             })
             expect(result.exitCode).toBe(0)
             expect(result.lines.some(line => line.includes("utilShared"))).toBe(
@@ -558,21 +485,19 @@ describe("Import check CLI", () => {
             )
         })
 
-        it("includes utilShared entries with the built-in owner in emitted drafts", () => {
+        it("includes utilShared entries in emitted drafts", () => {
             const draft = runImportCheck({
                 root: utilSharedRoot,
                 allowlistPath: "",
                 emit: true,
-                ownerExists: ownerExists,
             })
             const parsed = JSON.parse(draft.lines.join("\n")) as {
-                entries: { ruleId: string; owner: string; from: string }[]
+                entries: { ruleId: string; from: string }[]
             }
             expect(parsed.entries).toContainEqual(
                 expect.objectContaining({
                     ruleId: "utilShared",
                     from: "src/util/lonely.ts",
-                    owner: "structure/checks",
                 }),
             )
         })
@@ -591,7 +516,6 @@ describe("Import check CLI", () => {
             ruleId: "typesOnly",
             from: "src/types/bad.ts",
             specifier: "",
-            owner: "structure/checks",
             reason: "テスト用の理由",
         }
 
@@ -600,7 +524,6 @@ describe("Import check CLI", () => {
                 root: typesOnlyRoot,
                 allowlistPath: writeAllowlist([]),
                 emit: false,
-                ownerExists: ownerExists,
             })
             expect(result.exitCode).toBe(1)
             expect(
@@ -615,7 +538,6 @@ describe("Import check CLI", () => {
                 root: typesOnlyRoot,
                 allowlistPath: writeAllowlist([badEntry]),
                 emit: false,
-                ownerExists: ownerExists,
             })
             expect(result.exitCode).toBe(0)
             expect(result.lines.some(line => line.startsWith("違反:"))).toBe(
@@ -628,7 +550,6 @@ describe("Import check CLI", () => {
                 root: typesOnlyOkRoot,
                 allowlistPath: writeAllowlist([]),
                 emit: false,
-                ownerExists: ownerExists,
             })
             expect(result.exitCode).toBe(0)
             expect(result.lines.some(line => line.includes("typesOnly"))).toBe(
@@ -641,7 +562,6 @@ describe("Import check CLI", () => {
                 root: typesOnlyRoot,
                 allowlistPath: writeAllowlist([badEntry]),
                 emit: false,
-                ownerExists: ownerExists,
             })
             expect(result.lines.some(line => line.includes("page.astro"))).toBe(
                 false,
@@ -653,7 +573,6 @@ describe("Import check CLI", () => {
                 root: typesOnlyRoot,
                 allowlistPath: writeAllowlist([]),
                 emit: false,
-                ownerExists: ownerExists,
             })
             const line = result.lines.find(l => l.includes("[typesOnly]"))
             expect(line).toBeDefined()
@@ -669,7 +588,6 @@ describe("Import check CLI", () => {
                 ),
                 allowlistPath: writeAllowlist([]),
                 emit: false,
-                ownerExists: ownerExists,
             })
             const line = result.lines.find(l => l.includes("[utilShared]"))
             expect(line).toBeDefined()
@@ -682,7 +600,6 @@ describe("Import check CLI", () => {
                 root: violationsRoot,
                 allowlistPath: writeAllowlist([]),
                 emit: false,
-                ownerExists: ownerExists,
             })
             const line = result.lines.find(l => l.startsWith("違反: [cycle]"))
             expect(line).toBeDefined()
@@ -701,12 +618,6 @@ describe("Independence from a prescribed project layout", () => {
         const graph = scanModules(arbitraryRoot)
         expect(evaluateImportRules(graph)).toEqual([])
         expect(findCycleViolations(graph)).toEqual([])
-    })
-
-    it("associates every rule with a supporting steering section", () => {
-        for (const id of RULE_IDS) {
-            expect(RULE_BASIS[id]).toMatch(/structure\*\.md/)
-        }
     })
 })
 

@@ -35,8 +35,6 @@ export const FORBIDDEN_PATTERNS: ReadonlyArray<{
     { name: "spec参照", pattern: /specs\// },
     { name: "要件番号", pattern: /要件 ?\d+\.\d+/ },
     { name: "AC/FR/NFRタグ", pattern: /\b(?:AC|FR|NFR)-?\d/ },
-    { name: "cc-sdd", pattern: /cc-sdd/i },
-    { name: "kiro", pattern: /\bkiro/i },
 ]
 
 /** 違反の種類（許容リストの `rule` と対応する）。 */
@@ -59,12 +57,8 @@ export type CommentViolation = {
 export type AllowEntry = {
     path: string
     rule: CommentRule
-    owner: string
     reason: string
 }
-
-/** 持ち主（steering の文書名）。コメントの基準は `quality/comments.md` にある。 */
-export const ownerOf = (_rel: string): string => "quality/comments"
 
 /** 先頭ヘッダの内容（空行と記号を除いた行）を返す。 */
 const contentOf = (block: string[]): string[] =>
@@ -202,8 +196,7 @@ if (
         const entries: AllowEntry[] = findCommentViolations(root).map(v => ({
             path: v.path,
             rule: v.rule,
-            owner: ownerOf(v.path),
-            reason: "コメントの整理（comments-* の spec）で解消する",
+            reason: "",
         }))
         process.stdout.write(
             `${JSON.stringify({ version: 1, entries }, null, 2)}\n`,

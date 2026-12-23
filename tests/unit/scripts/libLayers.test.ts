@@ -1,5 +1,5 @@
 /**
- * Checks that the library layer map covers every direct library area and matches the architecture guide.
+ * Checks that the library layer map covers every direct library area.
  */
 import fs from "node:fs"
 import path from "node:path"
@@ -9,7 +9,6 @@ import {
     libLayerOf,
     type LibRegionName,
 } from "../../../scripts/architecture/lib-layers"
-import { readSteeringStructure } from "../support/steeringStructure"
 
 const repoRoot = path.resolve(__dirname, "../../..")
 const libRoot = path.join(repoRoot, "src/lib")
@@ -54,25 +53,5 @@ describe("Library area layer mapping", () => {
         expect(libLayerOf("src/util/time.ts")).toBeNull()
         expect(libLayerOf("src/types/post.ts")).toBeNull()
         expect(libLayerOf("src/lib/nowhere/x.ts")).toBeNull()
-    })
-})
-
-describe("Architecture guide consistency", () => {
-    const structure = readSteeringStructure()
-    // 「## 領域の一覧」の節（次の見出しまで）
-    const section = structure.match(/## 領域の一覧\n([\s\S]*?)\n## /)?.[1] ?? ""
-
-    it("the architecture guide has an area list section", () => {
-        expect(section.length).toBeGreaterThan(0)
-    })
-
-    it("the architecture guide lists every mapped library area", () => {
-        const missing = (Object.keys(LIB_LAYER) as LibRegionName[]).filter(
-            region =>
-                region === "guestMode"
-                    ? !section.includes("`lib/guestMode.ts`")
-                    : !section.includes(`\`lib/${region}\``),
-        )
-        expect(missing).toEqual([])
     })
 })

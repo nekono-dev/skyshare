@@ -29,7 +29,6 @@ export default {
   ignorePatterns: [
     ".agents",
     ".claude",
-    ".kiro",
     ".git",
     ".wrangler",
     ".astro",

@@ -1,15 +1,13 @@
 /**
  * Tests that shared utility modules are used across multiple source areas.
  *
- * - Covers fixed graphs and the repository source tree.
+ * - Uses fixed graphs; `npm run test:imports` checks the repository source tree.
  */
-import path from "node:path"
 import { describe, expect, it } from "vitest"
 import type {
     ImportEdge,
     ModuleGraph,
 } from "../../../scripts/architecture/import-graph"
-import { scanModules } from "../../../scripts/architecture/import-graph"
 import { findUtilSharingViolations } from "../../../scripts/architecture/util-sharing"
 
 const UTIL = "src/util/format.ts"
@@ -132,15 +130,5 @@ describe("Utility sharing rule", () => {
             useUtil("src/lib/timeline/b.ts", false),
         ])
         expect(utilViolations(graph).map(v => v.from)).toEqual([UTIL])
-    })
-})
-
-// 実リポジトリの走査（6.2）。`src/util/` の各モジュールは二つ以上の領域から使われること
-const repoRoot = path.resolve(__dirname, "../../..")
-
-describe("Utility sharing in the repository", () => {
-    it("there are no utility sharing violations under src/util", () => {
-        const graph = scanModules(repoRoot)
-        expect(findUtilSharingViolations(graph)).toEqual([])
     })
 })

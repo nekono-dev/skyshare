@@ -2,7 +2,6 @@
  * モジュール間の import 辺に依存規則を適用する。
  *
  * - 判定は入力だけで行い、型だけの辺にも同じ規則を適用する。
- * - 規則の根拠は `structure.md` の依存規約に限る。
  */
 import type { ModuleGraph, ImportEdge } from "./import-graph"
 import { libLayerOf } from "./lib-layers"
@@ -10,7 +9,7 @@ import { regionOf } from "./regions"
 
 /**
  * 規則の一覧（規則の単一の正）。`RuleId` はここから導き、許容リスト（allowlist.ts）も
- * この一覧を import する。規則を加えるときは、ここと `RULE_BASIS` を同じ変更で更新する。
+ * この一覧を import する。
  */
 export const RULE_IDS = [
     "layer",
@@ -32,25 +31,6 @@ export type Violation = {
     from: string
     specifier: string
     message: string
-}
-
-/** 規則ごとの根拠。判定規則は `structure.md` の依存規約から導く。 */
-export const RULE_BASIS: Record<RuleId, string> = {
-    layer: "structure*.md「Code Organization Principles」（依存の向き）",
-    uiInLib:
-        "structure*.md「Code Organization Principles」（lib は UI に依存しない）",
-    cycle: "structure*.md「Code Organization Principles」（循環 import は作らない）",
-    crossRegionRelative:
-        "structure*.md「Import Organization」（領域をまたぐ import は @/）",
-    relativeDepth: "structure*.md「Import Organization」（../ は 3 段未満）",
-    jsExtension: "structure*.md「Import Organization」（拡張子は付けない）",
-    libLayer:
-        "structure*.md「lib の領域の依存の向き」（基盤は業務を import しない）",
-    utilShared:
-        "structure*.md「共通（`src/util/`・`src/styles/`）」（util は二つ以上の領域から使われる）",
-    typesLeaf:
-        "structure*.md「型（`src/types/`）」（型は葉で、外へ依存しない）",
-    typesOnly: "structure*.md「型（`src/types/`）」（型の文だけを置く）",
 }
 
 const REACT_PACKAGE = /^react(-|\/|$)/
