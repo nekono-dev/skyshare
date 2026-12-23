@@ -97,3 +97,8 @@
     min-height: 44px;
   }
 }
+
+:local(.note) {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}

@@ -238,8 +238,8 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
     const [draftTab, setDraftTab] = useState<"drafts" | "schedules">("drafts")
     const locale = useLocale()
     const {
-      registered: scheduleRegistered,
-      expiresAt: scheduleExpiresAt,
+      enabled: scheduleEnabled,
+      connection: scheduleConnection,
       limits: scheduleLimits,
       reload: reloadScheduleAvailability,
     } = useScheduleAvailability(!guestMode)
@@ -251,8 +251,6 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
       setScheduleMode,
       runAtPickerOpen,
       setRunAtPickerOpen,
-      pendingCount,
-      setPendingCount,
       editChoiceOpen,
       setEditChoiceOpen,
       editChoiceBusy,
@@ -337,7 +335,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
         closeForm,
         goToPendingNavigation,
       })
-    // 予約の UI（日時の指定・予約のタブ）を開くたびに、cookie のヒントを使わず登録状態を取り直す
+    // 予約の UI（日時の指定・予約のタブ）を開くたびに、Chronosky との接続の状態と予約の件数を取り直す
     useEffect(() => {
       if (runAtPickerOpen) reloadScheduleAvailability()
     }, [runAtPickerOpen, reloadScheduleAvailability])
@@ -407,13 +405,17 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
     // 予約の日時の設定中は動画のボタンを無効にする）
     const hasVideo = hasVideoSegment(segments)
     const scheduleAvailable =
-      !guestMode && scheduleRegistered === true && scheduleLimits !== null
+      !guestMode && scheduleEnabled && scheduleLimits !== null
+    // 有効にしていないか、Chronosky の登録や権限が足りないときは、設定への案内を出す
+    const scheduleNeedsSetup =
+      !scheduleEnabled ||
+      (scheduleConnection !== null && scheduleConnection.state !== "ready")
     // カレンダーのボタンを押せない理由。押せるときは undefined
     const scheduleUnavailableReason = guestMode
       ? t("post.guestUnavailable")
       : hasVideo
         ? t("schedule.unavailableVideo")
-        : scheduleRegistered !== true
+        : scheduleNeedsSetup
           ? t("schedule.unavailableDisabled")
           : scheduleLimits === null
             ? t("schedule.unavailableLimits")
@@ -421,7 +423,13 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
     const target = submitTarget(scheduleMode)
     const scheduledRunAt = runAtOf(scheduleMode)
     // 予約として送信するときは、動画を含む投稿を送れない
-    const canSubmitNow = canSubmit && (target.kind === "post" || !hasVideo)
+    // 予約できるスレッドの件数は、通常の投稿より少ない
+    const threadTooLong =
+      target.kind !== "post" &&
+      scheduleLimits !== null &&
+      segments.length > scheduleLimits.maxThreadPosts
+    const canSubmitNow =
+      canSubmit && (target.kind === "post" || (!hasVideo && !threadTooLong))
     const { isSubmitting, handleScheduleSubmit, handleSubmit } =
       useThreadSubmit({
         segments,
@@ -473,7 +481,8 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
           entryFormId={entryFormId}
           draftTab={draftTab}
           setDraftTab={setDraftTab}
-          scheduleRegistered={scheduleRegistered}
+          scheduleEnabled={scheduleEnabled}
+          scheduleNeedsSetup={scheduleNeedsSetup}
           applyScheduleToForm={applyScheduleToForm}
           handleCancelScheduleAndClose={handleCancelScheduleAndClose}
           shareRequest={shareRequest}
@@ -609,17 +618,16 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
                         // 予約投稿が無効のときは設定への案内を表示する
                         guestMode
                           ? undefined
-                          : scheduleRegistered === false
+                          : scheduleNeedsSetup
                             ? () => setSetupGuideOpen(true)
                             : undefined
                       }
                       open={runAtPickerOpen}
                       onOpenChange={setRunAtPickerOpen}
-                      expiresAt={scheduleAvailable ? scheduleExpiresAt : null}
                       slots={
-                        pendingCount !== null && scheduleLimits
+                        scheduleLimits && scheduleConnection?.usage
                           ? {
-                              used: pendingCount,
+                              used: scheduleConnection.usage.pending,
                               max: scheduleLimits.maxPending,
                               // 編集中の予約は、すでに枠を使っている
                               consumes: scheduleMode.kind !== "editing",
@@ -631,6 +639,12 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
                   ) : undefined
                 }
                 scheduled={scheduledRunAt !== null}
+                // 予約では、先頭の投稿の制限がスレッド全体に使われる
+                sharedPostGate={
+                  scheduledRunAt !== null && index > 0
+                    ? rootSegment.postGate
+                    : null
+                }
                 counterTargets={counterTargets}
                 estimatedEntryUrl={estimatedEntryUrl}
               />
@@ -650,6 +664,13 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
                   })}
                 </button>
               </div>
+            )}
+            {threadTooLong && scheduleLimits && (
+              <p role="alert" style={{ color: "var(--color-red-text)" }}>
+                {t("schedule.threadTooLong", {
+                  max: scheduleLimits.maxThreadPosts,
+                })}
+              </p>
             )}
 
             <div className={`${ui["base-padding"]} ${ui["toggle-box"]}`}>

@@ -1,7 +1,7 @@
 /**
- * 下書き・予約画面の予約タブに、待機中の予約と実行履歴を表示する。
- * - 成功した予約は履歴に含めない。
- * - 予約機能が無効な場合は一覧の空表示を出さず、設定への案内を表示する。
+ * 下書き・予約画面の予約タブに、待機中の予約と失敗した予約を表示する。
+ * - Chronosky の予約と、旧方式（Skyshare が投稿する方式）の残りの予約を並べる。旧方式は編集できず、取り消しだけができる。
+ * - Chronosky の画面でも変更されるため、開くたびに取得し直す。予約機能が無効なら、空表示の代わりに設定へ案内する。
  * - 待機中と失敗の行は、先頭の添付画像があれば縮小表示を右に添える。
  */
 import { useCallback, useEffect, useState } from "react"
@@ -9,6 +9,8 @@ import { deleteSchedule, listSchedules } from "@/client/openapi/client"
 import type { ListSchedules200ItemsItem } from "@/client/openapi/model"
 import ConfirmDialog from "@/components/common/dialog/ConfirmDialog"
 import Loading from "@/components/common/Loading"
+import { renderSlots } from "@/components/i18n/renderSlots"
+import { CHRONOSKY_URL } from "@/lib/chronosky/service"
 import { formatDateTime } from "@/lib/i18n/format"
 import { useLocale, useT } from "@/components/i18n/useTranslation"
 import type { PlainMessageKey } from "@/lib/i18n/translate"
@@ -24,42 +26,51 @@ type Item = ListSchedules200ItemsItem
 type Props = {
   /** タブが選ばれているか。選ばれるたびに一覧を取得し直す */
   active: boolean
+  /** 予約投稿が無効のとき真。Chronosky には問い合わせず、旧方式の予約だけを出す */
+  legacyOnly?: boolean
   /** 待機中の予約、または失敗の予約の書き戻しが選ばれたとき */
   onSelect: (id: string) => void
   /** 予約投稿が無効のときに設定のページへ移る操作。渡すと案内とボタンを表示する */
   onOpenSettings?: () => void
 }
 
-export const Component = ({ active, onSelect, onOpenSettings }: Props) => {
-  const { t } = useT()
+export const Component = ({
+  active,
+  legacyOnly = false,
+  onSelect,
+  onOpenSettings,
+}: Props) => {
+  const { t, raw } = useT()
   const locale = useLocale()
   const [items, setItems] = useState<Item[]>([])
-  const [cursor, setCursor] = useState<string | undefined>()
+  // Chronosky から取得できなかったか（旧方式の予約は表示する）
+  const [disconnected, setDisconnected] = useState(false)
   const [loading, setLoading] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
   const [errorKey, setErrorKey] = useState<PlainMessageKey | "">("")
   const [deleteTarget, setDeleteTarget] = useState<Item | null>(null)
 
-  /** 一覧を取得する。`next` があれば続きを末尾に足し、無ければ置き換える */
-  const load = useCallback(async (next?: string) => {
+  const load = useCallback(async () => {
     setLoading(true)
     setLoadFailed(false)
     try {
-      const res = await listSchedules({ limit: 20, cursor: next })
+      const res = await listSchedules(
+        legacyOnly ? { source: "legacy" } : undefined,
+      )
       if (res.status !== 200) {
         setLoadFailed(true)
         return
       }
-      setItems(current =>
-        next ? [...current, ...res.data.items] : res.data.items,
+      setItems(res.data.items)
+      setDisconnected(
+        res.data.connection !== null && res.data.connection !== "ready",
       )
-      setCursor(res.data.cursor)
     } catch {
       setLoadFailed(true)
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [legacyOnly])
 
   useEffect(() => {
     if (!active) return
@@ -67,7 +78,7 @@ export const Component = ({ active, onSelect, onOpenSettings }: Props) => {
     void load()
   }, [active, load])
 
-  /** 終了した予約を履歴から削除する。失敗したら文言を表示し、競合なら一覧を取り直す */
+  /** 旧方式の予約を取り消す、または履歴から削除する。失敗したら文言を表示し、競合なら一覧を取り直す */
   const remove = async (item: Item) => {
     setErrorKey("")
     try {
@@ -91,6 +102,7 @@ export const Component = ({ active, onSelect, onOpenSettings }: Props) => {
   const btn = (variant: "white" | "blue") =>
     `${ui["base-button"]} ${ui["text-button"]} ${ui[`${variant}-button`]}`
 
+  const cancelling = deleteTarget?.status === "pending"
   const pending = items.filter(item => item.status === "pending")
   const history = items.filter(item => item.status !== "pending")
 
@@ -103,20 +115,20 @@ export const Component = ({ active, onSelect, onOpenSettings }: Props) => {
         )}
         <time dateTime={item.runAt}>{formatDateTime(item.runAt, locale)}</time>
         <span>{t("schedule.list.postCount", { count: item.postCount })}</span>
+        {item.source === "legacy" && <span>{t("schedule.list.legacy")}</span>}
       </span>
       <span className={styles.preview}>{item.preview}</span>
     </>
   )
 
-  /** 縮小画像（先頭の添付画像）があれば右に置き、左に 1 行の内容を並べる。実行中は画像を取得できないため出さない */
+  /** 縮小画像（先頭の添付画像）があれば右に置き、左に 1 行の内容を並べる */
   const withThumbnail = (item: Item) =>
-    item.thumbnailIndex !== null &&
-    (item.status === "pending" || item.status === "failed") ? (
+    item.thumbnailUrl !== null ? (
       <span className={styles["item-content-with-thumbnail"]}>
         <span className={styles["item-content"]}>{summary(item)}</span>
         <img
           className={styles.thumbnail}
-          src={`/v2/schedules/${item.id}/images/${item.thumbnailIndex}`}
+          src={item.thumbnailUrl}
           alt=""
           loading="lazy"
           decoding="async"
@@ -145,6 +157,12 @@ export const Component = ({ active, onSelect, onOpenSettings }: Props) => {
         {errorKey ? t(errorKey) : ""}
       </div>
 
+      {disconnected && !onOpenSettings && (
+        <div className={styles.error} role="alert">
+          {t("schedule.error.unavailable")}
+        </div>
+      )}
+
       {loadFailed && (
         <div className={styles.error} role="alert">
           {t("schedule.list.loadFailed")}{" "}
@@ -158,9 +176,11 @@ export const Component = ({ active, onSelect, onOpenSettings }: Props) => {
         </div>
       )}
 
-      {!onOpenSettings && !loading && !loadFailed && items.length === 0 && (
-        <p>{t("schedule.list.empty")}</p>
-      )}
+      {!onOpenSettings &&
+        !disconnected &&
+        !loading &&
+        !loadFailed &&
+        items.length === 0 && <p>{t("schedule.list.empty")}</p>}
 
       {pending.length > 0 && (
         <>
@@ -170,14 +190,32 @@ export const Component = ({ active, onSelect, onOpenSettings }: Props) => {
           <ul className={styles.list}>
             {pending.map(item => (
               <li key={item.id} data-status={item.status}>
-                <button
-                  type="button"
-                  className={`${ui["base-card"]} ${styles.item} ${styles["item-button"]}`}
-                  aria-label={`${t("schedule.list.edit")}: ${item.preview}`}
-                  onClick={() => onSelect(item.id)}
-                >
-                  {withThumbnail(item)}
-                </button>
+                {item.source === "legacy" ? (
+                  <div className={`${ui["base-card"]} ${styles.item}`}>
+                    {withThumbnail(item)}
+                    <span className={styles.note}>
+                      {t("schedule.list.legacyNote")}
+                    </span>
+                    <div className={styles.actions}>
+                      <button
+                        type="button"
+                        className={btn("white")}
+                        onClick={() => setDeleteTarget(item)}
+                      >
+                        {t("schedule.list.cancel")}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className={`${ui["base-card"]} ${styles.item} ${styles["item-button"]}`}
+                    aria-label={`${t("schedule.list.edit")}: ${item.preview}`}
+                    onClick={() => onSelect(item.id)}
+                  >
+                    {withThumbnail(item)}
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -199,7 +237,17 @@ export const Component = ({ active, onSelect, onOpenSettings }: Props) => {
                 {withThumbnail(item)}
                 {item.status === "failed" && (
                   <div className={styles.error}>
-                    {t(failureMessageKey(item.lastError))}
+                    {renderSlots(raw(failureMessageKey(item.lastError)), {
+                      link: (
+                        <a
+                          href={CHRONOSKY_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {t("schedule.setting.chronoskyName")}
+                        </a>
+                      ),
+                    })}
                   </div>
                 )}
                 {item.status === "failed" && (
@@ -211,13 +259,15 @@ export const Component = ({ active, onSelect, onOpenSettings }: Props) => {
                     >
                       {t("schedule.list.restore")}
                     </button>
-                    <button
-                      type="button"
-                      className={btn("white")}
-                      onClick={() => setDeleteTarget(item)}
-                    >
-                      {t("schedule.list.deleteHistory")}
-                    </button>
+                    {item.source === "legacy" && (
+                      <button
+                        type="button"
+                        className={btn("white")}
+                        onClick={() => setDeleteTarget(item)}
+                      >
+                        {t("schedule.list.deleteHistory")}
+                      </button>
+                    )}
                   </div>
                 )}
               </li>
@@ -227,23 +277,30 @@ export const Component = ({ active, onSelect, onOpenSettings }: Props) => {
       )}
 
       {loading && <Loading />}
-      {cursor && !loading && (
-        <button
-          type="button"
-          className={btn("white")}
-          onClick={() => void load(cursor)}
-        >
-          {t("schedule.list.more")}
-        </button>
-      )}
 
       <ConfirmDialog
         open={deleteTarget !== null}
         onClose={() => setDeleteTarget(null)}
-        ariaLabel={t("schedule.list.deleteTitle")}
-        title={t("schedule.list.deleteTitle")}
-        message={t("schedule.list.deleteMessage")}
-        confirmLabel={t("schedule.list.deleteConfirm")}
+        ariaLabel={
+          cancelling
+            ? t("schedule.list.cancelTitle")
+            : t("schedule.list.deleteTitle")
+        }
+        title={
+          cancelling
+            ? t("schedule.list.cancelTitle")
+            : t("schedule.list.deleteTitle")
+        }
+        message={
+          cancelling
+            ? t("schedule.list.cancelMessage")
+            : t("schedule.list.deleteMessage")
+        }
+        confirmLabel={
+          cancelling
+            ? t("schedule.list.cancel")
+            : t("schedule.list.deleteConfirm")
+        }
         confirmVariant="red"
         onConfirm={async () => {
           const target = deleteTarget

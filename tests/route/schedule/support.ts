@@ -4,13 +4,14 @@
 // 認証情報・予約の行を、製品の保管の関数で作り、PDS とトークンの応答は偽の fetch で与える。
 import { env } from "cloudflare:test"
 import { expect } from "vitest"
-import { insertSchedule, saveCredential } from "@/lib/schedule/store"
+import type { D1Database } from "@/lib/platform/cfTypes"
+import { saveCredential } from "@/lib/schedule/legacy/store"
 import {
     serializeCredential,
     type OAuthCredential,
-} from "@/lib/schedule/oauth/storedCredential"
+} from "@/lib/schedule/legacy/oauth/storedCredential"
 import { generateEcJwk } from "@/lib/oauth/jose"
-import type { ScheduleRow } from "@/lib/schedule/types"
+import type { ScheduleRow } from "@/lib/schedule/legacy/types"
 import { TEST_DID, TEST_KEY_BASE64 } from "../../fixtures/identities"
 
 export const PDS = "https://pds.test"
@@ -36,6 +37,7 @@ export const seedCredential = async (
         dpopJwk: await generateEcJwk(),
         issuer: "https://bsky.social",
         tokenEndpoint: TOKEN_ENDPOINT,
+        revocationEndpoint: "https://bsky.social/oauth/revoke",
     }
     await saveCredential(
         env.DB,
@@ -46,6 +48,52 @@ export const seedCredential = async (
             authorized: true,
         },
     )
+}
+
+/** 待機中の旧方式の予約の行を入れる。製品は旧方式の予約を作らないため、テストだけが持つ */
+export const insertSchedule = async (
+    db: D1Database,
+    s: {
+        id: string
+        did: string
+        runAt: number
+        payload: string
+        imageKeys: string[]
+        now: number
+    },
+): Promise<void> => {
+    await db
+        .prepare(
+            `INSERT INTO scheduled_posts
+               (id, did, run_at, status, payload, image_keys, updated_at)
+             VALUES (?, ?, ?, 'pending', ?, ?, ?)`,
+        )
+        .bind(
+            s.id,
+            s.did,
+            s.runAt,
+            s.payload,
+            JSON.stringify(s.imageKeys),
+            s.now,
+        )
+        .run()
+}
+
+/** 旧方式の予約の画像を R2 に置き、キーを番号の順に返す */
+export const putImages = async (
+    did: string,
+    id: string,
+    images: { bytes: ArrayBuffer; mime: string }[],
+): Promise<string[]> => {
+    const keys: string[] = []
+    for (const [index, { bytes, mime }] of images.entries()) {
+        const key = `schedules/${did}/${id}/gen1/${index}`
+        await env.SCHEDULE_IMAGES.put(key, bytes, {
+            httpMetadata: { contentType: mime },
+        })
+        keys.push(key)
+    }
+    return keys
 }
 
 /** 実行中の行（claim 済み）を一件作る。runAt は現在時刻以前にする */

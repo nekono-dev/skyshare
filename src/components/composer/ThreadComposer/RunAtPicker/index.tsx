@@ -9,11 +9,10 @@ import { useEffect, useState } from "react"
 import Overlay from "@/components/common/dialog/Overlay"
 import calendarIcon from "@/images/calendar.svg"
 import calendarWhiteIcon from "@/images/calendar-white.svg"
-import { useLocale, useT } from "@/components/i18n/useTranslation"
+import { useT } from "@/components/i18n/useTranslation"
 import {
   checkRunAt,
   defaultRunAt,
-  formatExpiryDate,
   fromLocalInputValue,
   toLocalInputValue,
   type RunAtLimits,
@@ -35,8 +34,6 @@ type Props = {
   onUnavailable?: () => void
   /** 待機中の予約の枠。取得前・取得の失敗は null（枠の表示を出さない） */
   slots?: ScheduleSlots | null
-  /** 許可の有効期限の目安。予約の登録で延長される有効期限の日付を表示する */
-  expiresAt?: Date | null
   onChange: (next: Date | null) => void
   /** 開く操作を外から行うための状態（フォーム内の実行日時の行から開く） */
   open?: boolean
@@ -50,13 +47,11 @@ export const Component = ({
   disabledReason,
   onUnavailable,
   slots = null,
-  expiresAt = null,
   onChange,
   open: openProp,
   onOpenChange,
 }: Props) => {
   const { t } = useT()
-  const locale = useLocale()
   const [openState, setOpenState] = useState(false)
   const open = openProp ?? openState
   const setOpen = (next: boolean) => {
@@ -188,13 +183,6 @@ export const Component = ({
           {rangeMessage && (
             <div className={styles.error} role="alert">
               {rangeMessage}
-            </div>
-          )}
-          {expiresAt && (
-            <div className={styles.expiry} data-testid="schedule-expiry">
-              {t("schedule.picker.expiresAt", {
-                date: formatExpiryDate(expiresAt, locale),
-              })}
             </div>
           )}
           <div className={styles.actions}>

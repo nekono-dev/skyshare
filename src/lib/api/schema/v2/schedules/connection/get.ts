@@ -7,14 +7,16 @@ import { z } from "zod/v4"
 import type { ZodOpenApiOperationObject } from "zod-openapi"
 import * as Common from "@/lib/api/schema/common"
 
+export const ConnectionStateSchema = z.enum([
+    "ready",
+    "permissionRequired",
+    "signupRequired",
+    "unavailable",
+])
+
 export const ResponseBody200Schema = z
     .object({
-        state: z.enum([
-            "ready",
-            "permissionRequired",
-            "signupRequired",
-            "unavailable",
-        ]),
+        state: ConnectionStateSchema,
         code: z.string().optional(),
         limits: z
             .object({

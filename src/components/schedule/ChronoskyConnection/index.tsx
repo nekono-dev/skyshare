@@ -12,7 +12,7 @@ import {
 import type { GetScheduleConnection200 } from "@/client/openapi/model"
 import { renderSlots } from "@/components/i18n/renderSlots"
 import { useT } from "@/components/i18n/useTranslation"
-import { SCHEDULE_CREDENTIAL_EVENT } from "@/components/schedule/ScheduleSetting/useScheduleAvailability"
+import { SCHEDULE_CHANGE_EVENT } from "@/components/schedule/ScheduleSetting/useScheduleAvailability"
 import { CHRONOSKY_URL } from "@/lib/chronosky/service"
 import { isGuestModeRequested } from "@/lib/guestMode"
 import type { PlainMessageKey } from "@/lib/i18n/translate"
@@ -56,10 +56,10 @@ export const Component = ({
     if (guestMode) return
     void load()
     const reload = () => void load()
-    window.addEventListener(SCHEDULE_CREDENTIAL_EVENT, reload)
+    window.addEventListener(SCHEDULE_CHANGE_EVENT, reload)
     return () => {
       requestRef.current += 1
-      window.removeEventListener(SCHEDULE_CREDENTIAL_EVENT, reload)
+      window.removeEventListener(SCHEDULE_CHANGE_EVENT, reload)
     }
   }, [guestMode, load])
 

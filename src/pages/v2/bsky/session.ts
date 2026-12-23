@@ -4,7 +4,6 @@
  * - セッショントークンは HttpOnly cookie の中だけに置き、レスポンス JSON には含めない（クライアント JS から読めないようにするため）。
  * - 全レスポンスに `Cache-Control: no-store` を付ける。GET の URL はクエリが無く常に同一で、ログイン前の 401 や空一覧がキャッシュされると、ログイン直後も古い応答が返り続けるため。
  */
-import { makeScheduleHintClearCookie } from "@/lib/schedule/availabilityHint"
 import type { APIRoute } from "astro"
 
 import { createAtpAgent } from "@/lib/atproto/agentFactory"
@@ -193,8 +192,6 @@ export const POST: APIRoute = async ({ request }: { request: Request }) => {
         for (const cookie of makeAccountsSetCookies(pool)) {
             headers.append("set-cookie", cookie)
         }
-        // アクティブなアカウントが変わるため、予約投稿の登録状態のヒント cookie を失効させる
-        headers.append("set-cookie", makeScheduleHintClearCookie())
         headers.set("Cache-Control", "no-store")
 
         return new Response(undefined, { status: 200, headers })
@@ -269,8 +266,6 @@ export const PUT: APIRoute = async ({ request }: { request: Request }) => {
         for (const cookie of makeAccountsSetCookies(nextPool)) {
             headers.append("set-cookie", cookie)
         }
-        // アクティブなアカウントが変わるため、予約投稿の登録状態のヒント cookie を失効させる
-        headers.append("set-cookie", makeScheduleHintClearCookie())
         headers.set("Cache-Control", "no-store")
 
         return new Response(undefined, { status: 200, headers })

@@ -9,12 +9,7 @@ export type FailureStatus = 400 | 401 | 404 | 409 | 429 | 500 | 503
  * 判断の結果。
  *
  * - 成功: `{ ok: true; value }`
- * - 失敗: `{ ok: false; status; code? }`。`code` は競合の識別子（現行の応答の `error` に入る値）。
+ * - 失敗: `{ ok: false; status }`
  */
 export type Outcome<T> =
-    | { ok: true; value: T }
-    | {
-          ok: false
-          status: FailureStatus
-          code?: "ScheduleCredentialRequired" | "ScheduleRunning"
-      }
+    { ok: true; value: T } | { ok: false; status: FailureStatus }

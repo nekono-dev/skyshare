@@ -53,9 +53,3 @@
 :local(.slot)[data-state="next"] {
   background: color-mix(in srgb, var(--color-bluesky) 40%, transparent);
 }
-
-/* 許可の有効期限の目安。予約の操作の補足として控えめに示す */
-:local(.expiry) {
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-}

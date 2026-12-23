@@ -2,6 +2,7 @@
  * PUT /v2/schedules/{id}/ — 自分の待機中の予約を、実行時刻・内容・画像ごと置き換える。
  *
  * 入力は予約の作成（POST /v2/schedules/）と同じスキーマを使う。
+ * 元の予約を取り消して作り直すため、応答の `id` は変わる。旧方式の予約は編集できない（404）。
  */
 import { z } from "zod/v4"
 import type { ZodOpenApiOperationObject } from "zod-openapi"
@@ -33,6 +34,14 @@ export const operation: ZodOpenApiOperationObject = {
             description: "Success",
             content: { "application/json": { schema: ResponseBody200Schema } },
         },
-        ...Common.errorResponses(["400", "401", "404", "409", "500"]),
+        ...Common.errorResponses([
+            "400",
+            "401",
+            "404",
+            "409",
+            "429",
+            "500",
+            "503",
+        ]),
     },
 }

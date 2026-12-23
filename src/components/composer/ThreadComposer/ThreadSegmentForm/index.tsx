@@ -78,6 +78,8 @@ type Props = {
   runAtPicker?: React.ReactNode
   /** 予約の実行日時が設定されているか。設定中は動画を添付できない */
   scheduled?: boolean
+  /** スレッド全体で共用する返信と引用の制限。渡すと、この投稿では変更できない */
+  sharedPostGate?: SegmentState["postGate"] | null
   onRemove: () => void
   onChange: (next: SegmentState) => void
   onRequestSubmit: () => void
@@ -199,6 +201,7 @@ const Component: React.FC<Props> = ({
   onAddSegment,
   runAtPicker,
   scheduled = false,
+  sharedPostGate = null,
   onRemove,
   onChange,
   onRequestSubmit,
@@ -226,6 +229,7 @@ const Component: React.FC<Props> = ({
     },
     t("post.composer.counterLabel.taittsuu"),
   )
+  const postGate = sharedPostGate ?? segment.postGate
   const [postGateDialogOpen, setPostGateDialogOpen] = useState(false)
   const [isDraggingMedia, setIsDraggingMedia] = useState(false)
   const imagePickerRef = useRef<ImagePickerHandle>(null)
@@ -479,16 +483,19 @@ const Component: React.FC<Props> = ({
           >
             <button
               type="button"
-              className={`${ui["base-button"]} ${ui["text-button"]} ${ui["gray-button"]} ${!isDefaultPostGateValue(segment.postGate) ? styles["gate-button-active"] : ""}`}
-              disabled={disabled}
+              className={`${ui["base-button"]} ${ui["text-button"]} ${ui["gray-button"]} ${!isDefaultPostGateValue(postGate) ? styles["gate-button-active"] : ""}`}
+              disabled={disabled || sharedPostGate !== null}
+              title={
+                sharedPostGate !== null ? t("schedule.sharedGate") : undefined
+              }
               aria-label={
-                isDefaultPostGateValue(segment.postGate)
+                isDefaultPostGateValue(postGate)
                   ? t("post.segment.gateOpen")
                   : t("post.segment.gateRestricted")
               }
               onClick={() => setPostGateDialogOpen(true)}
             >
-              {isDefaultPostGateValue(segment.postGate)
+              {isDefaultPostGateValue(postGate)
                 ? t("post.segment.gateOpen")
                 : t("post.segment.gateRestricted")}
             </button>

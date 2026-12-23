@@ -2,13 +2,14 @@
  * 予約一覧の待機中・失敗の行のサムネイル表示を検証する。
  */
 // @vitest-environment happy-dom
-import { render } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const listSchedules = vi.fn()
+const deleteSchedule = vi.fn()
 vi.mock("@/client/openapi/client", () => ({
   listSchedules: (...args: unknown[]) => listSchedules(...args),
-  deleteSchedule: vi.fn(),
+  deleteSchedule: (...args: unknown[]) => deleteSchedule(...args),
 }))
 
 import ScheduleList from "@/components/composer/ThreadComposer/ScheduleList"
@@ -21,50 +22,56 @@ describe("ScheduleList thumbnails", () => {
         items: [
           {
             id: "pending-image",
+            source: "chronosky",
             runAt: "2026-11-15T10:00:00.000Z",
             status: "pending",
             postCount: 1,
             preview: "本文",
             lastError: null,
-            thumbnailIndex: 2,
+            thumbnailUrl: "/v2/schedules/images/cid-a/",
           },
           {
             id: "pending-empty",
+            source: "chronosky",
             runAt: "2026-11-15T11:00:00.000Z",
             status: "pending",
             postCount: 1,
             preview: "画像なし",
             lastError: null,
-            thumbnailIndex: null,
+            thumbnailUrl: null,
           },
           {
             id: "failed-image",
+            source: "legacy",
             runAt: "2026-11-14T10:00:00.000Z",
             status: "failed",
             postCount: 1,
             preview: "失敗",
             lastError: "unknown",
-            thumbnailIndex: 5,
+            thumbnailUrl: "/v2/schedules/failed-image/images/5/",
           },
           {
             id: "running-image",
+            source: "chronosky",
             runAt: "2026-11-14T10:30:00.000Z",
             status: "running",
             postCount: 1,
             preview: "実行中",
             lastError: null,
-            thumbnailIndex: 7,
+            thumbnailUrl: null,
           },
           {
             id: "failed-empty",
+            source: "legacy",
             runAt: "2026-11-14T09:00:00.000Z",
             status: "failed",
             postCount: 1,
             preview: "失敗・画像なし",
             lastError: "unknown",
-            thumbnailIndex: null,
+            thumbnailUrl: null,
           },
         ],
+        connection: "ready",
       },
     })
   })
@@ -80,8 +87,8 @@ describe("ScheduleList thumbnails", () => {
       image.getAttribute("alt"),
     ])
     expect(sources).toEqual([
-      ["pending", "/v2/schedules/pending-image/images/2", ""],
-      ["failed", "/v2/schedules/failed-image/images/5", ""],
+      ["pending", "/v2/schedules/images/cid-a/", ""],
+      ["failed", "/v2/schedules/failed-image/images/5/", ""],
     ])
   })
 
@@ -109,5 +116,102 @@ describe("ScheduleList thumbnails", () => {
     for (const row of container.querySelectorAll('li[data-status="failed"]')) {
       expect(row.querySelector("strong")).not.toBeNull()
     }
+  })
+})
+
+describe("ScheduleList sources", () => {
+  const item = (id: string, source: string, status: string, extra = {}) => ({
+    id,
+    source,
+    status,
+    runAt: "2026-11-15T10:00:00.000Z",
+    postCount: 1,
+    preview: id,
+    lastError: null,
+    thumbnailUrl: null,
+    ...extra,
+  })
+  const respond = (items: unknown[], connection: string | null) =>
+    listSchedules.mockResolvedValue({
+      status: 200,
+      data: { items, connection },
+    })
+  const rowOf = (container: HTMLElement, text: string) =>
+    waitFor(() => {
+      const row = [...container.querySelectorAll("li")].find(li =>
+        li.textContent?.includes(text),
+      )
+      expect(row).toBeDefined()
+      return row as HTMLElement
+    })
+
+  beforeEach(() => vi.clearAllMocks())
+  afterEach(cleanup)
+
+  it("opens a Chronosky schedule for editing, and offers only cancellation for a legacy one", async () => {
+    respond(
+      [
+        item("post_new", "chronosky", "pending"),
+        item("old-id", "legacy", "pending"),
+      ],
+      "ready",
+    )
+    deleteSchedule.mockResolvedValue({ status: 200, data: {} })
+    const onSelect = vi.fn()
+    const { container, getByRole, queryByText } = render(
+      <ScheduleList active onSelect={onSelect} />,
+    )
+    const modern = await rowOf(container, "post_new")
+    fireEvent.click(modern.querySelector("button")!)
+    expect(onSelect).toHaveBeenCalledWith("post_new")
+
+    const legacy = await rowOf(container, "old-id")
+    fireEvent.click(legacy.querySelector("button")!)
+    expect(onSelect).toHaveBeenCalledTimes(1)
+    const dialog = getByRole("dialog")
+    const confirm = [...dialog.querySelectorAll("button")].at(-1)!
+    fireEvent.click(confirm)
+    await waitFor(() => expect(deleteSchedule).toHaveBeenCalledWith("old-id"))
+    await waitFor(() => expect(queryByText("old-id")).toBeNull())
+  })
+
+  it("does not offer deletion for a failed Chronosky schedule, which its API cannot delete", async () => {
+    respond(
+      [
+        item("post_failed", "chronosky", "failed", {
+          lastError: "ChronoskyFailed",
+        }),
+      ],
+      "ready",
+    )
+    const { container } = render(<ScheduleList active onSelect={() => {}} />)
+    const row = await rowOf(container, "post_failed")
+    expect(row.querySelectorAll("button")).toHaveLength(1)
+    expect(row.querySelector("a")?.getAttribute("href")).toBe(
+      "https://chronosky.app/",
+    )
+  })
+
+  it("shows the legacy schedules with a warning when Chronosky cannot be read", async () => {
+    respond([item("old-id", "legacy", "pending")], "unavailable")
+    const { container } = render(<ScheduleList active onSelect={() => {}} />)
+    await rowOf(container, "old-id")
+    const alerts = [...container.querySelectorAll('[role="alert"]')]
+    expect(alerts.some(alert => alert.textContent !== "")).toBe(true)
+  })
+
+  it("asks only for the legacy schedules when scheduling is turned off", async () => {
+    respond([], null)
+    render(
+      <ScheduleList
+        active
+        legacyOnly
+        onSelect={() => {}}
+        onOpenSettings={() => {}}
+      />,
+    )
+    await waitFor(() =>
+      expect(listSchedules).toHaveBeenCalledWith({ source: "legacy" }),
+    )
   })
 })

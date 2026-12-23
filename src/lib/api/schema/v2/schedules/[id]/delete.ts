@@ -16,6 +16,14 @@ export const operation: ZodOpenApiOperationObject = {
     requestParams: { path: PathParamsSchema },
     responses: {
         "200": { description: "Success" },
-        ...Common.errorResponses(["401", "404", "409", "500"]),
+        ...Common.errorResponses([
+            "400",
+            "401",
+            "404",
+            "409",
+            "429",
+            "500",
+            "503",
+        ]),
     },
 }

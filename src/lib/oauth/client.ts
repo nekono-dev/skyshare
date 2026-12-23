@@ -38,7 +38,8 @@ export const SESSION_SCOPE = "atproto transition:generic"
 export const SESSION_WITH_CHRONOSKY_SCOPE = `${SESSION_SCOPE} ${CHRONOSKY_SCOPE}`
 
 /**
- * 予約投稿で要求する権限。予約の実行に必要な、投稿・返信と引用の制限・entry のレコードの作成と上書きと、
+ * 旧方式の予約のために得た許可の権限。新しくは要求しないが、残っている許可の更新が断られないよう、
+ * 旧方式を撤去するまでクライアントの権限に載せる。予約の実行に必要な、投稿・返信と引用の制限・entry のレコードの作成と上書きと、
  * 画像のアップロードに限る。
  */
 export const SCHEDULE_SCOPE = [

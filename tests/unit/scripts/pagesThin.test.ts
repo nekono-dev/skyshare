@@ -9,28 +9,28 @@ import { describe, expect, it } from "vitest"
 
 const repoRoot = path.resolve(__dirname, "../../..")
 
-/** 検査対象の薄い入口（6 ファイル）。リポジトリルートからの相対パス。 */
+/** 検査対象の薄い入口。リポジトリルートからの相対パス。 */
 const THIN_ENTRY_FILES = [
     "src/pages/v2/entry.ts",
     "src/pages/v2/schedules.ts",
     "src/pages/v2/schedules/[id].ts",
-    "src/pages/v2/schedules/credential.ts",
+    "src/pages/v2/schedules/connection.ts",
+    "src/pages/v2/schedules/images/[cid].ts",
     "src/pages/v2/schedules/[id]/images/[index].ts",
     "src/pages/v2/feedback.ts",
 ] as const
 
 /** 禁止する import 先（完全一致）。 */
 const FORBIDDEN_MODULES = [
-    "@/lib/schedule/env",
+    "@/lib/schedule/legacy/env",
     "@/lib/feedback/env",
-    "@/lib/schedule/store",
-    "@/lib/schedule/imageStaging",
-    "@/lib/schedule/stageSchedule",
+    "@/lib/schedule/legacy/store",
+    "@/lib/schedule/legacy/imageStaging",
     "cloudflare:workers",
 ] as const
 
 /** 禁止する import 先の接頭辞（この配下のすべて）。 */
-const FORBIDDEN_MODULE_PREFIXES = ["@/lib/schedule/oauth/"] as const
+const FORBIDDEN_MODULE_PREFIXES = ["@/lib/schedule/legacy/oauth/"] as const
 
 /** 禁止する識別子（コード中に現れてはならない語）。 */
 const FORBIDDEN_IDENTIFIERS = [
@@ -132,7 +132,7 @@ describe("Selected API entry points follow the thin entry point rules", () => {
     )
 
     it.each(THIN_ENTRY_FILES)(
-        "%s does not import forbidden modules (env, store, imageStaging, stageSchedule, oauth, cloudflare:workers)",
+        "%s does not import forbidden modules (env, store, imageStaging, oauth, cloudflare:workers)",
         relativePath => {
             const source = readFileSync(
                 path.join(repoRoot, relativePath),
@@ -164,7 +164,7 @@ describe("Selected API entry points follow the thin entry point rules", () => {
     describe("Violation detection examples", () => {
         it("reports env.DB references and forbidden imports in source text", () => {
             const fixture = [
-                'import { getScheduleStore } from "@/lib/schedule/store"',
+                'import { getScheduleStore } from "@/lib/schedule/legacy/store"',
                 "export const POST = async ({ locals }) => {",
                 "    const db = env.DB",
                 "    return new Response(String(db))",
@@ -173,19 +173,19 @@ describe("Selected API entry points follow the thin entry point rules", () => {
             const violations = findViolations(fixture)
             expect(violations).toContain("バインディングの参照: env.D")
             expect(violations).toContain(
-                "禁止した import: @/lib/schedule/store",
+                "禁止した import: @/lib/schedule/legacy/store",
             )
         })
 
         it("reports oauth imports, cloudflare:workers, and forbidden identifiers", () => {
             const fixture = [
-                'import { x } from "@/lib/schedule/oauth/session"',
+                'import { x } from "@/lib/schedule/legacy/oauth/session"',
                 'import { env } from "cloudflare:workers"',
                 "const key = getScheduleEnv().SCHEDULE_ENC_KEY",
             ].join("\n")
             const violations = findViolations(fixture)
             expect(violations).toContain(
-                "禁止した import: @/lib/schedule/oauth/session",
+                "禁止した import: @/lib/schedule/legacy/oauth/session",
             )
             expect(violations).toContain("禁止した import: cloudflare:workers")
             expect(violations).toContain("禁止した識別子: getScheduleEnv")
@@ -195,7 +195,7 @@ describe("Selected API entry points follow the thin entry point rules", () => {
         it("ignores terms that appear only in comments", () => {
             const fixture = [
                 "// env.DB と SCHEDULE_IMAGES はここでは使わない",
-                "/* import from '@/lib/schedule/store' は禁止 */",
+                "/* import from '@/lib/schedule/legacy/store' は禁止 */",
                 'import { errorResponseFromStatus } from "@/util/http"',
             ].join("\n")
             expect(findViolations(fixture)).toEqual([])

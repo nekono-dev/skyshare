@@ -56,7 +56,8 @@ type Props = Pick<
     entryFormId: string
     draftTab: "drafts" | "schedules"
     setDraftTab: Dispatch<SetStateAction<"drafts" | "schedules">>
-    scheduleRegistered: boolean | null
+    scheduleEnabled: boolean
+    scheduleNeedsSetup: boolean
     applyScheduleToForm: (id: string) => Promise<void>
     handleCancelScheduleAndClose: () => Promise<void>
     shareRequest: IntentShareRequest | null
@@ -94,7 +95,8 @@ const ComposerDialogs = (props: Props) => {
     entryFormId,
     draftTab,
     setDraftTab,
-    scheduleRegistered,
+    scheduleEnabled,
+    scheduleNeedsSetup,
     applyScheduleToForm,
     handleCancelScheduleAndClose,
     shareRequest,
@@ -169,9 +171,10 @@ const ComposerDialogs = (props: Props) => {
           >
             <ScheduleList
               active={draftModalOpen && draftTab === "schedules"}
+              legacyOnly={!scheduleEnabled}
               onSelect={id => void applyScheduleToForm(id)}
               onOpenSettings={
-                scheduleRegistered === false
+                scheduleNeedsSetup
                   ? () => {
                       setDraftModalOpen(false)
                       requestNavigation("/settings/")
