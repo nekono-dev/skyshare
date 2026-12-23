@@ -7,7 +7,7 @@
 import type { ResponseBody200Type as ScheduleDetail } from "@/lib/api/schema/v2/schedules/[id]/get"
 import type { ScheduleListItemType } from "@/lib/api/schema/v2/schedules/get"
 import { callChronosky, type ChronoskyAgent } from "@/lib/chronosky/client"
-import { CHRONOSKY_IMAGE_BASE } from "@/lib/chronosky/service"
+import { CHRONOSKY_IMAGE_ORIGIN } from "@/lib/chronosky/service"
 import type {
     ChronoskyBlob,
     ChronoskyPost,
@@ -150,6 +150,7 @@ export const listChronoskySchedules = async (
  */
 export const getChronoskySchedule = async (
     agent: ChronoskyAgent,
+    did: string,
     id: string,
 ): Promise<ScheduleOutcome<ScheduleDetail>> => {
     for (const status of ["PENDING", "FAILED", "EXECUTING"] as const) {
@@ -161,7 +162,7 @@ export const getChronoskySchedule = async (
         if (state !== "pending" && state !== "failed") {
             return failureOf("PostNotPending")
         }
-        const detail = toScheduleDetail(post, state)
+        const detail = toScheduleDetail(post, state, did)
         return detail
             ? { ok: true, value: detail }
             : { ok: false, status: 409, code: "ScheduleUnsupportedContent" }
@@ -325,14 +326,27 @@ export const replaceChronoskySchedule = async (
         : { ok: false, status: 500, code: "ScheduleNotRecreated" }
 }
 
-/** 自分が予約に添付した画像を、Chronosky の配信元から取得する */
+/**
+ * 自分が予約に添付した画像を、Chronosky の配信元から取得する。
+ *
+ * ほかのサイトやほかのアカウントの画像の中継に使われないよう、配信元と、パスに含まれるアカウントを確かめる。
+ */
 export const fetchChronoskyImage = async (
     did: string,
-    cid: string,
+    url: string,
     fetchImpl: typeof fetch = fetch,
 ): Promise<ScheduleOutcome<Response>> => {
+    const { origin, pathname } = new URL(url)
+    if (
+        origin !== CHRONOSKY_IMAGE_ORIGIN ||
+        !pathname.split("/").includes(did)
+    ) {
+        return { ok: false, status: 400 }
+    }
     try {
-        const res = await fetchImpl(`${CHRONOSKY_IMAGE_BASE}/${did}/${cid}`)
+        const res = await fetchImpl(`${origin}${pathname}`, {
+            redirect: "manual",
+        })
         const type = res.headers.get("content-type") ?? ""
         if (res.ok && type.startsWith("image/")) return { ok: true, value: res }
         return { ok: false, status: res.status === 404 ? 404 : 503 }

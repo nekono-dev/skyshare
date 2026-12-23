@@ -33,7 +33,7 @@ import { operation as schedulesDeleteById } from "./v2/schedules/[id]/delete"
 import { operation as schedulesGetById } from "./v2/schedules/[id]/get"
 import { operation as schedulesPutById } from "./v2/schedules/[id]/put"
 import { operation as scheduleImageGet } from "./v2/schedules/[id]/images/[index]/get"
-import { operation as chronoskyImageGet } from "./v2/schedules/images/[cid]/get"
+import { operation as chronoskyImageGet } from "./v2/schedules/images/get"
 import { operation as scheduleConnectionGet } from "./v2/schedules/connection/get"
 import { operation as bskyImagesGet } from "./v2/bsky/images/get"
 import { operation as bskyVideoUploadTokenPost } from "./v2/bsky/video/upload-token/post"
@@ -72,7 +72,7 @@ export const paths: ZodOpenApiPathsObject = {
         delete: schedulesDeleteById,
     },
     "/v2/schedules/{id}/images/{index}/": { get: scheduleImageGet },
-    "/v2/schedules/images/{cid}/": { get: chronoskyImageGet },
+    "/v2/schedules/images/": { get: chronoskyImageGet },
     "/v2/schedules/connection/": { get: scheduleConnectionGet },
     "/v2/bsky/images/": { get: bskyImagesGet },
     "/v2/bsky/video/upload-token/": { post: bskyVideoUploadTokenPost },

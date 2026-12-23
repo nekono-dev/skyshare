@@ -8,6 +8,7 @@ import {
     toScheduleDetail,
 } from "@/lib/schedule/chronoskyPost"
 import type { ChronoskyBlob, ChronoskyPost } from "@/lib/chronosky/types"
+import { TEST_DID } from "../../../fixtures/identities"
 
 const blob = (link: string): ChronoskyBlob => ({
     $type: "blob",
@@ -15,6 +16,8 @@ const blob = (link: string): ChronoskyBlob => ({
     mimeType: "image/png",
     size: 4,
 })
+const proxied = (url: string) =>
+    `/v2/schedules/images/?url=${encodeURIComponent(url)}`
 const RUN_AT = "2026-12-01T00:00:00.000Z"
 const post = (extra: Partial<ChronoskyPost> = {}): ChronoskyPost => ({
     id: "post_1",
@@ -26,7 +29,6 @@ const post = (extra: Partial<ChronoskyPost> = {}): ChronoskyPost => ({
 const imageEmbed = (...cids: string[]): ChronoskyPost["embed"] => ({
     $type: "app.chronosky.schedule.listPosts#imageView",
     images: cids.map(cid => ({
-        cid,
         alt: `${cid} の説明`,
         thumb: `https://cdn.test/${cid}`,
         fullsize: `https://cdn.test/${cid}`,
@@ -148,12 +150,12 @@ describe("toChronoskyGate", () => {
             threadgateRules,
             postgateDisableEmbedding: disableQuotePosts,
         })
-        expect(toScheduleDetail(stored, "pending")?.posts[0]?.gate).toEqual(
-            gate,
-        )
         expect(
-            toScheduleDetail(post({ threadgateRules: [] }), "pending")?.posts[0]
-                ?.gate?.replyAudience,
+            toScheduleDetail(stored, "pending", TEST_DID)?.posts[0]?.gate,
+        ).toEqual(gate)
+        expect(
+            toScheduleDetail(post({ threadgateRules: [] }), "pending", TEST_DID)
+                ?.posts[0]?.gate?.replyAudience,
         ).toBe("nobody")
     })
 })
@@ -225,6 +227,7 @@ describe("toScheduleDetail", () => {
                 ],
             }),
             "failed",
+            TEST_DID,
         )
         expect(detail).toEqual({
             id: "post_1",
@@ -233,9 +236,11 @@ describe("toScheduleDetail", () => {
             runAt: RUN_AT,
             reply,
             imageUrls: [
-                "/v2/schedules/images/a/",
-                "/v2/schedules/images/b/",
-                "/v2/schedules/images/card/",
+                proxied("https://cdn.test/a"),
+                proxied("https://cdn.test/b"),
+                proxied(
+                    `https://cdn.chronosky.app/temp/uploads/${TEST_DID}/card`,
+                ),
             ],
             posts: [
                 {
@@ -263,7 +268,7 @@ describe("toScheduleDetail", () => {
 
     it("treats an emptied image list as no image", () => {
         expect(
-            toScheduleDetail(post({ embed: imageEmbed() }), "pending")
+            toScheduleDetail(post({ embed: imageEmbed() }), "pending", TEST_DID)
                 ?.posts[0],
         ).toEqual({ text: "本文", gate: GATE })
     })
@@ -292,21 +297,18 @@ describe("toScheduleDetail", () => {
                 },
             },
         ],
-        [
-            "an image that cannot be fetched",
-            {
-                embed: {
-                    $type: "app.chronosky.schedule.listPosts#imageView",
-                    images: [{ alt: "", thumb: "t", fullsize: "f" }],
-                },
-            },
-        ],
     ])(
         "returns null for %s, because saving the form would lose it",
         (_label, extra) => {
-            expect(toScheduleDetail(post(extra), "pending")).toBeNull()
             expect(
-                toScheduleDetail(post({ children: [post(extra)] }), "pending"),
+                toScheduleDetail(post(extra), "pending", TEST_DID),
+            ).toBeNull()
+            expect(
+                toScheduleDetail(
+                    post({ children: [post(extra)] }),
+                    "pending",
+                    TEST_DID,
+                ),
             ).toBeNull()
         },
     )

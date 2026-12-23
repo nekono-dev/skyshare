@@ -7,6 +7,7 @@ import {
     buildThreadgateRecord,
     type PostGateValue,
 } from "@/lib/atproto/gate"
+import { CHRONOSKY_IMAGE_ORIGIN } from "@/lib/chronosky/service"
 import type {
     ChronoskyBlob,
     ChronoskyPost,
@@ -138,16 +139,20 @@ export const toListItem = (
 /**
  * 予約の内容を、フォームへ書き戻せる形にする。
  *
+ * Input: `did`（予約の持ち主。リンクカードの画像の URL を作るのに使う）
  * Output: フォームで表せない内容（引用・動画・画像のないリンクカード・複数のラベル）を含むときは null。
  * そのまま書き戻すと、保存したときに内容が失われるため。
  */
 export const toScheduleDetail = (
     post: ChronoskyPost,
     status: "pending" | "failed",
+    did: string,
 ): ScheduleDetail | null => {
     const imageUrls: string[] = []
-    const addImage = (cid: string): number =>
-        imageUrls.push(`/v2/schedules/images/${cid}/`) - 1
+    const addImage = (url: string): number =>
+        imageUrls.push(
+            `/v2/schedules/images/?${new URLSearchParams({ url })}`,
+        ) - 1
     const gate = toGate(post)
     const posts: ScheduleDetail["posts"] = []
     for (const item of threadOf(post)) {
@@ -162,16 +167,18 @@ export const toScheduleDetail = (
         }
         if (embed?.$type === IMAGE_VIEW) {
             const images = embed.images ?? []
-            if (images.some(image => !image.cid)) return null
             // 画像をすべて外した予約では、空の配列が返る
             if (images.length > 0) {
-                result.images = images.map(image => addImage(image.cid!))
+                result.images = images.map(image => addImage(image.fullsize))
                 result.imagesMeta = images.map(image => ({ alt: image.alt }))
             }
         } else if (embed?.external?.thumb) {
             const { uri, title, description, thumb } = embed.external
             result.ogMeta = { url: uri, title, description }
-            result.ogImage = addImage(thumb.ref.$link)
+            // リンクカードの画像は URL が返らず、送信時の置き場所に残る
+            result.ogImage = addImage(
+                `${CHRONOSKY_IMAGE_ORIGIN}/temp/uploads/${did}/${thumb.ref.$link}`,
+            )
         } else if (embed) {
             return null
         }

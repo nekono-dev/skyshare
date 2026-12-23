@@ -8,8 +8,8 @@
 /** 利用者が登録とスケジューラの認可を行うページ */
 export const CHRONOSKY_URL = "https://chronosky.app/"
 
-/** 予約した画像の配信元。この下の `{did}/{cid}` で、認証なしで取得できる */
-export const CHRONOSKY_IMAGE_BASE = "https://cdn.chronosky.app/temp/uploads"
+/** 予約した画像の配信元。認証なしで取得できる */
+export const CHRONOSKY_IMAGE_ORIGIN = "https://cdn.chronosky.app"
 
 /** PDS に転送先を伝えるヘッダーの値 */
 export const CHRONOSKY_PROXY = "did:web:api.chronosky.app#scheduler_api"

@@ -28,7 +28,7 @@ describe("ScheduleList thumbnails", () => {
             postCount: 1,
             preview: "本文",
             lastError: null,
-            thumbnailUrl: "/v2/schedules/images/cid-a/",
+            thumbnailUrl: "https://cdn.chronosky.app/usercontent/a",
           },
           {
             id: "pending-empty",
@@ -87,7 +87,7 @@ describe("ScheduleList thumbnails", () => {
       image.getAttribute("alt"),
     ])
     expect(sources).toEqual([
-      ["pending", "/v2/schedules/images/cid-a/", ""],
+      ["pending", "https://cdn.chronosky.app/usercontent/a", ""],
       ["failed", "/v2/schedules/failed-image/images/5/", ""],
     ])
   })

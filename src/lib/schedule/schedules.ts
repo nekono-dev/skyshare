@@ -48,7 +48,7 @@ export const getScheduleDetail = (
 ): Promise<ScheduleOutcome<ScheduleDetail>> =>
     isLegacyScheduleId(id)
         ? getLegacySchedule(did, id)
-        : getChronoskySchedule(agent, id)
+        : getChronoskySchedule(agent, did, id)
 
 export const cancelSchedule = (
     { agent, did }: Account,

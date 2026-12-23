@@ -45,7 +45,7 @@ type EmbedInput = {
 }
 
 /** 送った画像の埋め込みは、配信元の URL を持つ形で返る。リンクカードは送った形のまま返る */
-const viewOf = (embed: EmbedInput | undefined) => {
+const viewOf = (embed: EmbedInput | undefined, id: string) => {
     const images = embed?.images ?? embed?.items
     if (!images) return embed
     return {
@@ -53,8 +53,8 @@ const viewOf = (embed: EmbedInput | undefined) => {
         images: images.map(({ alt, image }) => ({
             alt,
             cid: image.ref.$link,
-            thumb: `https://cdn.chronosky.app/temp/uploads/did/${image.ref.$link}`,
-            fullsize: `https://cdn.chronosky.app/temp/uploads/did/${image.ref.$link}`,
+            thumb: `https://cdn.chronosky.app/usercontent/did/${id}/${image.ref.$link}`,
+            fullsize: `https://cdn.chronosky.app/usercontent/did/${id}/${image.ref.$link}`,
         })),
     }
 }
@@ -140,14 +140,17 @@ export const replyChronosky = (
                 return { status: 400, body: { error: "SLOT_OCCUPIED_BY_POST" } }
             }
             const id = `post_${crypto.randomUUID()}`
-            const [root, ...children] = input.posts.map((post, index) => ({
-                ...post,
-                embed: viewOf(post.embed),
-                id: index === 0 ? id : `post_${crypto.randomUUID()}`,
-                scheduledAt: input.scheduledAt,
-                status: "PENDING",
-                threadPosition: index,
-            }))
+            const [root, ...children] = input.posts.map((post, index) => {
+                const own = index === 0 ? id : `post_${crypto.randomUUID()}`
+                return {
+                    ...post,
+                    embed: viewOf(post.embed, own),
+                    id: own,
+                    scheduledAt: input.scheduledAt,
+                    status: "PENDING",
+                    threadPosition: index,
+                }
+            })
             fake.posts.push({
                 ...root!,
                 ...(input.replyTo ? { replyTo: input.replyTo } : {}),

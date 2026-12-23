@@ -40,7 +40,6 @@ export type ChronoskyPost = {
             thumb: string
             fullsize: string
             alt: string
-            cid?: string
         }[]
         external?: {
             uri: string

@@ -117,7 +117,8 @@ describe("GET /v2/schedules/{id} (Chronosky)", () => {
                                 cid: FAKE_IMAGE_CID,
                                 alt: "猫",
                                 thumb: "t",
-                                fullsize: "f",
+                                fullsize:
+                                    "https://cdn.chronosky.app/usercontent/x",
                             },
                         ],
                     },
@@ -136,7 +137,9 @@ describe("GET /v2/schedules/{id} (Chronosky)", () => {
                 { text: "元の本文" },
                 { text: "2件目", images: [0], imagesMeta: [{ alt: "猫" }] },
             ],
-            imageUrls: [`/v2/schedules/images/${FAKE_IMAGE_CID}/`],
+            imageUrls: [
+                "/v2/schedules/images/?url=https%3A%2F%2Fcdn.chronosky.app%2Fusercontent%2Fx",
+            ],
         })
     })
 

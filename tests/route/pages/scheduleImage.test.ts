@@ -11,7 +11,7 @@ import {
     seedRunningSchedule,
 } from "../schedule/support"
 import { GET as GET_IMAGE } from "@/pages/v2/schedules/[id]/images/[index]"
-import { GET as GET_CHRONOSKY_IMAGE } from "@/pages/v2/schedules/images/[cid]"
+import { GET as GET_CHRONOSKY_IMAGE } from "@/pages/v2/schedules/images"
 
 /** 予約の行を 1 件入れる（待機中）。画像のキーは引数で与える */
 const seedPending = (id: string, imageKeys: string[] = []) =>
@@ -122,10 +122,13 @@ describe("GET /v2/schedules/{id}/images/{index}", () => {
     })
 })
 
-describe("GET /v2/schedules/images/{cid}", () => {
-    const get = (cid: string, opts: { session?: boolean } = {}) =>
+describe("GET /v2/schedules/images", () => {
+    const OWN = `https://cdn.chronosky.app/usercontent/${TEST_DID}/post_1/${FAKE_IMAGE_CID}`
+    const get = (image: string, opts: { session?: boolean } = {}) =>
         GET_CHRONOSKY_IMAGE({
-            params: { cid },
+            url: new URL(
+                `https://skyshare.test/v2/schedules/images/?${new URLSearchParams({ url: image })}`,
+            ),
             locals:
                 opts.session === false
                     ? {}
@@ -145,7 +148,7 @@ describe("GET /v2/schedules/images/{cid}", () => {
                 }),
         )
         vi.stubGlobal("fetch", fetchMock)
-        const res = await get(FAKE_IMAGE_CID)
+        const res = await get(OWN)
         expect(res.status).toBe(200)
         expect(res.headers.get("content-type")).toBe("image/png")
         expect(res.headers.get("cache-control")).toBe("no-store")
@@ -153,9 +156,7 @@ describe("GET /v2/schedules/images/{cid}", () => {
         expect(new Uint8Array(await res.arrayBuffer())).toEqual(
             new Uint8Array(IMAGE_0),
         )
-        expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
-            `https://cdn.chronosky.app/temp/uploads/${TEST_DID}/${FAKE_IMAGE_CID}`,
-        ])
+        expect(fetchMock.mock.calls.map(call => call[0])).toEqual([OWN])
     })
 
     it.each([
@@ -171,24 +172,35 @@ describe("GET /v2/schedules/images/{cid}", () => {
                     headers: { "content-type": type },
                 }),
         )
-        expect((await get(FAKE_IMAGE_CID)).status).toBe(expected)
+        expect((await get(OWN)).status).toBe(expected)
     })
 
     it("returns 503 when the CDN cannot be reached", async () => {
         vi.stubGlobal("fetch", async () => {
             throw new Error("network down")
         })
-        expect((await get(FAKE_IMAGE_CID)).status).toBe(503)
+        expect((await get(OWN)).status).toBe(503)
     })
 
-    it("rejects a value that is not a CID, so the path cannot point elsewhere", async () => {
+    it.each([
+        ["another site", `https://example.test/${TEST_DID}/a`],
+        [
+            "another account",
+            "https://cdn.chronosky.app/usercontent/did:plc:other/post_1/a",
+        ],
+        [
+            "a path that leaves the account's folder",
+            `https://cdn.chronosky.app/usercontent/${TEST_DID}/../did:plc:other/a`,
+        ],
+        ["a value that is not a URL", "usercontent/a"],
+    ])("rejects %s, without sending a request", async (_label, image) => {
         const fetchMock = vi.fn()
         vi.stubGlobal("fetch", fetchMock)
-        expect((await get("../../other/secret")).status).toBe(400)
+        expect((await get(image)).status).toBe(400)
         expect(fetchMock).not.toHaveBeenCalled()
     })
 
     it("returns 401 when there is no session", async () => {
-        expect((await get(FAKE_IMAGE_CID, { session: false })).status).toBe(401)
+        expect((await get(OWN, { session: false })).status).toBe(401)
     })
 })
