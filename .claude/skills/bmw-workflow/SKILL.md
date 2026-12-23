@@ -19,7 +19,7 @@ Command: `node .branch-manage-workflow/bmw.mjs` (no `bmw` on PATH). For this wor
 - Read and edit files by absolute paths under that path.
 - `cd <path> && git ...` and `git -C <path> ...` can be blocked.
 - Subagents do not keep `cd`: commit and finish yourself. Give subagents absolute worktree paths.
-- `node_modules` is not copied; install dependencies if needed.
+- `node_modules` and Python venvs are not copied. A new worktree runs the `setup` commands in `config.json`, so allow `start` a long timeout. On `warning: setup failed`, or with no `setup`, install dependencies yourself if needed.
 
 ## 2. Work
 Test and commit in the worktree. No child branches.

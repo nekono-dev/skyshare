@@ -7,8 +7,10 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   realpathSync,
+  statSync,
   writeFileSync,
 } from "node:fs"
 import path from "node:path"
@@ -17,6 +19,7 @@ import { denyMessage, judge } from "./guard.mjs"
 import {
   DEFAULT_MANUAL_FILE,
   DEFAULT_TEMPLATE,
+  SETUP_PRESETS,
   TEMPLATES,
   loadConfig,
   nestedNameRule,
@@ -48,6 +51,7 @@ const SCRIPTS = [
   "install.mjs",
   "config.mjs",
   "manual.mjs",
+  "target.mjs",
 ]
 
 // 設定は配備ディレクトリ（このスクリプトの隣）の config.json。不正なら理由を出して終了
@@ -74,6 +78,9 @@ const wtDirOf = branch =>
 
 // 元の作業コピーの Git 無視ファイルを worktree へコピーする（.env 等を使えるようにする）
 const SKIP = new Set([".worktree", "node_modules", ".git"]) // 再帰コピーや巨大ディレクトリを避ける
+// Python の仮想環境は、中のスクリプト（pip など）が作成場所の絶対パスを持つため、コピーすると元の環境を操作してしまう
+const skipCopy = p =>
+  SKIP.has(path.basename(p)) || existsSync(path.join(p, "pyvenv.cfg"))
 function copyIgnored(dest) {
   const root = gitRoot()
   const list = run(
@@ -86,18 +93,50 @@ function copyIgnored(dest) {
     .map(p => p.replace(/\/$/, ""))
   const copied = []
   for (const rel of list) {
-    if (SKIP.has(rel.split("/")[0])) continue
+    if (rel.split("/")[0] === ".worktree") continue
     const to = path.join(dest, rel)
     if (existsSync(to)) continue // 追跡ファイルとの衝突は上書きしない
     const from = path.join(root, rel)
-    if (lstatSync(from).isSymbolicLink()) continue // シンボリックリンクは対象外
+    if (lstatSync(from).isSymbolicLink() || skipCopy(from)) continue // シンボリックリンクは対象外
+    // verbatimSymlinks: 指定しないと、フォルダ内の相対リンクが元の作業コピーを指す絶対パスに書き換わる
     cpSync(from, to, {
       recursive: true,
-      filter: src => !SKIP.has(path.basename(src)),
+      verbatimSymlinks: true,
+      filter: src => !skipCopy(src),
     })
     copied.push(rel)
   }
   return copied
+}
+
+// 作業フォルダを新しく作ったときに、config.json の setup（依存の導入など）を順に実行する。
+// 出力はエージェントが読むので、失敗時の末尾だけを出す。失敗しても作業フォルダは残し、start は続ける
+function runSetup(dir) {
+  for (const [i, command] of cfg.setup.entries()) {
+    console.error(`setup: ${command}`)
+    const r = spawnSync(command, {
+      cwd: dir,
+      shell: true,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      maxBuffer: 64 * 1024 * 1024,
+    })
+    if (r.status === 0) continue
+    const tail = `${r.stdout ?? ""}${r.stderr ?? ""}`
+      .trim()
+      .split("\n")
+      .slice(-20)
+      .join("\n")
+    if (tail) console.error(tail)
+    const rest = cfg.setup
+      .slice(i)
+      .map(c => `\`${c}\``)
+      .join(", ")
+    console.error(
+      `warning: setup failed (${r.error?.message ?? `exit ${r.status ?? r.signal}`}); the worktree is kept. Fix the cause, then run each from ${dir}: ${rest}`,
+    )
+    return
+  }
 }
 
 // 指定ブランチを開いている worktree（メインの作業コピーを含む）のパス。なければ ""
@@ -284,6 +323,7 @@ function start(args) {
   )
   const copied = copyIgnored(dir)
   if (copied.length) console.error(`copied ignored: ${copied.join(", ")}`)
+  runSetup(dir)
   console.log(dir)
 }
 
@@ -329,6 +369,141 @@ function openPrs(targets, branch, cwd) {
   }
 }
 
+// 作業フォルダと一緒に消えるサブモジュールの git データと、サブモジュールの作業フォルダを列挙する。
+// git データは .git/worktrees/<id>/modules/ 配下（deinit 済みも残る）か、サブモジュール内の .git フォルダにある
+function submodulesOf(dir) {
+  const gitDirs = new Set()
+  const workDirs = []
+  const walkModules = d => {
+    if (!existsSync(d)) return
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      if (!e.isDirectory()) continue
+      const sub = path.join(d, e.name)
+      if (!existsSync(path.join(sub, "HEAD")))
+        walkModules(sub) // 名前に / を含むサブモジュール
+      else {
+        gitDirs.add(sub)
+        walkModules(path.join(sub, "modules"))
+      }
+    }
+  }
+  const walkTree = d => {
+    for (const entry of run("git", ["ls-files", "--stage", "-z"], {
+      cwd: d,
+      maxBuffer: 64 * 1024 * 1024,
+    }).split("\0")) {
+      if (!entry.startsWith("160000 ")) continue
+      const sub = path.join(d, entry.slice(entry.indexOf("\t") + 1))
+      if (!existsSync(path.join(sub, ".git"))) continue // 未初期化
+      workDirs.push(sub)
+      gitDirs.add(run("git", ["rev-parse", "--absolute-git-dir"], { cwd: sub }))
+      walkTree(sub)
+    }
+  }
+  walkModules(
+    path.join(
+      run("git", ["rev-parse", "--absolute-git-dir"], { cwd: dir }),
+      "modules",
+    ),
+  )
+  walkTree(dir)
+  return { gitDirs: [...gitDirs], workDirs }
+}
+
+// worktree を --force で削除すると失われるもの（理由の一覧。空なら削除してよい）
+function lossesOf(dir) {
+  const { gitDirs, workDirs } = submodulesOf(dir)
+  const losses = []
+  // サブモジュール側の設定で変更が隠れないよう、それぞれの作業フォルダでも調べる
+  for (const d of [dir, ...workDirs]) {
+    if (
+      run(
+        "git",
+        [
+          "status",
+          "--porcelain",
+          "--untracked-files=all",
+          "--ignore-submodules=none",
+        ],
+        { cwd: d },
+      )
+    )
+      losses.push(`uncommitted or untracked files in ${d}`)
+  }
+  for (const gitDir of gitDirs) {
+    // deinit 済みだと core.worktree の指す先が無いので、--work-tree で上書きする
+    const g = (...a) =>
+      run("git", [`--git-dir=${gitDir}`, `--work-tree=${gitDir}`, ...a])
+    const unpushed = (...exclude) =>
+      g(
+        "rev-list",
+        "HEAD",
+        "--branches",
+        "--tags",
+        "--not",
+        "--remotes",
+        ...exclude,
+      )
+        .split("\n")
+        .filter(Boolean)
+    let commits = unpushed()
+    if (commits.length) {
+      // タグだけが指すコミットに固定したサブモジュールもあるので、リモートのタグにあるものは除く
+      try {
+        const tagged = g("ls-remote", "--tags", "origin")
+          .split("\n")
+          .map(l => l.split("\t")[0])
+          .filter(
+            sha =>
+              sha &&
+              spawnSync("git", [
+                `--git-dir=${gitDir}`,
+                "cat-file",
+                "-e",
+                `${sha}^{commit}`,
+              ]).status === 0,
+          )
+        commits = unpushed(...tagged)
+      } catch {} // リモートに繋がらなければ、確かめられないので残す
+    }
+    if (commits.length)
+      losses.push(
+        `${commits.length} unpushed commit(s) in submodule data ${gitDir}`,
+      )
+    if (g("for-each-ref", "refs/stash"))
+      losses.push(`stash in submodule data ${gitDir}`)
+  }
+  return losses
+}
+
+// finish 後の作業フォルダを削除する。git はサブモジュールを含む worktree を --force なしでは削除しないため、
+// その場合に限り、失われるものが無いことを確かめてから --force を付ける。削除できなければ理由を出して終了する
+function removeWorktree(dir, root) {
+  // エラー文で原因を判定するので、翻訳されないようにする
+  const remove = (...flags) =>
+    spawnSync("git", ["worktree", "remove", ...flags, dir], {
+      cwd: root,
+      encoding: "utf8",
+      env: { ...process.env, LC_ALL: "C" },
+    })
+  const keep = reason =>
+    die(
+      `the branch is pushed (and any PR above is created), but the worktree is kept at ${dir}: ${reason}\nSave or discard these, then run finish again.`,
+    )
+  let r = remove()
+  if (r.status !== 0 && r.stderr.includes("containing submodules")) {
+    let losses
+    try {
+      losses = lossesOf(dir)
+    } catch (e) {
+      keep(`cannot check the submodules (${e.message})`)
+    }
+    if (losses.length) keep(`removing it would lose:\n  ${losses.join("\n  ")}`)
+    r = remove("--force")
+  }
+  if (r.status !== 0) keep((r.error?.message ?? r.stderr).trim())
+}
+
 // 取り込む: 居るブランチの設定に従う。PR は required なら必ず、optional は --pr のときだけ、none は作らない（push のみ）
 function finish(args) {
   const root = gitRoot()
@@ -371,7 +546,7 @@ function finish(args) {
     const synced =
       run("git", ["rev-parse", "HEAD"], { cwd }) ===
       run("git", ["rev-parse", `refs/remotes/origin/${branch}`], { cwd })
-    run("git", ["worktree", "remove", cwd], { cwd: root })
+    removeWorktree(cwd, root)
     if (synced) {
       run("git", ["branch", "-D", branch], { cwd: root })
       console.error(
@@ -409,6 +584,58 @@ function upstreamState(branch, cwd) {
   return { merging, synced: !!ahead && own === "" }
 }
 
+// フックが「コマンドの対象は本リポジトリか」を調べるための問い合わせ（target.mjs）。
+// 本リポジトリは、このスクリプトが置かれたリポジトリ。特定できなければ null（すべて本リポジトリとして判定する）
+function repoProbe(cwd) {
+  const git = (dir, ...a) => {
+    const r = spawnSync("git", ["-C", dir, ...a], { encoding: "utf8" })
+    return r.status === 0 ? r.stdout.trim() : ""
+  }
+  const isDir = p => {
+    try {
+      return statSync(p).isDirectory()
+    } catch {
+      return false
+    }
+  }
+  const commonDir = dir => {
+    const d = git(dir, "rev-parse", "--git-common-dir")
+    return d ? realpathSync(path.resolve(dir, d)) : ""
+  }
+  // 表記の違い（ssh と https、末尾の .git）を揃える
+  const normalize = url =>
+    url
+      .replace(/^[a-z+]+:\/\//i, "")
+      .replace(/^[^/@]+@/, "")
+      .replace(":", "/")
+      .replace(/(\.git)?\/*$/, "")
+      .toLowerCase()
+  const here = path.dirname(SELF)
+  const own = commonDir(here)
+  if (!own) return null
+  const origin = git(here, "remote", "get-url", "origin")
+  const sameOrigin = url =>
+    !!origin && !!url && normalize(url) === normalize(origin)
+  const probe = dir => {
+    if (!isDir(dir)) return null
+    return commonDir(dir) === own ||
+      sameOrigin(git(dir, "remote", "get-url", "origin"))
+      ? "inside"
+      : "outside"
+  }
+  return {
+    cwd,
+    probe,
+    hasGit: dir =>
+      existsSync(path.join(dir, ".git")) || existsSync(path.join(dir, "HEAD")),
+    isProject: (word, base) => {
+      if (sameOrigin(word)) return true
+      if (!base && !path.isAbsolute(word)) return false
+      return probe(path.resolve(base ?? "/", word)) === "inside"
+    },
+  }
+}
+
 // PreToolUse フック: stdin の JSON を判定し、拒否時のみ deny を JSON で返す（Claude Code / Codex 共通形式）
 function hook() {
   let input = {}
@@ -419,19 +646,18 @@ function hook() {
   }
   const command = input.tool_input?.command
   if (typeof command !== "string") return
+  const cwd = input.cwd ?? process.cwd()
   let branch = ""
   try {
     branch = run("git", ["rev-parse", "--abbrev-ref", "HEAD"], {
-      cwd: input.cwd ?? process.cwd(),
+      cwd,
       stdio: ["ignore", "pipe", "ignore"],
     })
   } catch {}
-  const what = judge(
-    command,
-    branch,
-    cfg,
-    upstreamState(branch, input.cwd ?? process.cwd()),
-  )
+  const what = judge(command, branch, cfg, {
+    ...upstreamState(branch, cwd),
+    repo: repoProbe(cwd),
+  })
   if (!what) return
   console.log(
     JSON.stringify({
@@ -456,12 +682,36 @@ const SKILLS = [
   },
 ]
 
+// 既存の config.json に setup が無ければ追記する。他の項目の書き方を崩さないよう、末尾の "}" の前に差し込む
+function addSetup(file, preset) {
+  const text = readFileSync(file, "utf8")
+  let raw
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    return "kept (--setup skipped: invalid JSON)"
+  }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw))
+    return "kept (--setup skipped: not an object)"
+  if ("setup" in raw) return "kept (--setup ignored; setup already exists)"
+  const sep = Object.keys(raw).length ? "," : ""
+  writeFileSync(
+    file,
+    text.replace(
+      /\s*\}\s*$/,
+      () => `${sep}\n  "setup": ${JSON.stringify(SETUP_PRESETS[preset])}\n}\n`,
+    ),
+  )
+  return `added setup (${preset})`
+}
+
 // 導入先リポジトリへスクリプトを配備し、Claude Code / Codex の設定にフックを追加する（既存設定は保持）
-// 使い方: bmw install [導入先リポジトリ] [--template <雛形>] [--no-allow-finish]（導入先は省略時、現在のリポジトリ）
+// 使い方: bmw install [導入先リポジトリ] [--template <雛形>] [--setup <プリセット>] [--no-allow-finish]（導入先は省略時、現在のリポジトリ）
 function install(args) {
   // 引数の誤りは、何も書き込む前に止める
   let target
   let template = null
+  let preset = null
   let allowFinish = true
   const names = Object.keys(TEMPLATES).join(", ")
   for (let i = 0; i < args.length; i++) {
@@ -469,6 +719,10 @@ function install(args) {
       template = args[++i]
       if (!template || !Object.hasOwn(TEMPLATES, template))
         die(`--template must be one of ${names}`)
+    } else if (args[i] === "--setup") {
+      preset = args[++i]
+      if (!preset || !Object.hasOwn(SETUP_PRESETS, preset))
+        die(`--setup must be one of ${Object.keys(SETUP_PRESETS).join(", ")}`)
     } else if (args[i] === "--no-allow-finish") allowFinish = false
     else if (args[i].startsWith("--") || target)
       die(`unknown argument: ${args[i]}`)
@@ -500,8 +754,13 @@ function install(args) {
   const cfgFile = path.join(dest, "config.json")
   if (!existsSync(cfgFile)) {
     const name = template ?? DEFAULT_TEMPLATE
-    writeFileSync(cfgFile, JSON.stringify(TEMPLATES[name], null, 2) + "\n")
-    console.log(`${DIR}/config.json: created (template: ${name})`)
+    const initial = preset
+      ? { ...TEMPLATES[name], setup: SETUP_PRESETS[preset] }
+      : TEMPLATES[name]
+    writeFileSync(cfgFile, JSON.stringify(initial, null, 2) + "\n")
+    console.log(
+      `${DIR}/config.json: created (template: ${name}${preset ? `, setup: ${preset}` : ""})`,
+    )
     // 雛形の固定名（develop など）がまだ無いと start できないので、作り方を案内する
     for (const [key, v] of Object.entries(TEMPLATES[name].branches)) {
       if (key.includes("*") || !v.parent) continue
@@ -515,10 +774,15 @@ function install(args) {
           `note: branch ${key} does not exist; after committing these files to ${v.parent}, run: git branch ${key} ${v.parent} && git push -u origin ${key}`,
         )
     }
-  } else
+  } else {
+    const ignored = template
+      ? " (--template ignored; config.json already exists)"
+      : ""
     console.log(
-      `${DIR}/config.json: kept${template ? " (--template ignored; config.json already exists)" : ""}`,
+      `${DIR}/config.json: ${preset ? addSetup(cfgFile, preset) : "kept"}${ignored}`,
     )
+  }
+  if (preset === "pnpm") console.error("note: --setup pnpm is beta")
   // 配備先の設定からマニュアルを生成する（install と更新のたびに最新にする）。
   // 英語版の出力先は設定の manualFile（既定 docs/branch-rule.md）、日本語版は同じ場所の _ja 付き。互いに切り替えリンクを持つ
   let files = manualFiles(DEFAULT_MANUAL_FILE)
