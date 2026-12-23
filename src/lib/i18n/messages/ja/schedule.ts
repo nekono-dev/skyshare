@@ -7,6 +7,7 @@ export const schedule = {
         "予約投稿を使うには、設定で有効にして、Chronosky に接続してください。",
     "schedule.unavailableLimits": "Chronosky との接続を確認できていません。",
     "schedule.sending": "予約しています…",
+    "schedule.cancelling": "予約を取り消しています…",
     "schedule.created": "予約しました。",
     "schedule.updated": "予約を更新しました。",
     "schedule.cancelled": "予約を取り消しました。",
@@ -38,11 +39,8 @@ export const schedule = {
     "schedule.editCancel.continue": "編集を続ける",
     "schedule.setting.label": "予約投稿",
     "schedule.setting.description":
-        "日時を指定して投稿できます。予約は、Bluesky の予約投稿サービス Chronosky に登録されます。{image}の予約投稿のみ対応しています。Skyshareのページは、投稿された後にタイムラインから作れます。",
+        "日時を指定して投稿できます。予約は、Bluesky の予約投稿サービス{link}に登録されます。{image}の予約投稿のみ対応しています。",
     "schedule.setting.mediaImageAlt": "画像",
-    "schedule.setting.mediaVideoAlt": "動画",
-    "schedule.setting.chronoskyLead":
-        "{video}の予約投稿や、高度な機能については{link}をご利用ください。",
     "schedule.setting.chronoskyName": "Chronosky",
     "schedule.setting.chronoskyAria":
         "Chronosky（Bluesky の予約投稿サービス、新しいタブで開く）",
@@ -50,11 +48,8 @@ export const schedule = {
         "予約投稿を無効にしました。登録済みの予約は Chronosky に残り、予定どおり投稿されます。",
     "schedule.connection.title": "Chronosky との接続",
     "schedule.connection.loading": "Chronosky との接続を確認しています…",
-    "schedule.connection.ready": "{link}で予約できます。",
-    "schedule.connection.usage":
-        "待機中 {pending}/{maxPending}件・30日間の予約 {monthly}/{maxMonthly}件",
-    "schedule.connection.scheduler":
-        "{link}の設定で「スケジューラを承認」していないと、予約しても投稿されません。承認は180日ごとに更新が必要です。",
+    "schedule.connection.ready":
+        "予約の前に、{link}の設定で「スケジューラー認可」が「認可済み」になっていることを確認してください。",
     "schedule.connection.permissionRequired":
         "予約には、Bluesky で{link}を使う権限の許可が必要です。",
     "schedule.connection.signupRequired":
@@ -143,5 +138,5 @@ export const schedule = {
         "元の予約は取り消されましたが、新しい内容で予約できませんでした。入力は残っています。もう一度「予約」を押してください。",
     "schedule.error.imageMissing": "予約の画像を取得できませんでした。",
     "schedule.failure.ChronoskyFailed":
-        "投稿できませんでした。{link}で「スケジューラを承認」しているか確認してください。",
+        "投稿できませんでした。{link}の設定で「スケジューラー認可」が「認可済み」か確認してください。",
 } as const

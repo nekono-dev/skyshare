@@ -28,14 +28,14 @@ describe("ChronoskyConnection", () => {
   })
   afterEach(cleanup)
 
-  it("shows the quota and always warns about the scheduler approval when ready", async () => {
+  it("only asks to check the scheduler authorization when ready", async () => {
     const { section, queryAllByRole } = await renderWith({
       state: "ready",
       limits: { maxPending: 15, maxMonthly: 50 },
       usage: { pending: 3, monthly: 7 },
     })
-    expect(section.textContent).toMatch(/3\/15.*7\/50/)
-    expect(section.textContent).toContain("180")
+    expect(section.textContent).toMatch(/scheduler is authorized/)
+    expect(section.textContent).not.toMatch(/15|50/)
     expect(queryAllByRole("button")).toHaveLength(0)
   })
 

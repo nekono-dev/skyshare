@@ -194,7 +194,7 @@ const ComposerDialogs = (props: Props) => {
         }}
         ariaLabel={t("schedule.editCancel.title")}
         loading={
-          editChoiceBusy ? { message: t("schedule.sending") } : undefined
+          editChoiceBusy ? { message: t("schedule.cancelling") } : undefined
         }
         buttons={[
           {

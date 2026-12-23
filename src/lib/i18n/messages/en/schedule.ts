@@ -10,6 +10,7 @@ export const schedule = {
     "schedule.unavailableLimits":
         "The connection to Chronosky could not be confirmed.",
     "schedule.sending": "Scheduling…",
+    "schedule.cancelling": "Cancelling the scheduled post…",
     "schedule.created": "Scheduled.",
     "schedule.updated": "The scheduled post was updated.",
     "schedule.cancelled": "The scheduled post was cancelled.",
@@ -40,11 +41,8 @@ export const schedule = {
     "schedule.editCancel.continue": "Keep editing",
     "schedule.setting.label": "Scheduled posts",
     "schedule.setting.description":
-        "Post at a time you choose. Posts are scheduled on Chronosky, a scheduled posting service for Bluesky. Only {image} posts can be scheduled. You can create a Skyshare page from the timeline after the post is published.",
+        "Post at a time you choose. Posts are scheduled on {link}, a scheduled posting service for Bluesky. Only {image} posts can be scheduled.",
     "schedule.setting.mediaImageAlt": "Image",
-    "schedule.setting.mediaVideoAlt": "Video",
-    "schedule.setting.chronoskyLead":
-        "For scheduling {video} posts or more advanced features, use {link}.",
     "schedule.setting.chronoskyName": "Chronosky",
     "schedule.setting.chronoskyAria":
         "Chronosky (a scheduled posting service for Bluesky, opens in a new tab)",
@@ -52,11 +50,8 @@ export const schedule = {
         "Scheduled posts are turned off. Posts already scheduled stay on Chronosky and will be published as planned.",
     "schedule.connection.title": "Connection to Chronosky",
     "schedule.connection.loading": "Checking the connection to Chronosky…",
-    "schedule.connection.ready": "You can schedule posts with {link}.",
-    "schedule.connection.usage":
-        "Pending {pending}/{maxPending}, scheduled in 30 days {monthly}/{maxMonthly}",
-    "schedule.connection.scheduler":
-        "Scheduled posts are not published until you approve the scheduler in the {link} settings. The approval must be renewed every 180 days.",
+    "schedule.connection.ready":
+        "Before scheduling, check in the {link} settings that the scheduler is authorized.",
     "schedule.connection.permissionRequired":
         "To schedule posts, allow the use of {link} on Bluesky.",
     "schedule.connection.signupRequired":
@@ -146,5 +141,5 @@ export const schedule = {
     "schedule.error.imageMissing":
         "Could not load the images of the scheduled post.",
     "schedule.failure.ChronoskyFailed":
-        "The post could not be published. Check that the scheduler is approved on {link}.",
+        "The post could not be published. Check in the {link} settings that the scheduler is authorized.",
 } satisfies MessageEntries

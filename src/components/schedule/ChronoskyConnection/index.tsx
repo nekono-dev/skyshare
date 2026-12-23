@@ -112,21 +112,6 @@ export const Component = ({
                 link,
               })}
       </p>
-      {connection?.state === "ready" && connection.limits && (
-        <>
-          <p className={styles.note}>
-            {t("schedule.connection.usage", {
-              pending: connection.usage?.pending ?? 0,
-              maxPending: connection.limits.maxPending,
-              monthly: connection.usage?.monthly ?? 0,
-              maxMonthly: connection.limits.maxMonthly,
-            })}
-          </p>
-          <p className={styles.note}>
-            {renderSlots(raw("schedule.connection.scheduler"), { link })}
-          </p>
-        </>
-      )}
       {connection?.state === "unavailable" && connection.code && (
         <p className={styles.note}>
           {t("schedule.connection.code", { code: connection.code })}

@@ -53,6 +53,26 @@ export const Component = () => {
             ),
             ariaLabel: t("schedule.setting.label"),
             description: renderSlots(raw("schedule.setting.description"), {
+              // ロゴはリンクの直前に置く（装飾のため alt は空）
+              link: (
+                <>
+                  <img
+                    src={chronoskyLogo.src}
+                    width={18}
+                    height={18}
+                    alt=""
+                    className={styles["chronosky-logo"]}
+                  />
+                  <a
+                    href={CHRONOSKY_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={t("schedule.setting.chronoskyAria")}
+                  >
+                    {t("schedule.setting.chronoskyName")}
+                  </a>
+                </>
+              ),
               image: (
                 <InlineIcon
                   name="image"
@@ -67,36 +87,6 @@ export const Component = () => {
         ]}
       />
       {enabled && <ChronoskyConnection />}
-      <p className={styles.chronosky} data-testid="schedule-chronosky">
-        {renderSlots(raw("schedule.setting.chronoskyLead"), {
-          video: (
-            <InlineIcon
-              name="video"
-              alt={t("schedule.setting.mediaVideoAlt")}
-            />
-          ),
-          // ロゴはリンクの直前に文中へ埋め込む（装飾のため alt は空）
-          link: (
-            <>
-              <img
-                src={chronoskyLogo.src}
-                width={18}
-                height={18}
-                alt=""
-                className={styles["chronosky-logo"]}
-              />
-              <a
-                href={CHRONOSKY_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={t("schedule.setting.chronoskyAria")}
-              >
-                {t("schedule.setting.chronoskyName")}
-              </a>
-            </>
-          ),
-        })}
-      </p>
       {turnedOff && (
         <p role="status" aria-live="polite">
           {t("schedule.setting.disabled")}

@@ -1,15 +1,8 @@
-/* 本格的な予約投稿サービスの案内。ロゴはリンクの直前に文中へ埋め込む */
-.chronosky {
-  margin: var(--space-2) 0 0;
-  padding: 0 var(--space-0);
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-}
-
+/* 説明文の中で、Chronosky のリンクの直前に置くロゴ */
 .chronosky-logo {
   width: 18px;
   height: 18px;
-  margin-right: var(--space-1);
+  margin: 0 var(--space-1);
   vertical-align: -4px;
   border-radius: var(--radius-sm);
 }
