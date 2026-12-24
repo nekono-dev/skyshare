@@ -48,9 +48,11 @@ export type PostSearchState = {
     readFailed: boolean
     loadingCards: boolean
     cardsFailed: boolean
-    hasMoreCards: boolean
-    showMoreCards: () => void
-    readMore: () => void
+    /** 末尾まで表示したとき、続き（未表示のカード・未確認の投稿）を自動で読めるか */
+    hasMore: boolean
+    loadMore: () => void
+    /** 自動では続きを読まず、全件検索の操作を待っているか */
+    waitingForReadAll: boolean
     readAll: () => void
     stop: () => void
     retryRead: () => void
@@ -93,6 +95,8 @@ export const usePostSearch = ({
     const active = words.length > 0
     const [progress, setProgress] = useState(EMPTY_PROGRESS)
     const [goal, setGoal] = useState(() => initialGoal(range))
+    // 中止した後は、末尾が見えていても自動では再開しない
+    const [stopped, setStopped] = useState(false)
     const [readFailed, setReadFailed] = useState(false)
     // null は、一覧に出ないスレッド（分岐・削除済みなど）と分かったもの
     const [cards, setCards] = useState<Map<string, ThreadGroup | null>>(
@@ -107,6 +111,7 @@ export const usePostSearch = ({
 
     useEffect(() => {
         setGoal(initialGoal(range))
+        setStopped(false)
     }, [range])
 
     const previousResetKey = useRef(resetKey)
@@ -116,6 +121,7 @@ export const usePostSearch = ({
         generationRef.current += 1
         setProgress(EMPTY_PROGRESS)
         setGoal(initialGoal(range))
+        setStopped(false)
         setReadFailed(false)
         setCards(new Map())
         setLoadingCards(false)
@@ -242,10 +248,33 @@ export const usePostSearch = ({
             .flatMap(root => cards.get(root) ?? [])
     }, [guestThreads, active, matchesGroup, matchedRoots, visibleCount, cards])
 
-    const showMoreCards = useCallback(() => {
+    const hasMoreCards = matchedRoots.length > visibleCount
+    const canReadMore =
+        active &&
+        !guestThreads &&
+        !reading &&
+        !readFailed &&
+        !progress.exhausted
+    // 一致が無いときに自動で進めると、存在しない語の検索で全件を読んでしまう
+    const waitingForReadAll =
+        canReadMore && (stopped || matchedRoots.length === 0)
+    const canAutoRead = canReadMore && !waitingForReadAll
+
+    const loadMore = useCallback(() => {
         if (loadingCards || pendingRoots.length > 0) return
-        setVisibleCount(visibleCount + CARD_BATCH_SIZE)
-    }, [loadingCards, pendingRoots, visibleCount])
+        if (hasMoreCards) {
+            setVisibleCount(visibleCount + CARD_BATCH_SIZE)
+        } else if (canAutoRead) {
+            setGoal(nextGoal(progress))
+        }
+    }, [
+        loadingCards,
+        pendingRoots,
+        hasMoreCards,
+        visibleCount,
+        canAutoRead,
+        progress,
+    ])
 
     const removeThreads = useCallback(
         (predicate: (group: ThreadGroup) => boolean) =>
@@ -285,15 +314,20 @@ export const usePostSearch = ({
         readFailed,
         loadingCards,
         cardsFailed,
-        hasMoreCards: !guestThreads && matchedRoots.length > visibleCount,
-        showMoreCards,
-        readMore: () => setGoal(nextGoal(progress)),
-        readAll: () => setGoal(READ_ALL),
-        stop: () =>
+        hasMore: hasMoreCards || canAutoRead,
+        loadMore,
+        waitingForReadAll,
+        readAll: () => {
+            setStopped(false)
+            setGoal(READ_ALL)
+        },
+        stop: () => {
+            setStopped(true)
             setGoal({
                 searchable: progress.posts.length,
                 read: progress.readCount,
-            }),
+            })
+        },
         retryRead: () => setReadFailed(false),
         retryCards: () => setCardsFailed(false),
         matchesInReplies,

@@ -123,3 +123,12 @@
   color: var(--color-text-muted);
   text-align: center;
 }
+
+/* フッターナビと、その上に浮く投稿ボタン（PostLauncher）の高さを空ける */
+@media (max-width: 639px) {
+  .end-spacing {
+    height: calc(
+      var(--nav-bar-height) + var(--size-button-lg) + var(--space-4)
+    );
+  }
+}

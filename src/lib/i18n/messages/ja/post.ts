@@ -67,12 +67,10 @@ export const post = {
     "post.search.stop": "中止",
     "post.search.clear": "解除",
     "post.search.noneInAll": "一致する投稿はありません。",
-    "post.search.noneInRange":
-        "確認した範囲に一致する投稿はありません。続きを検索できます。",
+    "post.search.noneInRange": "確認した範囲に一致する投稿はありません。",
     "post.search.readFailed":
         "投稿を読み込めなかったため、確認していない投稿が残っています。",
-    "post.search.readMore": "さらに{count}件を検索",
-    "post.search.readAll": "残りをすべて検索",
+    "post.search.readAll": "全件を検索",
 
     "post.selfLabel.aria": "コンテンツラベル",
     "post.selfLabel.none": "ラベルなし",

@@ -67,12 +67,10 @@ export const post = {
     "post.search.stop": "Stop",
     "post.search.clear": "Clear",
     "post.search.noneInAll": "No matching posts.",
-    "post.search.noneInRange":
-        "No matching posts in the checked range. You can keep searching.",
+    "post.search.noneInRange": "No matching posts in the checked range.",
     "post.search.readFailed":
         "Some posts could not be loaded, so they have not been checked.",
-    "post.search.readMore": "Search {count} more",
-    "post.search.readAll": "Search all remaining posts",
+    "post.search.readAll": "Search all posts",
 
     "post.selfLabel.aria": "Content label",
     "post.selfLabel.none": "No label",

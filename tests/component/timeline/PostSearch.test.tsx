@@ -38,7 +38,28 @@ const texts = Array.from({ length: TOTAL }, (_, i) =>
         : `ふつうの投稿${i}`,
 )
 let failAt: number | null = null
+/** この位置のページは応答を返さない（読み込み中のまま止める） */
+let holdAt: number | null = null
 const reads = vi.fn()
+
+/** 一覧の末尾が画面に入っているか。true の間、監視を始めるたびに通知する */
+let endVisible = false
+class FakeObserver {
+  private active = true
+  constructor(private readonly callback: IntersectionObserverCallback) {}
+  observe() {
+    queueMicrotask(() => {
+      if (!this.active || !endVisible) return
+      this.callback(
+        [{ isIntersecting: true } as IntersectionObserverEntry],
+        this as unknown as IntersectionObserver,
+      )
+    })
+  }
+  disconnect() {
+    this.active = false
+  }
+}
 
 const flush = () =>
   act(async () => {
@@ -69,6 +90,9 @@ const renderSearch = () => {
 describe("PostSearch", () => {
   beforeEach(() => {
     failAt = null
+    holdAt = null
+    endVisible = false
+    vi.stubGlobal("IntersectionObserver", FakeObserver)
     reads.mockClear()
     window.localStorage.clear()
     setLocaleSetting("ja")
@@ -76,6 +100,7 @@ describe("PostSearch", () => {
     vi.stubGlobal("fetch", async (url: URL) => {
       const start = Number(url.searchParams.get("cursor") ?? 0)
       reads(start)
+      if (start === holdAt) await new Promise(() => {})
       if (start === failAt) return new Response(null, { status: 500 })
       const end = start + PAGE
       return Response.json({
@@ -114,15 +139,16 @@ describe("PostSearch", () => {
     expect(cards()).toEqual(["新刊のお知らせ", "新刊の通販"])
     expect(onActiveChange).toHaveBeenLastCalledWith(true)
 
-    fireEvent.click(screen.getByRole("button", { name: "さらに500件を検索" }))
-    await flush()
+    // 一致があるときはボタンを出さず、末尾まで来たら続きを自動で読む
+    expect(screen.queryByRole("button", { name: "全件を検索" })).toBeNull()
+    endVisible = true
+    fireEvent.click(screen.getByRole("button", { name: "「新刊」を外す" }))
+    await search("新刊")
     expect(reads.mock.calls.map(([start]) => start)).toEqual([
       0, 100, 200, 300, 400, 500, 600,
     ])
     expect(cards()).toEqual(["新刊のお知らせ", "新刊の通販", "古い通販"])
-    expect(screen.getByRole("status").textContent).toContain(
-      "すべての投稿を確認",
-    )
+    expect(screen.getByText(/すべての投稿を確認/)).toBeTruthy()
   })
 
   it("語や条件を変えても、読み終えた範囲を読み直さない", async () => {
@@ -150,13 +176,15 @@ describe("PostSearch", () => {
     expect(window.localStorage.getItem("postSearchRange")).toBe("all")
   })
 
-  it("区切った範囲で0件なら、全体に無い場合と区別して伝える", async () => {
+  it("区切った範囲で0件なら自動では進まず、全件検索のボタンを出す", async () => {
+    endVisible = true
     renderSearch()
     await search("古い")
+    expect(reads).toHaveBeenCalledTimes(5)
     expect(
       screen.getByText(/確認した範囲に一致する投稿はありません/),
     ).toBeTruthy()
-    fireEvent.click(screen.getByRole("button", { name: "残りをすべて検索" }))
+    fireEvent.click(screen.getByRole("button", { name: "全件を検索" }))
     await flush()
     expect(cards()).toEqual(["古い通販"])
   })
@@ -177,5 +205,21 @@ describe("PostSearch", () => {
     expect(reads.mock.calls.map(([start]) => start)).toEqual([
       0, 100, 200, 200, 300, 400,
     ])
+  })
+
+  it("中止したら、末尾が見えていても自動では再開しない", async () => {
+    endVisible = true
+    renderSearch()
+    holdAt = 200
+    await search("新刊")
+    fireEvent.click(screen.getByRole("button", { name: "中止" }))
+    holdAt = null
+    await flush()
+    expect(reads.mock.calls.map(([start]) => start)).toEqual([0, 100, 200])
+    expect(cards()).toEqual(["新刊のお知らせ", "新刊の通販"])
+
+    fireEvent.click(screen.getByRole("button", { name: "全件を検索" }))
+    await flush()
+    expect(screen.getByText(/すべての投稿を確認/)).toBeTruthy()
   })
 })

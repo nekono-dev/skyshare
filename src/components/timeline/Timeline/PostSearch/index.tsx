@@ -93,6 +93,14 @@ const PostSearch = ({
         })
       : ""
   const settled = !search.reading && !search.loadingCards
+  const reachedEnd =
+    settled &&
+    progress.exhausted &&
+    search.matchCount > 0 &&
+    !search.hasMore &&
+    !search.cardsFailed
+  const showSentinel =
+    !settled || search.hasMore || search.cardsFailed || reachedEnd
   const noMatch =
     settled &&
     search.matchCount === 0 &&
@@ -271,15 +279,8 @@ const PostSearch = ({
             </div>
           ) : null}
 
-          {!search.reading && !search.readFailed && !progress.exhausted ? (
+          {search.waitingForReadAll ? (
             <div className={styles["more"]}>
-              <button
-                type="button"
-                className={textButton}
-                onClick={search.readMore}
-              >
-                {t("post.search.readMore", { count: SEARCH_STEP_POSTS })}
-              </button>
               <button
                 type="button"
                 className={textButton}
@@ -290,17 +291,22 @@ const PostSearch = ({
             </div>
           ) : null}
 
-          <InfiniteScrollSentinel
-            hasMore={
-              search.hasMoreCards || search.loadingCards || search.cardsFailed
-            }
-            loadingMore={search.loadingCards}
-            onLoadMore={search.showMoreCards}
-            error={
-              search.cardsFailed ? t("post.timeline.loadFailed") : undefined
-            }
-            onRetry={search.retryCards}
-          />
+          {showSentinel ? (
+            <InfiniteScrollSentinel
+              hasMore={!reachedEnd}
+              loadingMore={search.loadingCards || search.reading}
+              onLoadMore={search.loadMore}
+              error={
+                search.cardsFailed ? t("post.timeline.loadFailed") : undefined
+              }
+              onRetry={search.retryCards}
+              showEndMessage={reachedEnd}
+              endText={t("common.listEnd")}
+            />
+          ) : (
+            // sentinel が無いときも、末尾の文言やボタンがフッターと投稿ボタンに隠れないようにする
+            <div className={styles["end-spacing"]} />
+          )}
         </>
       ) : null}
     </div>
