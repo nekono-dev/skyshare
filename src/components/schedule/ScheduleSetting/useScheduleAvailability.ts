@@ -36,6 +36,7 @@ export const notifyScheduleCredentialChange = (): void => {
  * - `registered`: 登録済みなら true。取得前・取得の失敗・ゲストは null。
  * - `expiresAt`: 許可の有効期限の目安。無いときは null
  * - `limits`: 制限値。取得前と取得の失敗は null
+ * - `unauthorized`: 登録状態の取得が 401（未ログイン・セッションの期限切れ）だったら true
  * - `reload`: cookie を使わずに登録状態を取得し直す（予約の UI を開くときに呼ぶ）
  *
  * Example: `const { registered, limits } = useScheduleAvailability(!guestMode)`
@@ -47,11 +48,13 @@ export const useScheduleAvailability = (
     registered: boolean | null
     expiresAt: Date | null
     limits: ScheduleLimits | null
+    unauthorized: boolean
     reload: () => void
 } => {
     const [registered, setRegistered] = useState<boolean | null>(null)
     const [expiresAt, setExpiresAt] = useState<Date | null>(null)
     const [limits, setLimits] = useState<ScheduleLimits | null>(null)
+    const [unauthorized, setUnauthorized] = useState(false)
     const [version, setVersion] = useState(0)
     // 次の取得で cookie を使わず問い合わせるか。取得の効果が読んで下ろす
     const forceRef = useRef(revalidate)
@@ -83,6 +86,7 @@ export const useScheduleAvailability = (
             try {
                 const res = await getScheduleCredential()
                 if (cancelled) return
+                setUnauthorized(res.status === 401)
                 if (res.status !== 200) {
                     setRegistered(null)
                     return
@@ -128,5 +132,5 @@ export const useScheduleAvailability = (
         }
     }, [enabled, reload, refresh])
 
-    return { registered, expiresAt, limits, reload }
+    return { registered, expiresAt, limits, unauthorized, reload }
 }

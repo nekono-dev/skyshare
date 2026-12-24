@@ -5,6 +5,7 @@
  *   ページ固有のレイアウト（Baselayout・Sidebar 等）には依存しない。
  * - マウント時と `astro:page-load` のたびに localStorage から読み直す。View Transitions の遷移で
  *   React のインスタンスが再マウントされず使い回されても、PostForm 等で変えた最新の値を反映するため。
+ * - 未ログインならログインページへ移す（`?guest` のゲスト表示を除く）。期限切れは `ScheduleSetting` が検知する。
  */
 import { useEffect, useRef, useState } from "react"
 import { getSession } from "@/client/openapi/client"
@@ -18,6 +19,7 @@ import SettingList, {
 } from "@/components/settings/SettingList"
 import { DEFAULT_POST_GATE_VALUE, type PostGateValue } from "@/lib/atproto/gate"
 import { useT } from "@/components/i18n/useTranslation"
+import { isGuestModeRequested } from "@/lib/guestMode"
 import { renderSlots } from "@/components/i18n/renderSlots"
 import {
   readPostGateDefaultSetting,
@@ -178,19 +180,25 @@ export const Settings = () => {
     }
   }, [])
 
-  // 「返信・引用のデフォルト設定」ダイアログのリスト選択用にdidを解決する。
+  // 未ログインの判定と、「返信・引用のデフォルト設定」ダイアログのリスト選択用のdidの解決を行う。
   useEffect(() => {
     let cancelled = false
 
     const loadAccountDid = async () => {
       try {
         const res = await getSession()
-        if (res.status !== 200 || cancelled) return
+        if (cancelled || (res.status !== 200 && res.status !== 401)) return
 
-        const activeAccount = res.data.accounts.find(
-          account => account.isActive,
-        )
-        if (!cancelled && activeAccount) setAccountDid(activeAccount.did)
+        // 使用中のアカウントが無い場合（切り替え用のアカウントだけが残る場合を含む）も未ログインとして扱う。
+        const activeAccount =
+          res.status === 200
+            ? res.data.accounts.find(account => account.isActive)
+            : undefined
+        if (activeAccount) {
+          setAccountDid(activeAccount.did)
+        } else if (!isGuestModeRequested()) {
+          window.location.href = "/login/"
+        }
       } catch (err) {
         console.warn("Settings: failed to resolve account did", err)
       }
