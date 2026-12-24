@@ -305,7 +305,7 @@ const PostSearch = ({
             />
           ) : (
             // sentinel が無いときも、末尾の文言やボタンがフッターと投稿ボタンに隠れないようにする
-            <div className={styles["end-spacing"]} />
+            <div className={ui["list-end-spacing"]} />
           )}
         </>
       ) : null}

@@ -106,7 +106,7 @@ export const Component = ({
 
     const endContainerClassName = [
       styles["end-container"],
-      ui["footer-nav-spacing"],
+      ui["list-end-spacing"],
       className,
     ]
       .filter(Boolean)
@@ -128,7 +128,7 @@ export const Component = ({
       <div
         className={[
           styles["error-container"],
-          ui["footer-nav-spacing"],
+          ui["list-end-spacing"],
           className,
         ]
           .filter(Boolean)
@@ -149,7 +149,7 @@ export const Component = ({
 
   const containerClassName = [
     styles.container,
-    ui["footer-nav-spacing"],
+    ui["list-end-spacing"],
     className,
   ]
     .filter(Boolean)
