@@ -32,7 +32,7 @@ import { listRecordsSince } from "@/lib/atproto/repo"
 const MAX_AUTHOR_FEED_PAGES = 5
 
 /**
- * `getAuthorFeed` を自分の投稿のみに絞り込んだ上で limit 件になるまで取得する。
+ * `getAuthorFeed` を自分の投稿のみに絞り込んだ上で limit 件以上になるまで取得する。
  *
  * 処理の趣旨:
  * - `getAuthorFeed` はリポストを含みうるが、リポストの `post.author` は
@@ -40,7 +40,8 @@ const MAX_AUTHOR_FEED_PAGES = 5
  * - atproto の `app.bsky.feed.defs#postView.author.did` を正とみなし、
  *   これが session の DID と一致する投稿のみを「自分の投稿」として残す。
  * - フィルタにより 1 ページの件数が limit を下回った場合は、cursor を
- *   辿って追加ページを取得し、limit 件（または取得可能な全件）まで補充する。
+ *   辿って追加ページを取得し、limit 件以上（または取得可能な全件）になるまで補充する。
+ * - 補充で limit を超えた分も返す。
  *
  * Input:
  * - `agent`: 認証済み Agent
@@ -49,7 +50,7 @@ const MAX_AUTHOR_FEED_PAGES = 5
  * - `cursor`: ページング開始位置（未指定可）
  *
  * Output:
- * - `feed`: 自分の投稿のみで構成された FeedViewPost 配列（最大 limit 件）
+ * - `feed`: 自分の投稿のみで構成された FeedViewPost 配列（limit 件を超えることがある）
  * - `cursor`: 次ページ用 cursor（存在する場合のみ）
  */
 const fetchOwnAuthorFeed = async (
@@ -81,7 +82,8 @@ const fetchOwnAuthorFeed = async (
     }
 
     return {
-        feed: collected.slice(0, limit),
+        // cursor は最後に読んだページの続きを指すため、limit を超えた分を切り捨てると二度と返せない
+        feed: collected,
         cursor: nextCursor,
     }
 }
