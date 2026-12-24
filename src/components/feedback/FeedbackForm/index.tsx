@@ -1,7 +1,8 @@
 /**
  * 不具合報告・新機能提案を GitHub Issue として送るフォーム。
  *
- * - 未ログインならフォームを出さずログインを案内する。文字数の上限は受付と共有する。
+ * - 未ログインならログインページへ移す。ログインを確認できない場合（通信の失敗など）は、フォームを出さずログインを案内する。
+ *   文字数の上限は受付と共有する。
  * - ログイン中のハンドルとブラウザ環境が本文に含まれ GitHub で公開されることを注記し、送る値を
  *   一覧で示す（一覧の値は送信の本文に載る値と同じ）。
  * - 成功時は入力を消して Issue へのリンクを示し、失敗時は入力を保持する。
@@ -68,7 +69,7 @@ export const Component = () => {
     url: string
   } | null>(null)
 
-  // ログイン中のアカウントを確かめる。通信の失敗も未ログインとして案内する
+  // ログイン中のアカウントを確かめる。未ログインが確定したらログインページへ移し、通信の失敗などは案内に留める
   useEffect(() => {
     let cancelled = false
     getSessionOnce()
@@ -78,6 +79,10 @@ export const Component = () => {
           res.status === 200
             ? res.data.accounts.find(item => item.isActive)
             : undefined
+        if (!active && (res.status === 200 || res.status === 401)) {
+          window.location.href = "/login/"
+          return
+        }
         setAccount(
           active
             ? { state: "ready", handle: active.handle }
