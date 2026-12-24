@@ -1,0 +1,310 @@
+/**
+ * 投稿一覧の見出しと、ボタンで開く検索欄、検索結果を表示する。
+ *
+ * - 語があるあいだだけ結果を表示し、`onActiveChange` で呼び出し側に通常の一覧を隠させる。
+ * - 検索欄を閉じると語を消して通常の一覧に戻す。読み終えた範囲は次の検索でも使う。
+ */
+import { useEffect, useId, useState, type FormEvent } from "react"
+import ComponentList from "@/components/common/list/ComponentList"
+import InfiniteScrollSentinel from "@/components/common/list/InfiniteScrollSentinel"
+import Dropdown from "@/components/common/select/Dropdown"
+import { useFormat, useT } from "@/components/i18n/useTranslation"
+import ThreadCard from "@/components/timeline/Timeline/ThreadCard"
+import {
+  readPostSearchRange,
+  writePostSearchRange,
+  type PostSearchRange,
+} from "@/lib/settings/postSearchSettings"
+import type { ThreadGroup, TimelineSkyshareEntry } from "@/lib/timeline/posts"
+import {
+  addSearchWords,
+  type SearchMode,
+} from "@/lib/timeline/search/matchText"
+import { SEARCH_STEP_POSTS } from "@/lib/timeline/search/readPosts"
+import ui from "@/styles/ui.module.css"
+import { usePostSearch } from "./usePostSearch"
+import styles from "./index.module.css"
+
+type Props = {
+  /** ゲスト表示の投稿。指定時は通信せず、この中から検索する */
+  guestThreads: ThreadGroup[] | null
+  /** 値が変わると、投稿を最初から読み直す */
+  resetKey: number
+  onActiveChange: (active: boolean) => void
+  onPostDeleted: (predicate: (item: ThreadGroup) => boolean) => void
+  onEntryChange: (postUri: string, entry: TimelineSkyshareEntry | null) => void
+}
+
+const textButton = `${ui["base-button"]} ${ui["text-button"]} ${ui["white-button"]}`
+
+const PostSearch = ({
+  guestThreads,
+  resetKey,
+  onActiveChange,
+  onPostDeleted,
+  onEntryChange,
+}: Props) => {
+  const { t, tn } = useT()
+  const { formatDateTime } = useFormat()
+  const panelId = useId()
+  const [open, setOpen] = useState(false)
+  const [draft, setDraft] = useState("")
+  const [words, setWords] = useState<string[]>([])
+  const [mode, setMode] = useState<SearchMode>("any")
+  // localStorage はサーバーにないため、SSR と同じ初期値で描画してから設定を読む。
+  const [range, setRange] = useState<PostSearchRange>("recent")
+  useEffect(() => {
+    setRange(readPostSearchRange())
+  }, [])
+
+  const search = usePostSearch({ words, mode, range, guestThreads, resetKey })
+  const { progress } = search
+  const active = words.length > 0
+
+  useEffect(() => {
+    onActiveChange(active)
+  }, [active, onActiveChange])
+
+  const clear = () => {
+    setWords([])
+    setDraft("")
+  }
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault()
+    setWords(addSearchWords(words, draft))
+    setDraft("")
+  }
+
+  const changeRange = (value: string) => {
+    const next: PostSearchRange = value === "all" ? "all" : "recent"
+    setRange(next)
+    writePostSearchRange(next)
+  }
+
+  const checked = progress.exhausted
+    ? t("post.search.checkedAll")
+    : progress.oldestCreatedAt
+      ? t("post.search.checkedUntil", {
+          date: formatDateTime(progress.oldestCreatedAt, {
+            dateStyle: "medium",
+          }),
+          posts: progress.posts.length,
+        })
+      : ""
+  const settled = !search.reading && !search.loadingCards
+  const noMatch =
+    settled &&
+    search.matchCount === 0 &&
+    !search.readFailed &&
+    !search.cardsFailed
+
+  return (
+    <div className={styles["search"]}>
+      <div className={styles["header"]}>
+        <h2 className={styles["title"]}>{t("post.search.listTitle")}</h2>
+        <button
+          type="button"
+          className={textButton}
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => {
+            if (open) clear()
+            setOpen(!open)
+          }}
+        >
+          {open ? t("common.close") : t("post.search.open")}
+        </button>
+      </div>
+
+      {open ? (
+        <div
+          id={panelId}
+          role="search"
+          className={`${ui["base-card"]} ${styles["panel"]}`}
+        >
+          {active ? (
+            <ul className={styles["words"]}>
+              {words.map((word, index) => (
+                <li key={word} className={styles["word-item"]}>
+                  {index > 0 ? (
+                    <span className={styles["joiner"]}>
+                      {t(
+                        mode === "all"
+                          ? "post.search.joinAll"
+                          : "post.search.joinAny",
+                      )}
+                    </span>
+                  ) : null}
+                  <button
+                    type="button"
+                    className={`${ui["base-button"]} ${styles["word"]}`}
+                    aria-label={t("post.search.removeWord", { word })}
+                    onClick={() => setWords(words.filter(w => w !== word))}
+                  >
+                    <span className={styles["word-text"]}>{word}</span>
+                    <span aria-hidden>×</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+
+          <form className={styles["form"]} onSubmit={handleSubmit}>
+            <div className={`${ui["base-input-box"]} ${styles["input-box"]}`}>
+              <input
+                className={ui["base-input-field"]}
+                type="text"
+                enterKeyHint="search"
+                autoComplete="off"
+                autoFocus
+                value={draft}
+                aria-label={t("post.search.inputLabel")}
+                placeholder={t(
+                  active
+                    ? "post.search.addPlaceholder"
+                    : "post.search.placeholder",
+                )}
+                onChange={event => setDraft(event.target.value)}
+              />
+            </div>
+            <button
+              type="submit"
+              className={`${ui["base-button"]} ${ui["text-button"]} ${ui["blue-button"]}`}
+              disabled={draft.trim() === ""}
+            >
+              {t(active ? "post.search.add" : "post.search.open")}
+            </button>
+          </form>
+
+          <div className={styles["options"]}>
+            <Dropdown
+              value={mode}
+              options={[
+                { value: "any", label: t("post.search.modeAny") },
+                { value: "all", label: t("post.search.modeAll") },
+              ]}
+              onChange={value => setMode(value === "all" ? "all" : "any")}
+              ariaLabel={t("post.search.modeLabel")}
+              autoWidth
+            />
+            <Dropdown
+              value={range}
+              options={[
+                {
+                  value: "recent",
+                  label: t("post.search.rangeRecent", {
+                    count: SEARCH_STEP_POSTS,
+                  }),
+                },
+                { value: "all", label: t("post.search.rangeAll") },
+              ]}
+              onChange={changeRange}
+              ariaLabel={t("post.search.rangeLabel")}
+              autoWidth
+            />
+          </div>
+        </div>
+      ) : null}
+
+      {active ? (
+        <>
+          <div className={styles["status"]}>
+            <p role="status" className={styles["status-text"]}>
+              {tn("post.search.matches", search.matchCount)}
+              {checked ? ` ${checked}` : ""}
+              {search.reading ? ` ${t("post.search.reading")}` : ""}
+            </p>
+            <button
+              type="button"
+              className={textButton}
+              onClick={search.reading ? search.stop : clear}
+            >
+              {t(search.reading ? "post.search.stop" : "post.search.clear")}
+            </button>
+          </div>
+
+          <ComponentList
+            itemComponent={ThreadCard}
+            getItemKey={group => group.rootPost.uri}
+            getItemProps={group => ({
+              group,
+              guestMode: guestThreads !== null,
+              highlightWords: words,
+              expandForMatch: search.matchesInReplies(group),
+              onPostDeleted: (predicate: (item: ThreadGroup) => boolean) => {
+                search.removeThreads(predicate)
+                onPostDeleted(predicate)
+              },
+              onEntryChange: (
+                postUri: string,
+                entry: TimelineSkyshareEntry | null,
+              ) => {
+                search.updateEntry(postUri, entry)
+                onEntryChange(postUri, entry)
+              },
+            })}
+            className={styles["results"]}
+            items={search.results}
+          />
+
+          {noMatch ? (
+            <p className={styles["message"]}>
+              {t(
+                progress.exhausted
+                  ? "post.search.noneInAll"
+                  : "post.search.noneInRange",
+              )}
+            </p>
+          ) : null}
+
+          {search.readFailed ? (
+            <div role="alert" className={styles["message"]}>
+              <p>{t("post.search.readFailed")}</p>
+              <button
+                type="button"
+                className={textButton}
+                onClick={search.retryRead}
+              >
+                {t("common.listRetry")}
+              </button>
+            </div>
+          ) : null}
+
+          {!search.reading && !search.readFailed && !progress.exhausted ? (
+            <div className={styles["more"]}>
+              <button
+                type="button"
+                className={textButton}
+                onClick={search.readMore}
+              >
+                {t("post.search.readMore", { count: SEARCH_STEP_POSTS })}
+              </button>
+              <button
+                type="button"
+                className={textButton}
+                onClick={search.readAll}
+              >
+                {t("post.search.readAll")}
+              </button>
+            </div>
+          ) : null}
+
+          <InfiniteScrollSentinel
+            hasMore={
+              search.hasMoreCards || search.loadingCards || search.cardsFailed
+            }
+            loadingMore={search.loadingCards}
+            onLoadMore={search.showMoreCards}
+            error={
+              search.cardsFailed ? t("post.timeline.loadFailed") : undefined
+            }
+            onRetry={search.retryCards}
+          />
+        </>
+      ) : null}
+    </div>
+  )
+}
+
+export default PostSearch

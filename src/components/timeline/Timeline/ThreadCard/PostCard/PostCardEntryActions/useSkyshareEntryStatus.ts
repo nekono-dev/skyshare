@@ -55,6 +55,8 @@ export type UseSkyshareEntryStatusResult = {
 type Options = {
     /** 作成成功直後（共有ダイアログを開く等）に呼び出す副作用 */
     onCreated?: (entry: TimelineSkyshareEntry) => void
+    /** Entry の作成・削除に成功した直後に、新しい Entry（削除時は null）を渡して呼び出す */
+    onEntryChange?: (entry: TimelineSkyshareEntry | null) => void
     /**
      * Bluesky投稿ごと削除された直後に呼び出す副作用。
      * リンクのみ削除（deleteBskyPost=false）の場合は呼ばれない
@@ -205,6 +207,7 @@ export const useSkyshareEntryStatus = (
                 await waitForImageLoad(skyshare.visualUrl ?? "")
 
                 setState({ phase: "idle", entry })
+                options.onEntryChange?.(entry)
                 options.onCreated?.(entry)
             } catch (err) {
                 console.error("PostCard: failed to create skyshare entry", err)
@@ -304,6 +307,7 @@ export const useSkyshareEntryStatus = (
                 }
 
                 setState({ phase: "idle", entry: null })
+                options.onEntryChange?.(null)
                 if (deleteBskyPost) {
                     // API は Bluesky 投稿削除の成否にかかわらず 200 を返すため、応答を受けたら一覧から除く。
                     options.onPostDeleted?.()

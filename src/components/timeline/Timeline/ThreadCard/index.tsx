@@ -3,9 +3,9 @@
  * Entry 操作はルート投稿に集約し、削除後はページング単位であるスレッド全体を一覧から除く。
  */
 import { useT } from "@/components/i18n/useTranslation"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import PostCard from "@/components/timeline/Timeline/ThreadCard/PostCard"
-import type { ThreadGroup } from "@/lib/timeline/posts"
+import type { ThreadGroup, TimelineSkyshareEntry } from "@/lib/timeline/posts"
 import {
   findEntryCarrier,
   resolveEntryVisualSourcePost,
@@ -17,6 +17,11 @@ type Props = {
   group: ThreadGroup
   onPostDeleted: (predicate: (item: ThreadGroup) => boolean) => void
   guestMode: boolean
+  /** 本文中で強調する語（検索結果の表示用） */
+  highlightWords?: string[]
+  /** true になったとき、一致した返信が見えるようスレッドを開く */
+  expandForMatch?: boolean
+  onEntryChange?: (postUri: string, entry: TimelineSkyshareEntry | null) => void
 }
 
 /**
@@ -26,14 +31,26 @@ type Props = {
  * - `group`: バックエンドが確定させたスレッドグループ（`GET /v2/entries`の`threads`の1件）
  * - `onPostDeleted`: 削除成功時、一覧から該当スレッドグループを取り除くための述語ベースコールバック
  * - `guestMode`: ゲスト表示か
+ * - `highlightWords`・`expandForMatch`: 検索結果での強調と展開
+ * - `onEntryChange`: Entry の作成・削除の成功後に呼ぶコールバック
  *
  * Output:
  * - `group.replies.length === 0`: 既存`PostCard`と同じ単一カード
  * - 2件以上: 折りたたみ/展開可能なスレッドカード
  */
-const Component = ({ group, onPostDeleted, guestMode }: Props) => {
+const Component = ({
+  group,
+  onPostDeleted,
+  guestMode,
+  highlightWords,
+  expandForMatch = false,
+  onEntryChange,
+}: Props) => {
   const { tn, t } = useT()
-  const [expanded, setExpanded] = useState(false)
+  const [expanded, setExpanded] = useState(expandForMatch)
+  useEffect(() => {
+    if (expandForMatch) setExpanded(true)
+  }, [expandForMatch, highlightWords])
   const entryVisualSourcePost = resolveEntryVisualSourcePost(group)
   // グループ内に Entry の画像取得元も Entry もなければ、全カードをグレーアウトする。
   const threadMuted =
@@ -48,6 +65,8 @@ const Component = ({ group, onPostDeleted, guestMode }: Props) => {
         item={group.rootPost}
         onPostDeleted={removeThisGroup}
         guestMode={guestMode}
+        highlightWords={highlightWords}
+        onEntryChange={onEntryChange}
       />
     )
   }
@@ -58,6 +77,8 @@ const Component = ({ group, onPostDeleted, guestMode }: Props) => {
         item={group.rootPost}
         onPostDeleted={removeThisGroup}
         guestMode={guestMode}
+        highlightWords={highlightWords}
+        onEntryChange={onEntryChange}
         postCreateEntryButton={!!entryVisualSourcePost}
         entryVisualSourcePost={entryVisualSourcePost ?? undefined}
         entrySourcePost={group.rootPost}
@@ -81,6 +102,8 @@ const Component = ({ group, onPostDeleted, guestMode }: Props) => {
                 item={reply}
                 onPostDeleted={removeThisGroup}
                 guestMode={guestMode}
+                highlightWords={highlightWords}
+                onEntryChange={onEntryChange}
                 hideToolbar
                 muted={threadMuted}
               />
