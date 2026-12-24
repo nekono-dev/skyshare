@@ -321,6 +321,8 @@ const Component = ({ avatarUrl }: Props) => {
           hasMore={infiniteController.hasMore}
           loadingMore={infiniteController.loadingMore}
           onLoadMore={infiniteController.loadMore}
+          error={infiniteController.loadMoreError}
+          onRetry={infiniteController.retryLoadMore}
           showEndMessage={!error && !empty}
           endText={t("common.listEnd")}
           ariaLabel={t("post.timeline.infiniteAria")}
