@@ -12,6 +12,7 @@ import type {
     TimelineSkyshareEntry,
 } from "@/lib/timeline/posts"
 import {
+    GUEST_VIDEO_OG_IMAGE_PATH,
     GUEST_VIDEO_PLAYLIST_URL,
     GUEST_VIDEO_POSTER_PATH,
     SAMPLE_OG_IMAGE_PATH,
@@ -90,7 +91,7 @@ const buildSample = (
  * - `t`: 表示言語の翻訳関数
  *
  * Output:
- * - リンク作成済みの画像投稿・未作成の画像投稿・動画投稿・スレッドの 4 件（新しい順）
+ * - リンク作成済みの画像投稿・未作成のスレッド・未作成の動画投稿の 3 件（新しい順）
  */
 export const buildGuestSamples = (t: Translator["t"]): GuestSample[] => [
     buildSample(t, {
@@ -112,44 +113,9 @@ export const buildGuestSamples = (t: Translator["t"]): GuestSample[] => [
         },
     }),
     buildSample(t, {
-        rkey: "guestunlinked",
+        rkey: "guestthread",
         linked: false,
         indexedAt: "2026-09-05T09:00:00.000Z",
-        text: t("guest.unlinked.text"),
-        images: [
-            {
-                url: SAMPLE_PHOTO_PATH,
-                alt: t("guest.photoAlt"),
-                cid: "bafkreiguestunlinked",
-                aspectRatio: SAMPLE_ASPECT_RATIO,
-            },
-        ],
-        entry: {
-            heading: t("guest.unlinked.heading"),
-            visualUrl: SAMPLE_PHOTO_PATH,
-        },
-    }),
-    buildSample(t, {
-        rkey: "guestvideo",
-        linked: false,
-        indexedAt: "2026-09-04T08:30:00.000Z",
-        text: t("guest.video.text"),
-        video: {
-            cid: "bafkreiguestvideo",
-            playlistUrl: GUEST_VIDEO_PLAYLIST_URL,
-            thumbnailUrl: GUEST_VIDEO_POSTER_PATH,
-            alt: t("guest.video.alt"),
-            aspectRatio: { width: 16, height: 9 },
-        },
-        entry: {
-            heading: t("guest.video.heading"),
-            visualUrl: GUEST_VIDEO_POSTER_PATH,
-        },
-    }),
-    buildSample(t, {
-        rkey: "guestthread",
-        linked: true,
-        indexedAt: "2026-09-03T12:00:00.000Z",
         text: t("guest.thread.rootText"),
         images: [
             {
@@ -166,9 +132,26 @@ export const buildGuestSamples = (t: Translator["t"]): GuestSample[] => [
         replies: [
             {
                 rkey: "guestthreadreply",
-                indexedAt: "2026-09-03T12:05:00.000Z",
+                indexedAt: "2026-09-05T09:05:00.000Z",
                 text: t("guest.thread.replyText"),
             },
         ],
+    }),
+    buildSample(t, {
+        rkey: "guestvideo",
+        linked: false,
+        indexedAt: "2026-09-04T08:30:00.000Z",
+        text: t("guest.video.text"),
+        video: {
+            cid: "bafkreiguestvideo",
+            playlistUrl: GUEST_VIDEO_PLAYLIST_URL,
+            thumbnailUrl: GUEST_VIDEO_POSTER_PATH,
+            alt: t("guest.video.alt"),
+            aspectRatio: { width: 16, height: 9 },
+        },
+        entry: {
+            heading: t("guest.video.heading"),
+            visualUrl: GUEST_VIDEO_OG_IMAGE_PATH,
+        },
     }),
 ]

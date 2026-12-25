@@ -21,7 +21,6 @@ test.describe("guest demo", () => {
             /夕焼けの山を描きました/,
             /海へ行ってきました/,
             /星空を撮影しました/,
-            /週末の旅行記です/,
         ]) {
             await expect(page.getByText(text).first()).toBeVisible()
         }
@@ -31,7 +30,7 @@ test.describe("guest demo", () => {
         await expect(page.getByText(/共有リンク（Entry）/)).toBeVisible()
         await expect(
             page.getByRole("link", { name: "Entryを開く" }),
-        ).toHaveCount(2)
+        ).toHaveCount(1)
 
         await page.getByRole("link", { name: "ログイン", exact: true }).click()
         await expect(page).toHaveURL(/\/login\/$/)
@@ -51,7 +50,7 @@ test.describe("guest demo", () => {
     })
 
     for (const [rkey, text] of [
-        ["guestunlinked", /海へ行ってきました/],
+        ["guestthread", /海へ行ってきました/],
         ["guestvideo", /星空を撮影しました/],
     ] as const) {
         test(`simulates creating and deleting the link of ${rkey} without calling the API`, async ({
@@ -83,6 +82,11 @@ test.describe("guest demo", () => {
             )
             await expect(entryPage.getByText(text).first()).toBeVisible()
             await expect(entryPage.getByTestId("entry-visual")).toBeVisible()
+            if (rkey === "guestthread") {
+                await expect(
+                    entryPage.getByText(/2日目は港町を散歩/),
+                ).toBeVisible()
+            }
             await entryPage.close()
 
             await card.getByRole("button", { name: "投稿を削除" }).click()
@@ -96,29 +100,45 @@ test.describe("guest demo", () => {
         })
     }
 
+    test("plays the sample video in the list until its link is created", async ({
+        page,
+    }) => {
+        await page.goto("/?guest=1")
+        const card = page
+            .locator("article")
+            .filter({ hasText: /星空を撮影しました/ })
+        await card.getByRole("button", { name: "動画を再生" }).click()
+        const video = card.locator("video")
+        await expect
+            .poll(() =>
+                video.evaluate(
+                    (element: HTMLVideoElement) => element.currentTime,
+                ),
+            )
+            .toBeGreaterThan(0.5)
+        await expect(card.getByRole("alert")).toHaveCount(0)
+
+        await card.getByRole("button", { name: "Skyshare Entryを作成" }).click()
+        await page.getByRole("button", { name: "閉じる" }).click()
+        await expect(card.getByTestId("video-player")).toHaveCount(0)
+    })
+
     for (const path of ["/?guest=1", "/entries/?guest=1"]) {
         test(`opens the demo page of the selected entry from ${path}`, async ({
             page,
             context,
         }) => {
             await page.goto(path)
-            const links = page.getByRole("link", { name: "Entryを開く" })
-            for (const [index, rkey, text] of [
-                [0, "guestlinked", /夕焼けの山を描きました/],
-                [1, "guestthread", /2日目は港町を散歩/],
-            ] as const) {
-                const opened = context.waitForEvent("page")
-                await links.nth(index).click()
-                const entryPage = await opened
-                await expect(entryPage).toHaveURL(
-                    `https://localhost:4321/entries/sample/${rkey}/`,
-                )
-                await expect(entryPage.getByText(text).first()).toBeVisible()
-                await expect(
-                    entryPage.getByTestId("entry-visual"),
-                ).toBeVisible()
-                await entryPage.close()
-            }
+            const opened = context.waitForEvent("page")
+            await page.getByRole("link", { name: "Entryを開く" }).click()
+            const entryPage = await opened
+            await expect(entryPage).toHaveURL(
+                "https://localhost:4321/entries/sample/guestlinked/",
+            )
+            await expect(
+                entryPage.getByText(/夕焼けの山を描きました/).first(),
+            ).toBeVisible()
+            await expect(entryPage.getByTestId("entry-visual")).toBeVisible()
         })
     }
 

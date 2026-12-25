@@ -32,17 +32,8 @@ const posts: EntryPostView[] = thread
           author: post.author,
           createdAt: post.indexedAt,
           text: post.text,
-          // お試しの動画は再生できる実体がないため、静止画で見せる
-          images: post.video
-              ? [
-                    {
-                        url: post.video.thumbnailUrl,
-                        alt: post.video.alt ?? "",
-                        cid: post.video.cid,
-                        aspectRatio: post.video.aspectRatio,
-                    },
-                ]
-              : post.images,
+          images: post.images,
+          video: post.video,
           engagement:
               index === 0
                   ? { likeCount: 24, repostCount: 5, replyCount: thread.replies.length, quoteCount: 1 }

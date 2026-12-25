@@ -32,7 +32,6 @@ describe("URLs use the production domain", () => {
         const { entries } = getGuestDummyData(translator)
         expect(entries.map(entry => entry.webUrl)).toEqual([
             "https://skyshare.nekono.dev/entries/sample/guestlinked/",
-            "https://skyshare.nekono.dev/entries/sample/guestthread/",
         ])
         for (const entry of entries) {
             const rkey = entry.webUrl?.split("/").at(-2) ?? ""

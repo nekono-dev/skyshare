@@ -1,5 +1,5 @@
 /**
- * 投稿詳細の動画プレイヤー。操作されるまで動画データと hls.js を読み込まない。
+ * 投稿一覧と投稿詳細で共有する動画プレイヤー。操作されるまで動画データと hls.js を読み込まない。
  * - `hls.js` に対応する環境では `hls.js`、非対応でネイティブ HLS を再生できる環境（Safari など）ではネイティブで再生する。
  * - 再生に失敗した場合は、元投稿へのリンクを表示する。
  */
@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react"
 import { useT } from "@/components/i18n/useTranslation"
 import type { SourceVideo } from "@/lib/entry/entry"
 import VideoPlayButton from "@/components/timeline/PostBody/VideoPlayButton"
-import { videoAspectOf } from "@/components/timeline/PostBody/VideoThumbnail"
+import { videoAspectOf } from "@/components/timeline/PostBody/videoAspect"
 import styles from "./index.module.css"
 
 type Props = {
@@ -91,6 +91,7 @@ const VideoPlayer = ({ video, postUrl }: Props) => {
             className={styles.poster}
             src={video.thumbnailUrl}
             alt={video.alt}
+            loading="lazy"
           />
           <VideoPlayButton />
         </button>

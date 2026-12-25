@@ -181,8 +181,7 @@ const Component = ({
         images={galleryImages}
         video={video}
         unsupportedVideo={unsupportedVideo}
-        videoInteractive={false}
-        unsupportedVideoLinkUrl={item.url}
+        videoFallbackUrl={guestMode ? undefined : item.url}
         imagesInteractive={imagesInteractive}
       />
 
