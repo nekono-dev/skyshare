@@ -132,11 +132,14 @@
 
   color-scheme: light;
 
-  /* Font stack: Gothic / sans-serif bias, system fonts for macOS/Windows */
+  /*
+    画面全体のフォント。先頭は自サイトから配信する Web フォント（Baselayout が読み込む）。
+    届くまでと、読み込めないときは、後ろに並べた端末のフォントで表示する。
+  */
   --font-family-sans:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans JP",
-    "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", "Helvetica Neue", Arial,
-    sans-serif;
+    "Noto Sans JP Variable", "Noto Sans JP", -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo",
+    "Helvetica Neue", Arial, sans-serif;
 
   /* Font sizes (base: 16px) */
   --font-size-base-px: 16px;
