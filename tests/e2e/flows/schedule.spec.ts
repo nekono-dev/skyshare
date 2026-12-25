@@ -39,6 +39,24 @@ test.describe("schedule flow", () => {
             timeout: 30_000,
         })
 
+        // 登録状態の応答を待つ間も、有効なら ON のまま操作だけを止める。
+        let release = () => {}
+        const held = new Promise<void>(resolve => {
+            release = resolve
+        })
+        await page.route("**/v2/schedules/credential/", async route => {
+            await held
+            await route.continue()
+        })
+        await page.goto("/settings/")
+        const scheduleSwitch = page.getByRole("switch", { name: "予約投稿" })
+        await expect(scheduleSwitch).toBeChecked()
+        await expect(scheduleSwitch).toBeDisabled()
+        release()
+        await expect(scheduleSwitch).toBeEnabled()
+        await expect(scheduleSwitch).toBeChecked()
+        await page.unroute("**/v2/schedules/credential/")
+
         // Schedule a post for the selected date and time.
         await page.goto("/post/")
         await page.waitForLoadState("networkidle")
