@@ -1,160 +1,147 @@
-/** ゲスト表示用の投稿一覧とスレッドを組み立てる。 */
-import type { ThreadGroup, TimelinePost } from "@/lib/timeline/posts"
-import type { Translator } from "@/lib/i18n/translate"
-import { buildGuestBasicPosts } from "./postsBasic"
-import { buildGuestThreadPosts } from "./postsThread"
-
 /**
- * `posts` から uri で 1 件取り出す。見つからなければ例外にする（ダミーの不整合を早く気付くため）。
+ * ゲスト表示用のスレッド一覧を組み立てる。
  *
- * Input:
- * - `posts`: 投稿の一覧
- * - `uri`: 取り出す投稿の AT URI
- *
- * Output:
- * - 見つかった投稿
+ * - 利用者に機能を紹介するためのデータで、紹介したい使い方 1 つにつき 1 件だけ置く。
+ * - 表示の確認用の投稿は追加しない（確認には検証用アカウントを使う。`docs/DEVELOP.md` の「検証用アカウント」）。
  */
-export const findGuestPost = (
-    posts: readonly TimelinePost[],
-    uri: string,
-): TimelinePost => {
-    const post = posts.find(candidate => candidate.uri === uri)
-    if (!post) {
-        throw new Error(`guest/posts.ts: post not found: ${uri}`)
+import { entryAtUri } from "@/lib/atproto/nsid"
+import type { Translator } from "@/lib/i18n/translate"
+import type {
+    ThreadGroup,
+    TimelinePost,
+    TimelineSkyshareEntry,
+} from "@/lib/timeline/posts"
+import {
+    GUEST_SAMPLE_ENTRY_PATH,
+    GUEST_VIDEO_PLAYLIST_URL,
+    GUEST_VIDEO_POSTER_PATH,
+    SAMPLE_OG_IMAGE_PATH,
+    SAMPLE_PHOTO_PATH,
+} from "./assets"
+
+const GUEST_DID = "did:plc:guestdemo"
+
+/** 投稿ごとに異なる項目。残りの項目は `rkey` から組み立てる */
+type GuestPostSeed = Pick<TimelinePost, "indexedAt" | "text"> &
+    Partial<Pick<TimelinePost, "images" | "video">> & {
+        rkey: string
+        /** 作成済みリンクの見出しとカード画像。省略時はリンク未作成 */
+        entry?: { heading: string; visualUrl: string }
     }
-    return post
+
+const buildPost = (t: Translator["t"], seed: GuestPostSeed): TimelinePost => {
+    const uri = `at://${GUEST_DID}/app.bsky.feed.post/${seed.rkey}`
+    const cid = `bafyrei${seed.rkey}`
+    const skyshareEntry: TimelineSkyshareEntry | undefined = seed.entry && {
+        uri: entryAtUri(GUEST_DID, `${seed.rkey}entry`),
+        cid: `${cid}entry`,
+        createdAt: seed.indexedAt,
+        sourceUri: uri,
+        sourceCid: cid,
+        heading: seed.entry.heading,
+        caption: seed.text,
+        visualUrl: seed.entry.visualUrl,
+        webUrl: GUEST_SAMPLE_ENTRY_PATH,
+    }
+    return {
+        uri,
+        cid,
+        url: `https://bsky.app/profile/guest.demo/post/${seed.rkey}`,
+        indexedAt: seed.indexedAt,
+        author: {
+            did: GUEST_DID,
+            handle: "guest.demo",
+            displayName: t("guest.userName"),
+        },
+        text: seed.text,
+        images: seed.images ?? [],
+        ...(seed.video ? { video: seed.video } : {}),
+        ...(skyshareEntry ? { skyshareEntry } : {}),
+    }
 }
 
 /**
- * ゲスト表示用の投稿の一覧を、指定言語の文言で組み立てる。
+ * ゲスト表示用のスレッドの一覧を、指定言語の文言で組み立てる。
  *
  * Input:
  * - `t`: 表示言語の翻訳関数
  *
  * Output:
- * - ダミーの投稿の一覧
+ * - リンク作成済みの画像投稿・未作成の画像投稿・動画投稿・スレッドの 4 件（新しい順）
  */
-export const buildGuestPosts = (t: Translator["t"]): TimelinePost[] => {
-    return [...buildGuestBasicPosts(t), ...buildGuestThreadPosts(t)]
-}
-
-/**
- * ゲスト表示用のスレッド（`threads`）を、投稿の一覧から組み立てる。
- *
- * Input:
- * - `posts`: `buildGuestPosts` の結果
- *
- * Output:
- * - ダミーのスレッドの一覧
- */
-export const buildGuestThreads = (
-    posts: readonly TimelinePost[],
-): ThreadGroup[] => {
-    const find = (uri: string) => findGuestPost(posts, uri)
-    /**
-     * `GET /v2/entries`のスレッド構造化済みレスポンス（`threads`）を模したゲスト表示用データ。
-     * バックエンドが`buildTimelineThreads`で確定させる形を、
-     * `posts`の実体を再利用してあらかじめ手書きでネストしたもの。
-     */
-    const threads: ThreadGroup[] = [
-        {
-            rootPost: find("at://did:plc:guestdemo/app.bsky.feed.post/guest1"),
-            replies: [],
-        },
-        {
-            rootPost: find("at://did:plc:guestdemo/app.bsky.feed.post/guest2"),
-            replies: [],
-        },
-        {
-            rootPost: find("at://did:plc:guestdemo/app.bsky.feed.post/guest3"),
-            replies: [],
-        },
-        {
-            rootPost: find(
-                "at://did:plc:guestdemo/app.bsky.feed.post/guest-video",
-            ),
-            replies: [],
-        },
-        {
-            rootPost: find(
-                "at://did:plc:guestdemo/app.bsky.feed.post/guest-video-unsupported",
-            ),
-            replies: [],
-        },
-        {
-            rootPost: find(
-                "at://did:plc:guestdemo/app.bsky.feed.post/guest-multi-image",
-            ),
-            replies: [],
-        },
-        {
-            rootPost: find(
-                "at://did:plc:guestdemo/app.bsky.feed.post/guest-rich-text",
-            ),
-            replies: [],
-        },
-        {
-            rootPost: find(
-                "at://did:plc:guestdemo/app.bsky.feed.post/guest-thread-a-root",
-            ),
-            replies: [
-                find(
-                    "at://did:plc:guestdemo/app.bsky.feed.post/guest-thread-a-mid",
-                ),
-                find(
-                    "at://did:plc:guestdemo/app.bsky.feed.post/guest-thread-a-tail",
-                ),
+export const buildGuestThreads = (t: Translator["t"]): ThreadGroup[] => [
+    {
+        rootPost: buildPost(t, {
+            rkey: "guestlinked",
+            indexedAt: "2026-09-06T10:00:00.000Z",
+            text: t("guest.linked.text"),
+            images: [
+                {
+                    url: SAMPLE_OG_IMAGE_PATH,
+                    alt: t("guest.linked.imageAlt"),
+                    cid: "bafkreiguestlinked",
+                },
             ],
-        },
-        {
-            rootPost: find(
-                "at://did:plc:guestdemo/app.bsky.feed.post/guest-thread-b-root",
-            ),
-            replies: [
-                find(
-                    "at://did:plc:guestdemo/app.bsky.feed.post/guest-thread-b-tail",
-                ),
+            entry: {
+                heading: t("guest.linked.heading"),
+                visualUrl: SAMPLE_OG_IMAGE_PATH,
+            },
+        }),
+        replies: [],
+    },
+    {
+        rootPost: buildPost(t, {
+            rkey: "guestunlinked",
+            indexedAt: "2026-09-05T09:00:00.000Z",
+            text: t("guest.unlinked.text"),
+            images: [
+                {
+                    url: SAMPLE_PHOTO_PATH,
+                    alt: t("guest.photoAlt"),
+                    cid: "bafkreiguestunlinked",
+                },
             ],
-        },
-        {
-            rootPost: find(
-                "at://did:plc:guestdemo/app.bsky.feed.post/guest-thread-c-root",
-            ),
-            replies: [
-                find(
-                    "at://did:plc:guestdemo/app.bsky.feed.post/guest-thread-c-mid",
-                ),
-                find(
-                    "at://did:plc:guestdemo/app.bsky.feed.post/guest-thread-c-tail",
-                ),
+        }),
+        replies: [],
+    },
+    {
+        rootPost: buildPost(t, {
+            rkey: "guestvideo",
+            indexedAt: "2026-09-04T08:30:00.000Z",
+            text: t("guest.video.text"),
+            video: {
+                cid: "bafkreiguestvideo",
+                playlistUrl: GUEST_VIDEO_PLAYLIST_URL,
+                thumbnailUrl: GUEST_VIDEO_POSTER_PATH,
+                alt: t("guest.video.alt"),
+                aspectRatio: { width: 16, height: 9 },
+            },
+        }),
+        replies: [],
+    },
+    {
+        rootPost: buildPost(t, {
+            rkey: "guestthread",
+            indexedAt: "2026-09-03T12:00:00.000Z",
+            text: t("guest.thread.rootText"),
+            images: [
+                {
+                    url: SAMPLE_PHOTO_PATH,
+                    alt: t("guest.photoAlt"),
+                    cid: "bafkreiguestthread",
+                },
             ],
-        },
-        {
-            rootPost: find(
-                "at://did:plc:guestdemo/app.bsky.feed.post/guest-thread-d-root",
-            ),
-            replies: [
-                find(
-                    "at://did:plc:guestdemo/app.bsky.feed.post/guest-thread-d-mid",
-                ),
-            ],
-        },
-        {
-            rootPost: find(
-                "at://did:plc:guestdemo/app.bsky.feed.post/guest-thread-e-root",
-            ),
-            replies: [
-                find(
-                    "at://did:plc:guestdemo/app.bsky.feed.post/guest-thread-e-tail",
-                ),
-            ],
-        },
-        {
-            rootPost: find(
-                "at://did:plc:guestdemo/app.bsky.feed.post/guest-unknown",
-            ),
-            replies: [],
-        },
-    ]
-    return threads
-}
+            entry: {
+                heading: t("guest.thread.heading"),
+                visualUrl: SAMPLE_PHOTO_PATH,
+            },
+        }),
+        replies: [
+            buildPost(t, {
+                rkey: "guestthreadreply",
+                indexedAt: "2026-09-03T12:05:00.000Z",
+                text: t("guest.thread.replyText"),
+            }),
+        ],
+    },
+]

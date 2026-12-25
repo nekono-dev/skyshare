@@ -1,0 +1,66 @@
+---
+/**
+ * はじめての利用者に Skyshare でできることを 3 つの手順で紹介し、お試し表示とログインへ導く。
+ *
+ * - 文言は `data-i18n` を付け、静的に配信した後も表示言語の切り替えに追従させる。
+ * - 手順の図は飾りのため、読み上げの対象から外す。
+ */
+import { SAMPLE_OG_IMAGE_PATH } from "@/lib/timeline/guest"
+import { createTranslator } from "@/lib/i18n/translate"
+import blueskyIcon from "@/images/bluesky.svg"
+import twitterIcon from "@/images/twitter.svg"
+import taittsuuIcon from "@/images/taittsuu.png"
+import mastodonIcon from "@/images/mastodon.svg"
+import misskeyIcon from "@/images/misskey.svg"
+import ui from "@/styles/ui.module.css"
+import styles from "./index.module.css"
+
+const { t } = createTranslator(Astro.locals.locale)
+const shareIcons = [twitterIcon, taittsuuIcon, mastodonIcon, misskeyIcon]
+const textButton = `${ui["base-button"]} ${ui["text-button"]}`
+---
+
+<section class={styles.intro}>
+    <h1 class={styles.heading} data-i18n="page.guest.heading">{t("page.guest.heading")}</h1>
+    <p class={styles.lead} data-i18n="page.guest.lead">{t("page.guest.lead")}</p>
+
+    <ol class={styles.steps}>
+        <li class={`${ui["base-card"]} ${styles.step}`}>
+            <div class={styles.figure} aria-hidden="true">
+                <img src={blueskyIcon.src} width={48} height={48} alt="" />
+            </div>
+            <div>
+                <h2 class={styles.title} data-i18n="page.guest.post.title">{t("page.guest.post.title")}</h2>
+                <p class={styles.body} data-i18n="page.guest.post.body">{t("page.guest.post.body")}</p>
+            </div>
+        </li>
+        <li class={`${ui["base-card"]} ${styles.step}`}>
+            <div class={styles.figure} aria-hidden="true">
+                <img class={styles["card-image"]} src={SAMPLE_OG_IMAGE_PATH} width={1200} height={630} alt="" />
+            </div>
+            <div>
+                <h2 class={styles.title} data-i18n="page.guest.link.title">{t("page.guest.link.title")}</h2>
+                <p class={styles.body} data-i18n="page.guest.link.body">{t("page.guest.link.body")}</p>
+            </div>
+        </li>
+        <li class={`${ui["base-card"]} ${styles.step}`}>
+            <div class={`${styles.figure} ${styles.services}`} aria-hidden="true">
+                {shareIcons.map(icon => <img src={icon.src} width={28} height={28} alt="" />)}
+            </div>
+            <div>
+                <h2 class={styles.title} data-i18n="page.guest.share.title">{t("page.guest.share.title")}</h2>
+                <p class={styles.body} data-i18n="page.guest.share.body">{t("page.guest.share.body")}</p>
+            </div>
+        </li>
+    </ol>
+
+    <div class={styles.actions}>
+        <a class={`${textButton} ${ui["blue-button"]}`} href="/?guest=1" data-i18n="page.guest.try">
+            {t("page.guest.try")}
+        </a>
+        <a class={`${textButton} ${ui["white-button"]}`} href="/login/" data-i18n="page.guest.login">
+            {t("page.guest.login")}
+        </a>
+    </div>
+    <p class={styles.note} data-i18n="page.guest.tryNote">{t("page.guest.tryNote")}</p>
+</section>

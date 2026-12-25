@@ -16,10 +16,10 @@ import { useInfiniteScrollController } from "@/components/common/list/ComponentL
 import InfiniteScrollSentinel from "@/components/common/list/InfiniteScrollSentinel"
 import EntryCard from "@/components/entry/EntryList/EntryCard"
 import { isSessionKnownUnauthenticated } from "@/lib/session/activeAccountSession"
+import GuestNotice from "@/components/guest/GuestNotice"
 import { getGuestDummyData } from "@/lib/timeline/guest"
 import type { TimelineSkyshareEntry } from "@/lib/timeline/posts"
 import { isGuestModeRequested } from "@/lib/guestMode"
-import ui from "@/styles/ui.module.css"
 import styles from "./index.module.css"
 
 /**
@@ -130,13 +130,7 @@ const Component = () => {
 
   return (
     <section>
-      {guestMode && (
-        <p
-          className={`${ui["base-card"]} ${ui["base-padding"]} ${styles["guest-notice"]}`}
-        >
-          {t("entry.list.guestNotice")}
-        </p>
-      )}
+      {guestMode && <GuestNotice messageKey="entry.list.guestNotice" />}
       {loading || error || empty ? (
         <p className={error ? styles["error-state"] : styles["empty-state"]}>
           {message}

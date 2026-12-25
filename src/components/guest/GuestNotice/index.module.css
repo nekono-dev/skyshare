@@ -1,0 +1,15 @@
+.card {
+  margin: 0 0 var(--space-2);
+  line-height: 1.6;
+}
+
+.message {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+}

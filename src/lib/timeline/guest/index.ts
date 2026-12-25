@@ -1,23 +1,18 @@
 /**
- * ログイン不要のゲスト表示で使う投稿・スレッド・Entry の固定データを、表示言語ごとに提供する。
- * 実際の Bluesky API に接続せず、表示確認用のデータを返す。
+ * ログイン不要のゲスト表示で使うスレッド・Entry の固定データを、表示言語ごとに提供する。
+ * 実際の Bluesky API に接続せず、利用者に機能を紹介するデータを返す。
  * SSR と CSR の描画を一致させるため、日時などの値は固定している。
  */
 import type { Locale } from "@/lib/i18n/locale"
 import type { Translator } from "@/lib/i18n/translate"
-import type {
-    ThreadGroup,
-    TimelinePost,
-    TimelineSkyshareEntry,
-} from "@/lib/timeline/posts"
+import type { ThreadGroup, TimelineSkyshareEntry } from "@/lib/timeline/posts"
 import type { EntryDeleteScope } from "@/lib/timeline/resolveEntryDeleteScope"
 import { buildGuestDeleteScopes, buildGuestEntries } from "./entries"
-import { buildGuestPosts, buildGuestThreads } from "./posts"
+import { buildGuestThreads } from "./posts"
 
-export { GUEST_SAMPLE_ENTRY_PATH } from "./assets"
+export { GUEST_SAMPLE_ENTRY_PATH, SAMPLE_OG_IMAGE_PATH } from "./assets"
 
 type GuestDummyData = {
-    posts: TimelinePost[]
     threads: ThreadGroup[]
     entries: TimelineSkyshareEntry[]
     deleteScopes: Record<string, EntryDeleteScope>
@@ -32,14 +27,15 @@ type GuestDummyData = {
  * - `t`: 表示言語の翻訳関数
  *
  * Output:
- * - 投稿・スレッド・Entry・削除範囲判定テーブルの一式
+ * - スレッド・Entry・削除範囲判定テーブルの一式
  */
 const buildGuestDummyData = (t: Translator["t"]): GuestDummyData => {
-    const posts = buildGuestPosts(t)
-    const threads = buildGuestThreads(posts)
-    const deleteScopes = buildGuestDeleteScopes(posts)
-    const entries = buildGuestEntries(t)
-    return { posts, threads, entries, deleteScopes }
+    const threads = buildGuestThreads(t)
+    return {
+        threads,
+        entries: buildGuestEntries(threads),
+        deleteScopes: buildGuestDeleteScopes(threads),
+    }
 }
 
 // 言語ごとの組み立て結果を使い回す（内容は言語のみに依存する固定データのため、

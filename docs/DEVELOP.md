@@ -110,7 +110,7 @@ Git 管理外のファイル（`node_modules`・`src/client/`・`wrangler.jsonc`
 
 - 設定の生成（`config/<名前>.json` → `wrangler.jsonc`）は `scripts/config/render-wrangler.mjs` が行う。生成の入口は `renderWranglerFile`（同じプロセスで呼べる）。
 - 秘密の準備（`.dev.vars` の空の値を埋める）は `scripts/secrets/prepare-local-env.mjs`、GitHub と Worker への登録は `scripts/secrets/sync-github-variables.mjs` と `scripts/secrets/ensure-worker-secrets.mjs` が行う。
-- 認証情報（`CLOUDFLARE_API_TOKEN`・`CLOUDFLARE_ACCOUNT_ID`・`SKYSHARE_E2E_APP_PASSWORD`）は、起動時に `.dev.vars` から環境変数へ補う（`scripts/lib/dev-vars.mjs`）。シェルの環境変数が先で、未設定または空の名前だけを補い、値は出力せず書き戻さない。対象は `npm run sync:github`、`scripts/secrets/ensure-worker-secrets.mjs`、`npm run test:live`、wrangler を呼ぶ `deploy`・`prev`・`dev:build`（`scripts/dev/with-dev-vars.mjs` 経由）。`npm run survey` は空の環境変数や空行に独自の決まりがあるため別で、[survey-operation.md](./survey-operation.md) に従う。
+- 認証情報（`CLOUDFLARE_API_TOKEN`・`CLOUDFLARE_ACCOUNT_ID`・`SKYSHARE_E2E_APP_PASSWORD`）は、起動時に `.dev.vars` から環境変数へ補う（`scripts/lib/dev-vars.mjs`）。シェルの環境変数が先で、未設定または空の名前だけを補い、値は出力せず書き戻さない。対象は `npm run sync:github`、`scripts/secrets/ensure-worker-secrets.mjs`、`npm run test:live`、`npm run live:login`、wrangler を呼ぶ `deploy`・`prev`・`dev:build`（`scripts/dev/with-dev-vars.mjs` 経由）。`npm run survey` は空の環境変数や空行に独自の決まりがあるため別で、[survey-operation.md](./survey-operation.md) に従う。
 - 自動化に使う資材は `scripts/` に置く（npm スクリプト・CI・hooks・設定ファイルから呼ばれるもの）。`scripts/` の領域は `agent`・`config`・`secrets`・`survey`（アンケートの設定の生成）・`e2e`・`dev`・`build`・`git`・`lib`。
 - `hack/` は手作業のための便利ツール置き場。無くても自動化は動く。現在は `hack/survey-cli/`（`npm run survey`。アンケートの登録・状態確認・除去の CLI）だけ。状態確認は指定環境の設定と目録を合わせた表全体を返し、それ以外は固定の 1 行を返す。
 
@@ -144,20 +144,65 @@ npm run test:e2e -- --project=firefox # 引数は Playwright に渡す
 - ヘッドレスブラウザで日本語や絵文字を表示するには、フォントが要る（例: `sudo apt-get install fonts-noto-cjk fonts-noto-color-emoji`）。
 - CI（`.github/workflows/e2e.yaml`）は、`npm run codegen` の後に `npm run test:e2e` を実行する。PR の必須ゲートで、`deploy.yaml` からも呼ばれる。
 
-### 4.2 実アカウントのテスト（live・任意）
+### 4.2 検証用アカウント（実際の画面の確認）
 
-実 Bluesky（PDS）との契約（セッションの作成、ハンドルの解決、プロフィールの取得）を、検証用アカウントで確かめる。**開発者がローカルで任意に実行する。CI・pre-push・`npm run test:all` には含めない。** 読み取り専用で、投稿などは作らない。
+新しい機能や表示の変更を実際の画面で確かめるときは、検証用アカウントでログインして行う。ゲスト表示（`/guest/`・`/?guest=1`）は利用者に機能を紹介する場所であり、確認用の投稿や状態を追加しない。
 
-1. 検証専用のアカウントを用意する（本番のアカウントは使わない）。
-2. 非秘密の値を `config/live.json` に書く（雛形は `config/live.example.json`。`identifier` がハンドル、`service` は省略可）。
-3. アプリパスワードを `.dev.vars` の `SKYSHARE_E2E_APP_PASSWORD` に書く（雛形は `config/.dev.vars.template`）。`.env` 系のファイルは使わない。
-4. 実行する。
+確認の手段は、目的で使い分ける。
+
+| 目的                                           | 手段                                        | 接続先         | 自動実行                   |
+| ---------------------------------------------- | ------------------------------------------- | -------------- | -------------------------- |
+| 操作の流れが壊れていないことを繰り返し確かめる | `npm run test:e2e`（4.1）                   | 偽の Bluesky   | する（pre-push・CI）       |
+| 実際のデータで画面の見た目と動作を確かめる     | `npm run live:login` でログインしたブラウザ | 実際の Bluesky | しない（手元で任意に実行） |
+| Bluesky の API の応答が想定どおりか確かめる    | `npm run test:live`（読み取りだけ）         | 実際の Bluesky | しない（手元で任意に実行） |
+
+#### 設定
+
+検証専用のアカウントを用意する（個人や運営のアカウントは使わない）。環境変数が先で、無い値をファイルで補う。
+
+| 値               | 環境変数                    | ファイル                                                                |
+| ---------------- | --------------------------- | ----------------------------------------------------------------------- |
+| ハンドル         | `SKYSHARE_E2E_IDENTIFIER`   | `config/live.json` の `identifier`（雛形は `config/live.example.json`） |
+| アプリパスワード | `SKYSHARE_E2E_APP_PASSWORD` | `.dev.vars`（雛形は `config/.dev.vars.template`）                       |
+| PDS の URL       | なし                        | `config/live.json` の `service`（省略時は `https://bsky.social`）       |
+
+アプリパスワードは、ログ・スクリーンショット・コミット・CI の設定に残さない。`.env` 系のファイルは使わない。
+
+#### ログインして確認する
 
 ```sh
-npm run test:live
+npm run dev                  # 別の端末で起動しておく
+npm run live:login           # ログイン済みの状態を tests/e2e/.auth/live.json に保存する
+npm run live:login -- --open # 続けて、ログイン済みのブラウザを開く（画面のある環境だけ）
+npm run live:login -- --url https://<名前>.develop.<SITE_HOST> # プレビューを確認する
 ```
 
-設定が無いとき、テストは全てスキップされ（理由を表示）、終了コードは 0 になる。
+- 接続先は、手元（`localhost`）と、`config/production.json` の `siteHost` の develop 環境・プレビューに限る。それ以外へはアプリパスワードを送らずに失敗する。
+- 自動操作（Playwright）では、保存した状態を読み込んで使う。
+
+  ```js
+  const context = await browser.newContext({
+    storageState: "tests/e2e/.auth/live.json",
+    ignoreHTTPSErrors: true, // 手元の自己署名の証明書のため
+  })
+  ```
+
+- 保存した状態は、接続先ごとに作る。使ううちにトークンが更新されて古くなるため、確認を始めるたびに作り直す。ただし Bluesky のログインには回数の制限があるため、1 回の確認の中では使い回す。
+- `tests/e2e/.auth/live.json` はログイン済みの認証情報を含む（Git 管理外）。共有せず、不要になったら消す。
+- ログインの画面そのものは、この方法では確認できない。E2E（`tests/e2e/flows/login.spec.ts`）か、ブラウザでの手動の操作で確かめる。
+
+#### 書き込みと後始末
+
+投稿・Entry の作成・削除・予約を実際に試してよい。投稿は誰でも見られるため、次を守る。
+
+1. 確認に必要な状態（スレッド、画像が複数ある投稿、元の投稿を消した Entry など）は、その都度、検証用アカウントに作る。
+2. 本文の先頭に `[skyshare-test]` を付ける。他の利用者へのメンション・返信・引用はしない。
+3. 確認が終わったら、途中で失敗したときも、作った投稿・Entry・下書き・予約をすべて消す。
+4. タイムライン・Entry 一覧・「下書き・予約」と、Bluesky のプロフィールを開き、残っていないことを確かめる。消せなかったものは URL を報告する。
+
+#### API の応答のテスト
+
+`npm run test:live` は、セッションの作成・ハンドルの解決・プロフィールの取得を確かめる。読み取り専用で、投稿などは作らない。CI・pre-push・`npm run test:all` には含めない。設定が無いときは、すべてスキップされ（理由を表示）、終了コードは 0 になる。
 
 ### 4.3 多言語対応（i18n）
 

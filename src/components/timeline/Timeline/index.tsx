@@ -24,6 +24,7 @@ import {
   isSessionKnownUnauthenticated,
 } from "@/lib/session/activeAccountSession"
 import { countHashtagUsage } from "@/lib/atproto/richtext"
+import GuestNotice from "@/components/guest/GuestNotice"
 import { getGuestDummyData } from "@/lib/timeline/guest"
 import type { ThreadGroup } from "@/lib/timeline/posts"
 import { isGuestModeRequested } from "@/lib/guestMode"
@@ -33,7 +34,6 @@ import {
 } from "@/lib/settings/hashtagHistorySettings"
 import { readPinnedFormDisabledSetting } from "@/lib/settings/shareSettings"
 import { readTimelineHiddenSetting } from "@/lib/settings/timelineSettings"
-import ui from "@/styles/ui.module.css"
 import styles from "./index.module.css"
 
 type Props = {
@@ -266,13 +266,7 @@ const Component = ({ avatarUrl }: Props) => {
 
   return (
     <section>
-      {guestMode && (
-        <p
-          className={`${ui["base-card"]} ${ui["base-padding"]} ${styles["guest-notice"]}`}
-        >
-          {t("post.timeline.guestNotice")}
-        </p>
-      )}
+      {guestMode && <GuestNotice messageKey="post.timeline.guestNotice" />}
       {showPinnedForm && (
         <div>
           <ErrorBoundary>

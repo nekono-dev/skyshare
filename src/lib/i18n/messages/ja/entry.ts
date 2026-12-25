@@ -37,7 +37,7 @@ export const entry = {
     "entry.list.paginationAria": "Entry一覧のページ送り",
     "entry.list.infiniteAria": "Entry一覧の自動読み込み",
     "entry.list.guestNotice":
-        "これはログイン不要のゲスト表示です。実際のEntryの編集はできません。Entryの削除は画面上の模擬動作で、実際のデータには影響しません。",
+        "お試し表示です。作成した共有リンク（Entry）がここに並びます。削除を試しても、実際のデータには影響しません。",
     "entry.legacy.confirm": "この投稿を削除しますか？",
     "entry.legacy.deleteFailed": "投稿の削除に失敗しました。",
     "entry.legacy.oauthUnsupported":

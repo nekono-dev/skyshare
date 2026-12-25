@@ -1,5 +1,5 @@
 /**
- * ログインページ下部の、旧UIへの案内・ゲスト表示・v2の変更点を説明するカード。
+ * ログインページ下部の、旧UIへの案内・紹介ページ・v2の変更点を説明するカード。
  *
  * 責務と処理概要:
  * - リンクや強調を文中に含む文言を、辞書のスロット（`renderSlots`）で組み立てて表示する。
@@ -14,7 +14,7 @@ import ui from "@/styles/ui.module.css"
  * ログインページの案内カードを描画する。
  *
  * Output:
- * - 旧UIリンク・ゲスト表示リンク・v2の変更点を含むカード
+ * - 旧UIリンク・紹介ページのリンク・v2の変更点を含むカード
  */
 export const Component = () => {
   const { t, raw } = useT()
@@ -36,7 +36,7 @@ export const Component = () => {
       </div>
       <div className={ui["text"]}>
         {renderSlots(raw("page.login.guest"), {
-          link: <a href="/?guest=1">{t("page.login.guestLink")}</a>,
+          link: <a href="/guest/">{t("page.login.guestLink")}</a>,
         })}
       </div>
       <div style={{ marginTop: "1rem" }}>{t("page.login.v2Notice")}</div>

@@ -4,7 +4,7 @@ import type { MessageEntries } from "../../messageEntries"
 export const post = {
     "post.guestUnavailable": "Not available in guest mode",
     "post.guestNotice":
-        "This is guest mode, which doesn't require logging in. Posting to Bluesky is skipped, but you can try the popup, the share sheet, and the post buttons for X, Taittsuu, Mastodon, and Misskey by pressing the post button.",
+        "This is a demo. Nothing is posted to Bluesky. Press the post button to try sharing to other networks.",
     "post.launcher.new": "New post",
 
     "post.card.openBluesky": "Open in Bluesky",
@@ -42,7 +42,7 @@ export const post = {
     "post.timeline.paginationAria": "Post list pagination",
     "post.timeline.infiniteAria": "Post list auto-load",
     "post.timeline.guestNotice":
-        "This is guest mode. You can try everything except posting to Bluesky. Deleting an Entry is only simulated on screen and does not affect any real data.",
+        "This is a demo. Trying out posting or deleting does not affect any real data.",
 
     "post.selfLabel.aria": "Content label",
     "post.selfLabel.none": "No label",

@@ -42,7 +42,7 @@ export const entry = {
     "entry.list.paginationAria": "Entry list pagination",
     "entry.list.infiniteAria": "Entry list auto-load",
     "entry.list.guestNotice":
-        "This is guest mode, which doesn't require logging in. You can't edit real Entries. Deleting an Entry is only simulated on screen and does not affect any real data.",
+        "This is a demo. The share links (Entries) you create are listed here. Trying out deletion does not affect any real data.",
     "entry.legacy.confirm": "Delete this post?",
     "entry.legacy.deleteFailed": "Failed to delete the post.",
     "entry.legacy.oauthUnsupported":

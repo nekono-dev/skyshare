@@ -6,7 +6,7 @@
 export const post = {
     "post.guestUnavailable": "ゲスト表示のため利用できません",
     "post.guestNotice":
-        "これはログイン不要のゲスト表示です。Blueskyへの投稿はスキップされますが、投稿ボタンを押すとポップアップ・共有シートやX・タイッツー・Mastodon・Misskeyへの投稿ボタンはお試しいただけます。",
+        "お試し表示です。Blueskyへの投稿は行われません。投稿ボタンを押すと、ほかのSNSへの共有を試せます。",
     "post.launcher.new": "新規投稿",
 
     "post.card.openBluesky": "Bluesky で開く",
@@ -43,7 +43,7 @@ export const post = {
     "post.timeline.paginationAria": "投稿一覧のページ送り",
     "post.timeline.infiniteAria": "投稿一覧の自動読み込み",
     "post.timeline.guestNotice":
-        "これはゲスト表示です。Blueskyへの投稿以外の動作を確認できます。Entryの削除は画面上の模擬動作で、実際のデータには影響しません。",
+        "お試し表示です。投稿や削除を試しても、実際のデータには影響しません。",
 
     "post.selfLabel.aria": "コンテンツラベル",
     "post.selfLabel.none": "ラベルなし",

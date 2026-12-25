@@ -28,9 +28,24 @@ export const page = {
     "page.jump.hint":
         "If this doesn't switch after a while, check your popup blocker settings or close this window.",
     "page.login.oldUi": "Looking for the old UI? {link}",
-    "page.login.guest":
-        "You can {link} as a guest (not available while logged in).",
-    "page.login.guestLink": "preview the screens",
+    "page.login.guest": "New here? {link}",
+    "page.login.guestLink": "See what Skyshare can do",
+    "page.guest.heading": "Take your Bluesky posts to other networks.",
+    "page.guest.lead":
+        "Skyshare is a web app that creates a share link as you post to Bluesky, so you can spread it on X and more with a card image.",
+    "page.guest.post.title": "Post as usual",
+    "page.guest.post.body":
+        "Post images, videos, and threads to Bluesky. Drafts and scheduled posts are available too.",
+    "page.guest.link.title": "Get a share link",
+    "page.guest.link.body":
+        "The link's card image is made from the images in your post, and you can crop the part to show. The data is stored in your own Bluesky data storage (PDS).",
+    "page.guest.share.title": "Share on other networks",
+    "page.guest.share.body":
+        "Open the post screen of X, Taittsuu, Mastodon, or Misskey with your text and link already filled in.",
+    "page.guest.try": "Try the screens",
+    "page.guest.login": "Log in",
+    "page.guest.tryNote":
+        "Nothing is posted to Bluesky in the demo. If you are logged in, your own screen opens instead of the demo.",
     "page.login.v2Notice":
         "★ Skyshare v2 is under development. Here are the differences.",
     "page.login.persist.title": "Persistent Skyshare-generated content",
