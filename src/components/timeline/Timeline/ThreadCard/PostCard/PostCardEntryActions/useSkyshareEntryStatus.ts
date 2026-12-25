@@ -14,7 +14,10 @@ import {
     resolveEntryDeleteScope,
     type EntryDeleteScope,
 } from "@/lib/timeline/resolveEntryDeleteScope"
-import { resolveGuestDeleteScope } from "@/lib/guestMode"
+import {
+    resolveGuestCreatedEntry,
+    resolveGuestDeleteScope,
+} from "@/lib/guestMode"
 import { useT } from "@/components/i18n/useTranslation"
 import {
     hasEntryMedia,
@@ -74,7 +77,7 @@ type Options = {
      */
     sourcePost?: TimelinePost
     /**
-     * ゲスト表示では削除範囲の判定と削除をアプリ内で模擬し、通信しない。
+     * ゲスト表示では作成・削除範囲の判定・削除をアプリ内で模擬し、通信しない。
      */
     guestMode?: boolean
 }
@@ -142,6 +145,9 @@ export const useSkyshareEntryStatus = (
      *   （未指定なら`item`自身）を使う。Visual取得元がスレッドの後続投稿でも、
      *   サーバは`source`を自動解決しないため、entryは常に`sourcePost`に紐づく。
      *
+     * - ゲスト表示では素材の取得も API の呼び出しもせず、用意済みのダミー Entry ができたものとして
+     *   成功時と同じ状態遷移だけを行う。
+     *
      * Output:
      * - なし（成功時は state を entry ありへ遷移し `onCreated` を呼ぶ）
      */
@@ -156,6 +162,17 @@ export const useSkyshareEntryStatus = (
 
         void (async () => {
             try {
+                if (options.guestMode) {
+                    const guestEntry = resolveGuestCreatedEntry(
+                        sourcePost.uri,
+                        translator,
+                    )
+                    if (!guestEntry) throw new Error("Guest entry not found.")
+                    setState({ phase: "idle", entry: guestEntry })
+                    options.onCreated?.(guestEntry)
+                    return
+                }
+
                 const { blob: thumbnailBlob, videoDurationSec } =
                     await createPostVisualBlob(visualSource)
                 const userName = await getActiveAccountDisplayName()

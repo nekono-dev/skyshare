@@ -9,11 +9,12 @@ import type { Translator } from "@/lib/i18n/translate"
 import type { ThreadGroup, TimelineSkyshareEntry } from "@/lib/timeline/posts"
 import type { EntryDeleteScope } from "@/lib/timeline/resolveEntryDeleteScope"
 import { buildGuestDeleteScopes, buildGuestEntries } from "./entries"
-import { buildGuestThreads } from "./posts"
+import { buildGuestSamples, type GuestSample } from "./posts"
 
 export { SAMPLE_OG_IMAGE_PATH, guestEntryPath } from "./assets"
 
 type GuestDummyData = {
+    samples: GuestSample[]
     threads: ThreadGroup[]
     entries: TimelineSkyshareEntry[]
     deleteScopes: Record<string, EntryDeleteScope>
@@ -28,11 +29,13 @@ type GuestDummyData = {
  * - `t`: 表示言語の翻訳関数
  *
  * Output:
- * - スレッド・Entry・削除範囲判定テーブルの一式
+ * - サンプル・スレッド・Entry・削除範囲判定テーブルの一式
  */
 const buildGuestDummyData = (t: Translator["t"]): GuestDummyData => {
-    const threads = buildGuestThreads(t)
+    const samples = buildGuestSamples(t)
+    const threads = samples.map(({ thread }) => thread)
     return {
+        samples,
         threads,
         entries: buildGuestEntries(threads),
         deleteScopes: buildGuestDeleteScopes(threads),
@@ -61,20 +64,19 @@ export const getGuestDummyData = (translator: Translator): GuestDummyData => {
 }
 
 /**
- * Entry のレコードキーから、模擬表示するスレッドを探す。
+ * Entry のレコードキーから、模擬表示するサンプルを探す。
  *
  * Input:
  * - `translator`: 表示言語の翻訳関数
  * - `rkey`: ダミー Entry のレコードキー
  *
  * Output:
- * - Entry を持つスレッド。該当がなければ `undefined`
+ * - スレッドと Entry の組（お試しで作成する前の Entry も含む）。該当がなければ `undefined`
  */
-export const findGuestEntryThread = (
+export const findGuestSample = (
     translator: Translator,
     rkey: string,
-): ThreadGroup | undefined =>
-    getGuestDummyData(translator).threads.find(({ rootPost }) => {
-        const entryUri = rootPost.skyshareEntry?.uri
-        return entryUri !== undefined && parseAtUri(entryUri)?.rkey === rkey
-    })
+): GuestSample | undefined =>
+    getGuestDummyData(translator).samples.find(
+        ({ entry }) => parseAtUri(entry.uri)?.rkey === rkey,
+    )

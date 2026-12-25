@@ -37,6 +37,65 @@ test.describe("guest demo", () => {
         await expect(page).toHaveURL(/\/login\/$/)
     })
 
+    test("keeps the introduction buttons wider than tall on the shared button height", async ({
+        page,
+    }) => {
+        await page.goto("/guest/")
+        for (const name of ["画面を試す", "ログイン"]) {
+            const box = await page
+                .getByRole("link", { name, exact: true })
+                .boundingBox()
+            expect(box?.height).toBe(40)
+            expect(box?.width).toBeGreaterThanOrEqual(144)
+        }
+    })
+
+    for (const [rkey, text] of [
+        ["guestunlinked", /海へ行ってきました/],
+        ["guestvideo", /星空を撮影しました/],
+    ] as const) {
+        test(`simulates creating and deleting the link of ${rkey} without calling the API`, async ({
+            page,
+            context,
+        }) => {
+            const writes: string[] = []
+            page.on("request", request => {
+                if (request.method() !== "GET")
+                    writes.push(`${request.method()} ${request.url()}`)
+            })
+            await page.goto("/?guest=1")
+            const card = page.locator("article").filter({ hasText: text })
+            await card
+                .getByRole("button", { name: "Skyshare Entryを作成" })
+                .click()
+
+            // 作成後は本番と同じく共有先の選択が開く
+            await expect(
+                page.getByRole("button", { name: "X に投稿" }),
+            ).toBeVisible()
+            await page.getByRole("button", { name: "閉じる" }).click()
+
+            const opened = context.waitForEvent("page")
+            await card.getByRole("link", { name: "Entryを開く" }).click()
+            const entryPage = await opened
+            await expect(entryPage).toHaveURL(
+                `https://localhost:4321/entries/sample/${rkey}/`,
+            )
+            await expect(entryPage.getByText(text).first()).toBeVisible()
+            await expect(entryPage.getByTestId("entry-visual")).toBeVisible()
+            await entryPage.close()
+
+            await card.getByRole("button", { name: "投稿を削除" }).click()
+            await page
+                .getByRole("button", { name: "Skyshareリンクを削除" })
+                .click()
+            await expect(
+                card.getByRole("button", { name: "Skyshare Entryを作成" }),
+            ).toBeEnabled()
+            expect(writes).toEqual([])
+        })
+    }
+
     for (const path of ["/?guest=1", "/entries/?guest=1"]) {
         test(`opens the demo page of the selected entry from ${path}`, async ({
             page,

@@ -9,9 +9,11 @@ export const guest = {
     "guest.linked.imageAlt": "Illustration of mountains at sunset",
     "guest.linked.heading": "I drew mountains at sunset!",
     "guest.unlinked.text":
-        "A day at the sea. You can also create a link later for past posts that don't have one (available after logging in).",
+        "A day at the sea. You can also create a link later for past posts that don't have one.",
+    "guest.unlinked.heading": "A day at the sea.",
     "guest.video.text":
         "I filmed the starry sky. Share links can be created from video posts too.",
+    "guest.video.heading": "I filmed the starry sky.",
     "guest.video.alt": "Video of the starry sky",
     "guest.thread.rootText":
         "My weekend travel diary. A whole thread can be put into a single share link.",

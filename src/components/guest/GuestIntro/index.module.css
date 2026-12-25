@@ -61,7 +61,11 @@
   margin-top: var(--space-5);
 }
 
+/* 共通のボタンは <button> 前提の寸法のため、<a> でも最低の高さに余白を含め、縦長に見えないよう左右を広げる */
 .actions a {
+  box-sizing: border-box;
+  min-width: 9rem;
+  padding-inline: var(--space-5);
   display: inline-flex;
   align-items: center;
   justify-content: center;

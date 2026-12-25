@@ -6,7 +6,7 @@ import { buildInfo } from "@/lib/site/buildInfo"
 import { serviceVersion } from "@/vars"
 import { skyshareEntryUrlgen } from "@/lib/entry/url"
 import { createTranslator } from "@/lib/i18n/translate"
-import { findGuestEntryThread, getGuestDummyData } from "@/lib/timeline/guest"
+import { findGuestSample, getGuestDummyData } from "@/lib/timeline/guest"
 
 describe("version values", () => {
     it("uses unknown for an unset version and null for commit and repository", () => {
@@ -36,10 +36,8 @@ describe("URLs use the production domain", () => {
         ])
         for (const entry of entries) {
             const rkey = entry.webUrl?.split("/").at(-2) ?? ""
-            expect(
-                findGuestEntryThread(translator, rkey)?.rootPost.skyshareEntry,
-            ).toBe(entry)
+            expect(findGuestSample(translator, rkey)?.entry).toBe(entry)
         }
-        expect(findGuestEntryThread(translator, "missing")).toBeUndefined()
+        expect(findGuestSample(translator, "missing")).toBeUndefined()
     })
 })

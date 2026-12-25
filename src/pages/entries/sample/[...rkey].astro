@@ -15,13 +15,14 @@ import Baselayout from "@/components/layout/Baselayout/index.astro"
 import EntryDetailView from "@/components/entry/EntryDetailView/index.astro"
 import type { EntryPostView } from "@/components/entry/EntryDetailView/index.astro"
 import { createTranslator } from "@/lib/i18n/translate"
-import { findGuestEntryThread } from "@/lib/timeline/guest"
+import { findGuestSample } from "@/lib/timeline/guest"
 import { serviceName } from "@/vars"
 
 const robots = ["noindex", "nofollow", "noarchive", "noimageindex"]
 
-const thread = findGuestEntryThread(createTranslator(Astro.locals.locale), Astro.params.rkey ?? "guestthread")
-const entry = thread?.rootPost.skyshareEntry
+const sample = findGuestSample(createTranslator(Astro.locals.locale), Astro.params.rkey ?? "guestthread")
+const thread = sample?.thread
+const entry = sample?.entry
 const statusCode = entry ? 200 : 404
 
 const posts: EntryPostView[] = thread
@@ -31,7 +32,17 @@ const posts: EntryPostView[] = thread
           author: post.author,
           createdAt: post.indexedAt,
           text: post.text,
-          images: post.images,
+          // お試しの動画は再生できる実体がないため、静止画で見せる
+          images: post.video
+              ? [
+                    {
+                        url: post.video.thumbnailUrl,
+                        alt: post.video.alt ?? "",
+                        cid: post.video.cid,
+                        aspectRatio: post.video.aspectRatio,
+                    },
+                ]
+              : post.images,
           engagement:
               index === 0
                   ? { likeCount: 24, repostCount: 5, replyCount: thread.replies.length, quoteCount: 1 }

@@ -35,7 +35,7 @@ type PostCardProps = {
    */
   onPostDeleted?: () => void
   /**
-   * ログイン不要のデモ表示。Entry 作成は無効だが、削除はアプリ内で模擬し、通信しない。
+   * ログイン不要のデモ表示。Entry の作成・削除はアプリ内で模擬し、通信しない。
    * X 共有と Web Share は atproto 認証を使わず、Entry リンクはサンプルページを開く。
    */
   guestMode?: boolean
@@ -230,7 +230,7 @@ const Component = ({
               onCreate={createEntryFromPost}
               onRequestDelete={requestDeleteEntry}
               onCrosspost={() => setShareDialogOpen(true)}
-              disabled={guestMode || isResolvingDeleteScope}
+              disabled={isResolvingDeleteScope}
               deleteDisabled={isResolvingDeleteScope}
             />
 

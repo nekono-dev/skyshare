@@ -25,16 +25,14 @@ export const buildGuestEntries = (
  * - `threads`: `buildGuestThreads` の結果
  *
  * Output:
- * - `sourceUri` → 削除範囲（実際の `getPostThread` は呼ばず、スレッド全体を削除可能とする）
+ * - `sourceUri` → 削除範囲（お試しで作成したリンクも削除できるよう、未作成の投稿も含む。実際の `getPostThread` は呼ばず、スレッド全体を削除可能とする）
  */
 export const buildGuestDeleteScopes = (
     threads: readonly ThreadGroup[],
 ): Record<string, EntryDeleteScope> =>
     Object.fromEntries(
-        threads
-            .filter(({ rootPost }) => rootPost.skyshareEntry)
-            .map(({ rootPost, replies }) => [
-                rootPost.uri,
-                { kind: "deletable", posts: [rootPost, ...replies] },
-            ]),
+        threads.map(({ rootPost, replies }) => [
+            rootPost.uri,
+            { kind: "deletable", posts: [rootPost, ...replies] },
+        ]),
     )

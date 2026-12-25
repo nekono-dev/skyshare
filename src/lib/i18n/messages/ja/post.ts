@@ -43,7 +43,7 @@ export const post = {
     "post.timeline.paginationAria": "投稿一覧のページ送り",
     "post.timeline.infiniteAria": "投稿一覧の自動読み込み",
     "post.timeline.guestNotice":
-        "お試し表示です。投稿や削除を試しても、実際のデータには影響しません。",
+        "お試し表示です。投稿や共有リンクの作成・削除を試しても、実際のデータには影響しません。",
 
     "post.selfLabel.aria": "コンテンツラベル",
     "post.selfLabel.none": "ラベルなし",
