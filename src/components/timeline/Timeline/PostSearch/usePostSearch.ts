@@ -311,7 +311,8 @@ export const usePostSearch = ({
             ? { ...EMPTY_PROGRESS, exhausted: true }
             : progress,
         reading,
-        readFailed,
+        // ゲスト表示と分かる前に始めた読み込みの失敗は、お試しの投稿の検索には関係しない
+        readFailed: !guestThreads && readFailed,
         loadingCards,
         cardsFailed,
         hasMore: hasMoreCards || canAutoRead,

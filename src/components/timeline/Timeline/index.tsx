@@ -61,6 +61,14 @@ const Component = ({ avatarUrl }: Props) => {
   // 未認証かつ URL に ?guest がある場合だけ、ダミー投稿を表示する。
   const [guestMode, setGuestMode] = useState(false)
   const [searchActive, setSearchActive] = useState(false)
+  // 検索で隠した一覧の動画が、見えないまま再生され続けないようにする
+  const listRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!searchActive) return
+    listRef.current?.querySelectorAll("video").forEach(video => video.pause())
+  }, [searchActive])
+  // ゲスト表示で、検索結果での Entry の変更を一覧のカードへ反映するために増やす
+  const [guestRevision, setGuestRevision] = useState(0)
   // localStorage はサーバーにないため、SSR と同じ初期値で描画してから設定を読む。
   const [pinnedFormDisabled, setPinnedFormDisabled] = useState(false)
   useEffect(() => {
@@ -248,15 +256,20 @@ const Component = ({ avatarUrl }: Props) => {
   const removeItem = infiniteController.removeItem
   const updateItem = infiniteController.updateItem
 
-  /** 検索結果で Entry を作成・削除したとき、隠している一覧の同じ投稿にも反映する。 */
-  const handleSearchEntryChange = (
-    postUri: string,
-    entry: TimelineSkyshareEntry | null,
-  ) =>
+  const updateEntry = (postUri: string, entry: TimelineSkyshareEntry | null) =>
     updateItem(
       () => true,
       group => replaceThreadEntry(group, postUri, entry),
     )
+
+  /** 検索結果で Entry を作成・削除したとき、隠している一覧の同じ投稿にも反映する。 */
+  const handleSearchEntryChange = (
+    postUri: string,
+    entry: TimelineSkyshareEntry | null,
+  ) => {
+    updateEntry(postUri, entry)
+    if (guestMode) setGuestRevision(prev => prev + 1)
+  }
 
   // 履歴がある場合は高コストの投稿集計を省き、アカウント ID が解決するまで seed を待つ。
   const hashtagSeedRef = useRef(false)
@@ -316,7 +329,7 @@ const Component = ({ avatarUrl }: Props) => {
             onEntryChange={handleSearchEntryChange}
           />
           {/* 検索後に読み込み済みの一覧へ戻れるよう、破棄せずに隠す */}
-          <div hidden={searchActive}>
+          <div ref={listRef} hidden={searchActive}>
             {loading || error || empty ? (
               <p
                 className={
@@ -328,14 +341,19 @@ const Component = ({ avatarUrl }: Props) => {
             ) : (
               <ComponentList
                 itemComponent={ThreadCard}
-                // カードは Entry の状態を初回だけ読むため、検索結果での変更を key で反映する
+                // カードは Entry の状態を初回だけ読むため、検索結果での変更を key で反映する。
+                // ゲスト表示は一覧での変更も items に入れるため、共有先の選択が閉じないよう Entry を key に含めない
                 getItemKey={group =>
-                  `${group.rootPost.uri} ${group.rootPost.skyshareEntry?.uri ?? ""}`
+                  guestMode
+                    ? `${group.rootPost.uri} ${guestRevision}`
+                    : `${group.rootPost.uri} ${group.rootPost.skyshareEntry?.uri ?? ""}`
                 }
                 getItemProps={group => ({
                   group,
                   onPostDeleted: removeItem,
                   guestMode,
+                  // ゲスト表示の検索は items の中を探すため、一覧での変更を items に反映する
+                  onEntryChange: guestMode ? updateEntry : undefined,
                 })}
                 className={styles["timeline-list"]}
                 items={items}

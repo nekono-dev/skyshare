@@ -269,6 +269,38 @@ describe("PostSearch", () => {
     ])
   })
 
+  it("ゲスト表示と分かる前に読み込みが失敗しても、分かった後は警告を残さない", async () => {
+    failAt = 0
+    const props = {
+      resetKey: 0,
+      onActiveChange: () => {},
+      onPostDeleted: () => {},
+      onEntryChange: () => {},
+    }
+    const { rerender } = render(<PostSearch {...props} guestThreads={null} />)
+    fireEvent.click(screen.getByRole("button", { name: "検索" }))
+    await search("海")
+    expect(screen.getByRole("alert")).toBeTruthy()
+
+    const post = {
+      uri: `at://${DID}/app.bsky.feed.post/guest`,
+      cid: "guest",
+      url: "",
+      indexedAt: "2026-01-01T00:00:00Z",
+      author: { did: DID, handle: "guest.demo" },
+      text: "海へ行ってきました",
+      images: [],
+    }
+    rerender(
+      <PostSearch
+        {...props}
+        guestThreads={[{ rootPost: post, replies: [] }]}
+      />,
+    )
+    expect(screen.queryByRole("alert")).toBeNull()
+    expect(cards()).toEqual(["海へ行ってきました"])
+  })
+
   it("中止したら、末尾が見えていても自動では再開しない", async () => {
     endVisible = true
     renderSearch()

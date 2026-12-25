@@ -123,6 +123,98 @@ test.describe("guest demo", () => {
         await expect(card.getByTestId("video-player")).toHaveCount(0)
     })
 
+    test("searches the demo posts and keeps simulated links in sync with the list", async ({
+        page,
+    }) => {
+        await page.goto("/?guest=1")
+        const sea = page
+            .locator("article:visible")
+            .filter({ hasText: /海へ行ってきました/ })
+        const create = sea.getByRole("button", { name: "Skyshare Entryを作成" })
+        const openEntry = sea.getByRole("link", { name: "Entryを開く" })
+        const search = async (word: string) => {
+            await page
+                .getByRole("button", { name: "検索", exact: true })
+                .click()
+            const input = page.getByRole("textbox", { name: "検索する語" })
+            await input.fill(word)
+            await input.press("Enter")
+        }
+        const closeSearch = () =>
+            page
+                .getByRole("button", { name: "閉じる", exact: true })
+                .first()
+                .click()
+
+        // 一覧で動画を再生したまま検索すると、隠れた動画は止まる
+        await page.getByRole("button", { name: "動画を再生" }).click()
+        const video = page.locator("video").first()
+        const isPaused = () =>
+            video.evaluate((element: HTMLVideoElement) => element.paused)
+        await expect.poll(isPaused).toBe(false)
+
+        // 返信だけに含まれる語でも、スレッドを開いた状態で見つかる
+        await search("港町")
+        await expect(page.getByText(/1件一致/)).toBeVisible()
+        await expect(page.locator("mark")).toHaveText("港町")
+        expect(await isPaused()).toBe(true)
+
+        // 検索結果で作ったリンクは、一覧に戻っても残る
+        await create.click()
+        await page
+            .getByRole("dialog")
+            .getByRole("button", { name: "閉じる" })
+            .click()
+        await expect(openEntry).toBeVisible()
+        await closeSearch()
+        await expect(page.getByText(/1件一致/)).toBeHidden()
+        await expect(openEntry).toBeVisible()
+
+        // 一覧で削除したリンクは、検索結果でも消えている
+        await sea.getByRole("button", { name: "投稿を削除" }).click()
+        await page.getByRole("button", { name: "Skyshareリンクを削除" }).click()
+        await expect(create).toBeVisible()
+        await search("海へ")
+        await expect(create).toBeVisible()
+        await expect(openEntry).toHaveCount(0)
+    })
+
+    for (const path of [
+        "/guest/",
+        "/?guest=1",
+        "/entries/sample/guestthread/",
+    ]) {
+        test(`shows ${path} in the shared web font`, async ({ page }) => {
+            await page.goto(path)
+            await expect
+                .poll(() =>
+                    page.evaluate(() =>
+                        [...document.fonts].some(
+                            font =>
+                                font.family.includes("Noto Sans JP Variable") &&
+                                font.status === "loaded",
+                        ),
+                    ),
+                )
+                .toBe(true)
+            // 文字の無い（アイコンだけの）要素は、フォントが見た目に影響しないため除く
+            const otherFonts = await page
+                .locator("h1:visible, p:visible, a:visible, button:visible")
+                .evaluateAll(elements =>
+                    elements
+                        .filter(element => element.textContent?.trim())
+                        .filter(
+                            element =>
+                                !getComputedStyle(element).fontFamily.includes(
+                                    "Noto Sans JP Variable",
+                                ),
+                        )
+                        .map(element => element.outerHTML),
+                )
+            expect(otherFonts).toEqual([])
+        })
+    }
+
     for (const path of ["/?guest=1", "/entries/?guest=1"]) {
         test(`opens the demo page of the selected entry from ${path}`, async ({
             page,

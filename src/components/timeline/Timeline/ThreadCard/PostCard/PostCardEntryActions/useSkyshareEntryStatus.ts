@@ -171,6 +171,7 @@ export const useSkyshareEntryStatus = (
                     )
                     if (!guestEntry) throw new Error("Guest entry not found.")
                     setState({ phase: "idle", entry: guestEntry })
+                    options.onEntryChange?.(guestEntry)
                     options.onCreated?.(guestEntry)
                     return
                 }

@@ -42,7 +42,7 @@ export const post = {
     "post.timeline.paginationAria": "Post list pagination",
     "post.timeline.infiniteAria": "Post list auto-load",
     "post.timeline.guestNotice":
-        "This is a demo. Trying out posting, or creating and deleting share links, does not affect any real data.",
+        "This is a demo. Trying out posting, searching, or creating and deleting share links does not affect any real data.",
 
     "post.search.listTitle": "Posts",
     "post.search.open": "Search",
