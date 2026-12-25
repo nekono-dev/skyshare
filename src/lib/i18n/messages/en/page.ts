@@ -28,8 +28,6 @@ export const page = {
     "page.jump.hint":
         "If this doesn't switch after a while, check your popup blocker settings or close this window.",
     "page.login.oldUi": "Looking for the old UI? {link}",
-    "page.login.guest": "New here? {link}",
-    "page.login.guestLink": "See what Skyshare can do",
     "page.guest.heading": "Take your Bluesky posts to other networks.",
     "page.guest.lead":
         "Skyshare is a web app that creates a share link as you post to Bluesky, so you can spread it on X and more with a card image.",
@@ -44,6 +42,7 @@ export const page = {
         "Open the post screen of X, Taittsuu, Mastodon, or Misskey with your text and link already filled in.",
     "page.guest.try": "Try the screens",
     "page.guest.login": "Log in",
+    "page.guest.oldUi": "Use the old version",
     "page.guest.tryNote":
         "Demo posts only appear on your screen and are not posted to Bluesky. If you are logged in, your own screen opens instead of the demo.",
     "page.login.v2Notice":

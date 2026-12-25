@@ -26,8 +26,6 @@ export const page = {
     "page.jump.hint":
         "しばらく経っても切り替わらない場合は、ポップアップブロックの設定をご確認いただくか、このウィンドウを閉じてください。",
     "page.login.oldUi": "旧UIはこちら {link}",
-    "page.login.guest": "はじめての方へ: {link}",
-    "page.login.guestLink": "Skyshareでできること",
     "page.guest.heading": "Blueskyへの投稿を、ほかのSNSにも。",
     "page.guest.lead":
         "Skyshareは、Blueskyへの投稿と同時に共有用のリンクを作り、Xなどにもカード画像つきで広められるWebアプリです。",
@@ -42,6 +40,7 @@ export const page = {
         "X・タイッツー・Mastodon・Misskeyの投稿画面を、本文とリンクが入った状態で開けます。",
     "page.guest.try": "画面を試す",
     "page.guest.login": "ログイン",
+    "page.guest.oldUi": "旧UIを使う",
     "page.guest.tryNote":
         "お試しの投稿はこの画面の中だけで表示され、Blueskyには投稿されません。ログイン中は、お試しの代わりにあなたの画面が開きます。",
     "page.login.v2Notice": "★ Skyshare v2を開発中です。以下の違いがあります",
