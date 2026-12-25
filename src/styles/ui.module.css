@@ -55,8 +55,10 @@
     text-decoration: none;
   }
 
-  :global(a:hover),
-  :global(a:focus) {
+  /* ボタンの見た目のリンクは、文字が背景に埋もれないようボタンの配色に任せる。
+     :where は、ほかのリンクでの優先度を変えないために使う */
+  :global(a:hover):not(:where(.base-button)),
+  :global(a:focus):not(:where(.base-button)) {
     color: var(--color-bluesky-hover);
     text-decoration: underline;
   }

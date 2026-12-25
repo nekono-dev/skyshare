@@ -112,6 +112,30 @@ test.describe("guest demo", () => {
         }
     })
 
+    for (const colorScheme of ["light", "dark"] as const) {
+        test(`keeps the introduction button labels readable on hover and focus (${colorScheme})`, async ({
+            page,
+        }) => {
+            await page.emulateMedia({ colorScheme })
+            await page.goto("/guest/")
+            for (const name of ["画面を試す", "ログイン"]) {
+                const button = page.getByRole("link", { name, exact: true })
+                const style = () =>
+                    button.evaluate(element => {
+                        const { color, textDecorationLine } =
+                            getComputedStyle(element)
+                        return { color, textDecorationLine }
+                    })
+                const normal = await style()
+                await button.hover()
+                expect(await style()).toEqual(normal)
+                await page.mouse.move(0, 0)
+                await button.focus()
+                expect(await style()).toEqual(normal)
+            }
+        })
+    }
+
     for (const [rkey, text] of [
         ["guestthread", /海へ行ってきました/],
         ["guestvideo", /星空を撮影しました/],
