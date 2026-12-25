@@ -36,13 +36,13 @@ export const entry = {
     "entry.list.end": "最初のEntryに到達しました",
     "entry.list.paginationAria": "Entry一覧のページ送り",
     "entry.list.infiniteAria": "Entry一覧の自動読み込み",
-    "entry.list.guestNotice":
-        "お試し表示です。作成した共有リンク（Entry）がここに並びます。削除を試しても、実際のデータには影響しません。",
     "entry.legacy.confirm": "この投稿を削除しますか？",
     "entry.legacy.deleteFailed": "投稿の削除に失敗しました。",
     "entry.legacy.oauthUnsupported":
         "Bluesky でのログインでは、旧形式の投稿を削除できません。アプリパスワードでログインし直してから削除してください。",
     "entry.detail.viewSource": "Bluesky上の元投稿を見る",
+    "entry.detail.guestExpired":
+        "お試しの投稿は、投稿したタブを開いている間だけ見られます。投稿したタブを閉じるか、再読み込みすると消えます。",
     "entry.detail.guestNotice":
         "お試し表示です。共有リンクを開いた人には、このようなページが見えます。",
     "entry.detail.cardLabel": "リンクカードのプレビュー",

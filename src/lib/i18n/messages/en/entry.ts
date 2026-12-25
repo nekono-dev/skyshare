@@ -41,13 +41,13 @@ export const entry = {
     "entry.list.end": "You've reached the first Entry",
     "entry.list.paginationAria": "Entry list pagination",
     "entry.list.infiniteAria": "Entry list auto-load",
-    "entry.list.guestNotice":
-        "This is a demo. The share links (Entries) you create are listed here. Trying out deletion does not affect any real data.",
     "entry.legacy.confirm": "Delete this post?",
     "entry.legacy.deleteFailed": "Failed to delete the post.",
     "entry.legacy.oauthUnsupported":
         "Posts in the old format can't be deleted while logged in with Bluesky. Log in again with an app password to delete them.",
     "entry.detail.viewSource": "View original post on Bluesky",
+    "entry.detail.guestExpired":
+        "Demo posts are only available while the tab they were posted from stays open. Closing or reloading that tab removes them.",
     "entry.detail.guestNotice":
         "This is a demo. People who open your share link see a page like this.",
     "entry.detail.cardLabel": "Link card preview",

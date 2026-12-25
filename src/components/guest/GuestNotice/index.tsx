@@ -1,5 +1,6 @@
 /**
- * ゲスト表示中の画面の先頭に出す案内。実データに影響しないことを伝え、ログインと紹介ページへ導く。
+ * 共有リンクの見本ページに出す案内。直接開いた人に見本だと伝え、ログインと紹介ページへ導く。
+ * 投稿一覧などのお試し画面には出さない（開いた人は、お試しだと分かっているため）。
  */
 import { useT } from "@/components/i18n/useTranslation"
 import type { PlainMessageKey } from "@/lib/i18n/translate"

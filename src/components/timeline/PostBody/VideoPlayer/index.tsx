@@ -40,6 +40,12 @@ const VideoPlayer = ({ video, postUrl }: Props) => {
 
     const start = async () => {
       try {
+        // お試しで添付した動画は、HLS に変換していない元のファイルのまま再生する
+        if (video.playlistUrl.startsWith("blob:")) {
+          element.src = video.playlistUrl
+          await element.play().catch(() => undefined)
+          return
+        }
         const { default: Hls } = await import("hls.js")
         if (cancelled) return
         if (Hls.isSupported()) {

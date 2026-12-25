@@ -26,6 +26,7 @@ export const LIB_LAYER = {
     // 業務: 機能の単位（`guestMode.ts` は `lib` 直下の業務のファイル）
     entry: "業務",
     feedback: "業務",
+    guest: "業務",
     guestMode: "業務",
     schedule: "業務",
     settings: "業務",

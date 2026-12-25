@@ -43,7 +43,7 @@ export const page = {
     "page.guest.try": "画面を試す",
     "page.guest.login": "ログイン",
     "page.guest.tryNote":
-        "お試しではBlueskyへの投稿は行われません。ログイン中は、お試しの代わりにあなたの画面が開きます。",
+        "お試しの投稿はこの画面の中だけで表示され、Blueskyには投稿されません。ログイン中は、お試しの代わりにあなたの画面が開きます。",
     "page.login.v2Notice": "★ Skyshare v2を開発中です。以下の違いがあります",
     "page.login.persist.title": "Skyshare生成コンテンツの永続化",
     "page.login.persist.item1":

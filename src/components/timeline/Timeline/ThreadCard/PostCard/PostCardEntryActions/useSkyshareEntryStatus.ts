@@ -15,9 +15,10 @@ import {
     type EntryDeleteScope,
 } from "@/lib/timeline/resolveEntryDeleteScope"
 import {
-    resolveGuestCreatedEntry,
+    createGuestEntry,
+    deleteGuestEntry,
     resolveGuestDeleteScope,
-} from "@/lib/guestMode"
+} from "@/lib/guest"
 import { useT } from "@/components/i18n/useTranslation"
 import {
     hasEntryMedia,
@@ -165,7 +166,7 @@ export const useSkyshareEntryStatus = (
         void (async () => {
             try {
                 if (options.guestMode) {
-                    const guestEntry = resolveGuestCreatedEntry(
+                    const guestEntry = createGuestEntry(
                         sourcePost.uri,
                         translator,
                     )
@@ -308,7 +309,9 @@ export const useSkyshareEntryStatus = (
 
         void (async () => {
             try {
-                if (!options.guestMode) {
+                if (options.guestMode) {
+                    deleteGuestEntry(entry.sourceUri, deleteBskyPost)
+                } else {
                     const res = await deleteEntry({
                         uri: entry.uri,
                         deleteBskyPost,

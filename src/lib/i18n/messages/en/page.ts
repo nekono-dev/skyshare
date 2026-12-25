@@ -45,7 +45,7 @@ export const page = {
     "page.guest.try": "Try the screens",
     "page.guest.login": "Log in",
     "page.guest.tryNote":
-        "Nothing is posted to Bluesky in the demo. If you are logged in, your own screen opens instead of the demo.",
+        "Demo posts only appear on your screen and are not posted to Bluesky. If you are logged in, your own screen opens instead of the demo.",
     "page.login.v2Notice":
         "★ Skyshare v2 is under development. Here are the differences.",
     "page.login.persist.title": "Persistent Skyshare-generated content",

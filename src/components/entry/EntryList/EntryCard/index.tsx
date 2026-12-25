@@ -19,8 +19,11 @@ import {
   resolveEntryDeleteScope,
   type EntryDeleteScope,
 } from "@/lib/timeline/resolveEntryDeleteScope"
-import { guestEntryPath } from "@/lib/timeline/guest"
-import { resolveGuestDeleteScope } from "@/lib/guestMode"
+import {
+  deleteGuestEntry,
+  guestEntryPath,
+  resolveGuestDeleteScope,
+} from "@/lib/guest"
 import Loading from "@/components/common/Loading"
 import EntryEditForm from "@/components/entry/EntryList/EntryCard/EntryEditForm"
 import ImageGallery from "@/components/image/ImageGallery"
@@ -108,7 +111,9 @@ const Component = ({ item, onDeleted, onSaved, guestMode = false }: Props) => {
     setDeleteError(null)
 
     try {
-      if (!guestMode) {
+      if (guestMode) {
+        deleteGuestEntry(item.sourceUri, deleteBskyPost === true)
+      } else {
         const res = await deleteEntry(
           deleteBskyPost === undefined
             ? { uri: item.uri }

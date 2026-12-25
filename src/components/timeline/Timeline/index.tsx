@@ -26,8 +26,7 @@ import {
   isSessionKnownUnauthenticated,
 } from "@/lib/session/activeAccountSession"
 import { countHashtagUsage } from "@/lib/atproto/richtext"
-import GuestNotice from "@/components/guest/GuestNotice"
-import { getGuestDummyData } from "@/lib/timeline/guest"
+import { getGuestThreads } from "@/lib/guest"
 import type { ThreadGroup, TimelineSkyshareEntry } from "@/lib/timeline/posts"
 import { isGuestModeRequested } from "@/lib/guestMode"
 import {
@@ -167,7 +166,7 @@ const Component = ({ avatarUrl }: Props) => {
         // 未認証が確定済みなら、ゲスト表示のために 401 になる一覧 API を再度呼ばない。
         if (isGuestModeRequested() && isSessionKnownUnauthenticated()) {
           setGuestMode(true)
-          return { items: getGuestDummyData(translatorRef.current).threads }
+          return { items: getGuestThreads(translatorRef.current) }
         }
 
         const params = cursor ? { limit, cursor } : { limit }
@@ -197,7 +196,7 @@ const Component = ({ avatarUrl }: Props) => {
         if (res.status === 401) {
           if (isGuestModeRequested()) {
             setGuestMode(true)
-            return { items: getGuestDummyData(translatorRef.current).threads }
+            return { items: getGuestThreads(translatorRef.current) }
           }
           if (typeof window !== "undefined") {
             window.location.href = "/login/"
@@ -293,7 +292,6 @@ const Component = ({ avatarUrl }: Props) => {
 
   return (
     <section>
-      {guestMode && <GuestNotice messageKey="post.timeline.guestNotice" />}
       {showPinnedForm && (
         <div>
           <ErrorBoundary>

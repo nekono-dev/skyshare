@@ -6,7 +6,7 @@ import { buildInfo } from "@/lib/site/buildInfo"
 import { serviceVersion } from "@/vars"
 import { skyshareEntryUrlgen } from "@/lib/entry/url"
 import { createTranslator } from "@/lib/i18n/translate"
-import { findGuestSample, getGuestDummyData } from "@/lib/timeline/guest"
+import { findGuestFixedSample, getGuestEntries } from "@/lib/guest"
 
 describe("version values", () => {
     it("uses unknown for an unset version and null for commit and repository", () => {
@@ -29,14 +29,14 @@ describe("URLs use the production domain", () => {
 
     it("gives each guest entry its own demo page on the production domain", () => {
         const translator = createTranslator("ja")
-        const { entries } = getGuestDummyData(translator)
+        const entries = getGuestEntries(translator)
         expect(entries.map(entry => entry.webUrl)).toEqual([
             "https://skyshare.nekono.dev/entries/sample/guestlinked/",
         ])
         for (const entry of entries) {
             const rkey = entry.webUrl?.split("/").at(-2) ?? ""
-            expect(findGuestSample(translator, rkey)?.entry).toBe(entry)
+            expect(findGuestFixedSample(translator, rkey)?.entry).toBe(entry)
         }
-        expect(findGuestSample(translator, "missing")).toBeUndefined()
+        expect(findGuestFixedSample(translator, "missing")).toBeUndefined()
     })
 })

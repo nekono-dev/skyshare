@@ -6,6 +6,7 @@
  */
 import { useLocale, useT } from "@/components/i18n/useTranslation"
 import { renderSlots } from "@/components/i18n/renderSlots"
+import { uploadGuestVideo } from "@/lib/guest"
 import { type DeferredMessage } from "@/lib/i18n/translate"
 import React, {
   forwardRef,
@@ -107,7 +108,7 @@ type Props = {
   onPinnedFormDisabledChange?: (next: boolean) => void
   /**
    * ログイン不要のゲスト用デモ表示。Bluesky認証セッションに依存する下書き機能は
-   * 無効化する一方、投稿ボタンはBlueskyへの実投稿（submitThread）だけをスキップし、
+   * 無効化する一方、投稿と動画のアップロードはブラウザ内の模擬（`@/lib/guest`）に差し替え、
    * その後の自動ポップアップ・WebShareAPI・投稿先選択ダイアログ等の
    * 後続処理は通常時と同じフローで実行して見た目を体験してもらう用途。
    */
@@ -559,6 +560,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
                 canRemove={canRemoveSegment(index)}
                 avatarUrl={avatarUrl}
                 accountDid={accountDid}
+                uploadVideo={guestMode ? uploadGuestVideo : undefined}
                 disabled={isSubmitting}
                 variant={variant}
                 formRef={formRef}

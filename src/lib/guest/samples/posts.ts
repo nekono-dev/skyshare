@@ -6,11 +6,8 @@
  */
 import { entryAtUri } from "@/lib/atproto/nsid"
 import type { Translator } from "@/lib/i18n/translate"
-import type {
-    ThreadGroup,
-    TimelinePost,
-    TimelineSkyshareEntry,
-} from "@/lib/timeline/posts"
+import type { PostLinkCard } from "@/lib/entry/postEmbedView"
+import type { TimelinePost, TimelineSkyshareEntry } from "@/lib/timeline/posts"
 import {
     GUEST_VIDEO_OG_IMAGE_PATH,
     GUEST_VIDEO_PLAYLIST_URL,
@@ -21,7 +18,8 @@ import {
 } from "./assets"
 import { siteOrigin } from "@/vars"
 
-const GUEST_DID = "did:plc:guestdemo"
+export const GUEST_DID = "did:plc:guestdemo"
+export const GUEST_HANDLE = "guest.demo"
 /** サンプル画像（1200×630）の縦横比 */
 const SAMPLE_ASPECT_RATIO = { width: 1200, height: 630 }
 
@@ -31,22 +29,27 @@ type GuestPostSeed = Pick<TimelinePost, "indexedAt" | "text"> &
         rkey: string
     }
 
-/** 1 件のサンプル。スレッドと、その起点の投稿に対応する共有リンクの組 */
+/** お試しの投稿。リンクカードは一覧に出さず、共有リンクのページだけで使う */
+export type GuestPost = TimelinePost & { linkCard?: PostLinkCard }
+
+/** お試しの 1 件。スレッドと、その起点の投稿に対応する共有リンクの組 */
 export type GuestSample = {
-    /** 一覧に出すスレッド。最初からリンクがある例だけ、起点の投稿が `skyshareEntry` を持つ */
-    thread: ThreadGroup
-    /** 作成済みのリンク、またはお試しで「作成」を押したときにできるリンク */
-    entry: TimelineSkyshareEntry
+    /** `skyshareEntry` は付けない。リンクの有無は `linked` と `state.ts` の記録で決まる */
+    thread: { rootPost: GuestPost; replies: GuestPost[] }
+    /** 作成済みのリンク、または「作成」を押したときにできるリンク。画像も動画も無ければ `undefined` */
+    entry?: TimelineSkyshareEntry
+    /** 最初からリンクを作成済みとして見せるか */
+    linked: boolean
 }
 
 const buildPost = (t: Translator["t"], seed: GuestPostSeed): TimelinePost => ({
     uri: `at://${GUEST_DID}/app.bsky.feed.post/${seed.rkey}`,
     cid: `bafyrei${seed.rkey}`,
-    url: `https://bsky.app/profile/guest.demo/post/${seed.rkey}`,
+    url: `https://bsky.app/profile/${GUEST_HANDLE}/post/${seed.rkey}`,
     indexedAt: seed.indexedAt,
     author: {
         did: GUEST_DID,
-        handle: "guest.demo",
+        handle: GUEST_HANDLE,
         displayName: t("guest.userName"),
     },
     text: seed.text,
@@ -57,7 +60,6 @@ const buildPost = (t: Translator["t"], seed: GuestPostSeed): TimelinePost => ({
 const buildSample = (
     t: Translator["t"],
     seed: GuestPostSeed & {
-        /** 最初からリンクを作成済みとして見せるか */
         linked: boolean
         entry: { heading: string; visualUrl: string }
         replies?: GuestPostSeed[]
@@ -77,10 +79,11 @@ const buildSample = (
     }
     return {
         thread: {
-            rootPost: seed.linked ? { ...post, skyshareEntry: entry } : post,
+            rootPost: post,
             replies: (seed.replies ?? []).map(reply => buildPost(t, reply)),
         },
         entry,
+        linked: seed.linked,
     }
 }
 

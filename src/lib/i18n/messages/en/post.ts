@@ -3,8 +3,6 @@ import type { MessageEntries } from "../../messageEntries"
 
 export const post = {
     "post.guestUnavailable": "Not available in guest mode",
-    "post.guestNotice":
-        "This is a demo. Nothing is posted to Bluesky. Press the post button to try sharing to other networks.",
     "post.launcher.new": "New post",
 
     "post.card.openBluesky": "Open in Bluesky",
@@ -41,8 +39,6 @@ export const post = {
     "post.timeline.initializing": "Initializing...",
     "post.timeline.paginationAria": "Post list pagination",
     "post.timeline.infiniteAria": "Post list auto-load",
-    "post.timeline.guestNotice":
-        "This is a demo. Trying out posting, searching, or creating and deleting share links does not affect any real data.",
 
     "post.search.listTitle": "Posts",
     "post.search.open": "Search",
@@ -125,7 +121,7 @@ export const post = {
     "post.composer.draftsTab": "Drafts",
     "post.composer.schedulesTab": "Scheduled",
     "post.composer.guestSubmitNotice":
-        "In guest mode, posting to Bluesky is skipped",
+        "This is a demo post. Nothing is posted to Bluesky",
     "post.composer.submitAll": "Post all",
     "post.composer.submit": "Post",
     "post.composer.popupInstead": "Open a popup {popup} instead of {share}",
@@ -142,8 +138,7 @@ export const post = {
     "post.submit.failed": "Failed to post.",
 
     "post.share.resultSuccess": "Posted to Bluesky",
-    "post.share.resultGuest":
-        "Skipped posting to Bluesky because this is guest mode",
+    "post.share.resultGuest": "Added the demo post to the list",
     "post.share.service.taittsuu": "Taittsuu",
     "post.share.service.mastodon": "Mastodon",
     "post.share.service.misskey": "Misskey",

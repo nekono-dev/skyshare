@@ -1,7 +1,70 @@
 /**
  * Verifies the path from the login page through the introduction to the guest demo.
  */
-import { expect, test } from "@playwright/test"
+import { readFileSync } from "node:fs"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
+import { expect, test, type Page } from "@playwright/test"
+
+const ROOT = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    "../../..",
+)
+const IMAGE = path.join(ROOT, "tests/fixtures/images/sample.png")
+
+/** 見本の動画の分割ファイルをつなぎ、1 つの動画ファイルにする */
+const videoFile = () => ({
+    name: "clip.mp4",
+    mimeType: "video/mp4",
+    buffer: Buffer.concat(
+        ["init.mp4", "segment0.m4s", "segment1.m4s", "segment2.m4s"].map(name =>
+            readFileSync(
+                path.join(ROOT, "public/materials/sample-video", name),
+            ),
+        ),
+    ),
+})
+
+/** 書き込みの通信（GET 以外）を記録する */
+const recordWrites = (page: Page): string[] => {
+    const writes: string[] = []
+    page.on("request", request => {
+        if (request.method() !== "GET")
+            writes.push(`${request.method()} ${request.url()}`)
+    })
+    return writes
+}
+
+/** お試しの投稿ページを開き、本文を入力する */
+const openComposer = async (page: Page, text: string) => {
+    await page.goto("/post/?guest=1")
+    await page.waitForLoadState("networkidle")
+    await typeBody(page, 0, text)
+}
+
+const typeBody = async (page: Page, index: number, text: string) => {
+    const body = page.locator('[contenteditable="true"]').nth(index)
+    await expect(body).toBeVisible()
+    await body.click()
+    await page.keyboard.type(text)
+}
+
+/** 投稿し、本物と同じく開く共有先のポップアップを閉じる（外部のサイトへは通信しない） */
+const submit = async (page: Page) => {
+    await page.context().route(
+        url => url.hostname !== "localhost",
+        route => route.abort(),
+    )
+    const button = page.getByTestId("composer-submit")
+    await expect(button).toBeEnabled({ timeout: 15_000 })
+    const popup = page.waitForEvent("popup")
+    await button.click()
+    await (await popup).close()
+    await expect(page.getByText(/お試しの投稿を一覧に加えました/)).toBeVisible()
+}
+
+const openList = (page: Page, href: "/" | "/entries/") =>
+    page.locator(`[data-nav] a[href="${href}?guest=1"]:visible`).click()
 
 test.describe("guest demo", () => {
     test("goes from the login page to the demo and back to login", async ({
@@ -16,7 +79,6 @@ test.describe("guest demo", () => {
 
         await page.getByRole("link", { name: "画面を試す" }).click()
         await expect(page).toHaveURL(/\/\?guest=1$/)
-        await expect(page.getByText(/^お試し表示です/)).toBeVisible()
         for (const text of [
             /夕焼けの山を描きました/,
             /海へ行ってきました/,
@@ -27,13 +89,14 @@ test.describe("guest demo", () => {
 
         await page.locator('[data-nav] a[href^="/entries/"]:visible').click()
         await expect(page).toHaveURL(/\/entries\/\?guest=1$/)
-        await expect(page.getByText(/共有リンク（Entry）/)).toBeVisible()
         await expect(
             page.getByRole("link", { name: "Entryを開く" }),
         ).toHaveCount(1)
+        await expect(page.getByText(/お試し表示です/)).toHaveCount(0)
 
-        await page.getByRole("link", { name: "ログイン", exact: true }).click()
-        await expect(page).toHaveURL(/\/login\/$/)
+        // 案内が無くても、アカウント画面からログインできる
+        await page.locator('[data-nav-key="accounts"]:visible').click()
+        await expect(page.locator("#login-form")).toBeVisible()
     })
 
     test("keeps the introduction buttons wider than tall on the shared button height", async ({
@@ -57,11 +120,7 @@ test.describe("guest demo", () => {
             page,
             context,
         }) => {
-            const writes: string[] = []
-            page.on("request", request => {
-                if (request.method() !== "GET")
-                    writes.push(`${request.method()} ${request.url()}`)
-            })
+            const writes = recordWrites(page)
             await page.goto("/?guest=1")
             const card = page.locator("article").filter({ hasText: text })
             await card
@@ -175,8 +234,189 @@ test.describe("guest demo", () => {
         await page.getByRole("button", { name: "Skyshareリンクを削除" }).click()
         await expect(create).toBeVisible()
         await search("海へ")
+        await expect(page.getByText(/1件一致/)).toBeVisible()
         await expect(create).toBeVisible()
         await expect(openEntry).toHaveCount(0)
+    })
+
+    test("simulates posting an image thread that lives only in the browser", async ({
+        page,
+        context,
+    }) => {
+        const writes = recordWrites(page)
+        await openComposer(page, "お試しの写真です #旅行")
+        await page
+            .locator('input[type="file"][accept="image/*"]')
+            .first()
+            .setInputFiles(IMAGE)
+        await expect(
+            page.getByRole("button", { name: "画像1を削除" }),
+        ).toBeVisible()
+        await page.getByRole("button", { name: "スレッドに追加" }).click()
+        await typeBody(page, 1, "二枚目の感想です")
+        await submit(page)
+
+        // 画面を移動しても、一覧の先頭に残る
+        await openList(page, "/")
+        const card = page.locator("article").first()
+        await expect(card).toContainText("お試しの写真です")
+        await expect
+            .poll(() =>
+                card
+                    .locator('img[src^="blob:"]')
+                    .first()
+                    .evaluate(
+                        (element: HTMLImageElement) => element.naturalWidth,
+                    ),
+            )
+            .toBeGreaterThan(0)
+
+        const opened = context.waitForEvent("page")
+        await card.getByRole("link", { name: "Entryを開く" }).click()
+        const entryPage = await opened
+        await expect(entryPage.getByText("二枚目の感想です")).toBeVisible()
+        await expect
+            .poll(() =>
+                entryPage
+                    .getByTestId("entry-visual")
+                    .evaluate(
+                        (element: HTMLImageElement) => element.naturalWidth,
+                    ),
+            )
+            .toBeGreaterThan(0)
+
+        // 検索でも見つかる
+        await page.getByRole("button", { name: "検索", exact: true }).click()
+        const input = page.getByRole("textbox", { name: "検索する語" })
+        await input.fill("二枚目の感想")
+        await input.press("Enter")
+        await expect(page.getByText(/1件一致/)).toBeVisible()
+
+        await openList(page, "/entries/")
+        await expect(
+            page.getByRole("link", { name: "Entryを開く" }),
+        ).toHaveCount(2)
+
+        // 再読み込みすると消え、開いていた共有リンクも見られなくなる
+        await page.reload()
+        await expect(
+            page.getByRole("link", { name: "Entryを開く" }),
+        ).toHaveCount(1)
+        await entryPage.reload()
+        await expect(
+            entryPage.getByText(/投稿したタブを開いている間だけ/),
+        ).toBeVisible()
+        expect(writes).toEqual([])
+    })
+
+    test("simulates posting a video that plays without being uploaded", async ({
+        page,
+        context,
+    }) => {
+        const writes = recordWrites(page)
+        await openComposer(page, "お試しの動画です")
+        await page
+            .locator('input[type="file"][accept*="video/mp4"]')
+            .first()
+            .setInputFiles(videoFile())
+        await expect(
+            page.getByRole("button", { name: "動画を取り外す" }),
+        ).toBeVisible()
+        await submit(page)
+        await openList(page, "/")
+
+        const card = page.locator("article").first()
+        await expect(card).toContainText("お試しの動画です")
+        const opened = context.waitForEvent("page")
+        await card.getByRole("link", { name: "Entryを開く" }).click()
+        const entryPage = await opened
+        await entryPage.getByRole("button", { name: "動画を再生" }).click()
+        await expect
+            .poll(() =>
+                entryPage
+                    .locator("video")
+                    .evaluate(
+                        (element: HTMLVideoElement) => element.currentTime,
+                    ),
+            )
+            .toBeGreaterThan(0.5)
+
+        // リンクを消すと一覧でも再生でき、投稿ごと消すと一覧から無くなる
+        await card.getByRole("button", { name: "投稿を削除" }).click()
+        await page.getByRole("button", { name: "Skyshareリンクを削除" }).click()
+        await card.getByRole("button", { name: "動画を再生" }).click()
+        await expect
+            .poll(() =>
+                card
+                    .locator("video")
+                    .evaluate(
+                        (element: HTMLVideoElement) => element.currentTime,
+                    ),
+            )
+            .toBeGreaterThan(0.5)
+        expect(writes).toEqual([])
+    })
+
+    test("shows the link card of a simulated post on its demo page", async ({
+        page,
+        context,
+    }) => {
+        await page.route(/\/v1\/extract\?/, route =>
+            route.fulfill({
+                headers: { "access-control-allow-origin": "*" },
+                json: {
+                    title: "お試しの記事",
+                    description: "記事の説明",
+                    image: "/materials/sample-og.png",
+                },
+            }),
+        )
+        await openComposer(page, "写真と記事です")
+        await page
+            .locator('input[type="file"][accept="image/*"]')
+            .first()
+            .setInputFiles(IMAGE)
+        await expect(
+            page.getByRole("button", { name: "画像1を削除" }),
+        ).toBeVisible()
+        await page.getByRole("button", { name: "スレッドに追加" }).click()
+        await typeBody(page, 1, "https://example.com/article ")
+        await page.getByRole("button", { name: "リンクカードを取得" }).click()
+        await expect(page.getByText(/リンクカードを取得しました/)).toBeVisible()
+        await submit(page)
+        await openList(page, "/")
+        const opened = context.waitForEvent("page")
+        await page
+            .locator("article")
+            .first()
+            .getByRole("link", { name: "Entryを開く" })
+            .click()
+        const entryPage = await opened
+        await expect(entryPage.getByText("お試しの記事")).toBeVisible()
+        await expect(entryPage.getByText("example.com").last()).toBeVisible()
+    })
+
+    test("adds a text post to the list from the composer of the same page", async ({
+        page,
+    }) => {
+        const writes = recordWrites(page)
+        await page.goto("/?guest=1")
+        await page.waitForLoadState("networkidle")
+        if (!(await page.locator('[contenteditable="true"]').count()))
+            await page
+                .getByRole("button", { name: "新規投稿" })
+                .filter({ visible: true })
+                .click()
+        await typeBody(page, 0, "文字だけのお試しです")
+        await submit(page)
+        const card = page
+            .locator("article")
+            .filter({ hasText: "文字だけのお試しです" })
+        await expect(card).toBeVisible()
+        await expect(
+            card.getByRole("link", { name: "Entryを開く" }),
+        ).toHaveCount(0)
+        expect(writes).toEqual([])
     })
 
     for (const path of [
