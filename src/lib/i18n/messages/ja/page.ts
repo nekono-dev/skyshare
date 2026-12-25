@@ -25,7 +25,6 @@ export const page = {
     "page.jump.opening": "投稿画面を開いています…",
     "page.jump.hint":
         "しばらく経っても切り替わらない場合は、ポップアップブロックの設定をご確認いただくか、このウィンドウを閉じてください。",
-    "page.login.oldUi": "旧UIはこちら {link}",
     "page.guest.heading": "Blueskyへの投稿を、ほかのSNSにも。",
     "page.guest.lead":
         "Skyshareは、Blueskyへの投稿と同時に共有用のリンクを作り、Xなどにもカード画像つきで広められるWebアプリです。",
@@ -43,26 +42,6 @@ export const page = {
     "page.guest.oldUi": "旧UIを使う",
     "page.guest.tryNote":
         "お試しの投稿はこの画面の中だけで表示され、Blueskyには投稿されません。ログイン中は、お試しの代わりにあなたの画面が開きます。",
-    "page.login.v2Notice": "★ Skyshare v2を開発中です。以下の違いがあります",
-    "page.login.persist.title": "Skyshare生成コンテンツの永続化",
-    "page.login.persist.item1":
-        "これまでは開発者のバックエンドに画像やテキストデータを配置していました。そのため、開発者がバックエンド費用を負担する都合から、データに賞味期限をつける対処をせざるを得ませんでした。",
-    "page.login.persist.item2":
-        "v2では、Skyshareで生成したコンテンツはあなたのPDSに配置されます。つまり、あなたがアカウントを消さない限り（BlueskyがPDSを保持する限り）永遠に保持できます{bold}",
-    "page.login.persist.item2Bold": "（データの有効期限の撤廃）",
-    "page.login.thumb.title": "クロスポスト用サムネイル生成の自由度向上",
-    "page.login.thumb.item1":
-        "v1では、クロスポスト用サムネイル（リンクカード画像）をサーバサイド、クラウド上で生成していました。v2ではクライアント側で生成しています。",
-    "page.login.thumb.item2":
-        "これにより、リンクカード画像を柔軟に編集可能になりました。{bold}現時点では、サムネイルにしたい箇所の切り抜き・複数画像配置時の表示位置調整に対応しています。",
-    "page.login.thumb.item2Bold": "（リンクカード生成画像の編集機能追加）",
-    "page.login.thumb.item3":
-        "需要があればリンクカード用の画像を別で用意する（自動生成しない）・ラベラーの状態に応じた加工処理等を実装していこうと考えています。...端的には、R-18画像のサムネにモザイクいれるとか。",
-    "page.login.other.title": "その他、使いやすくなる改修いろいろ",
-    "page.login.other.item1":
-        "v1ではできなかったことが色々できるようになっています。バックエンドはおおよそできており、あとはレイアウトや機能の調整・追加、ソースコードの整理などを終えたらリリース予定です。",
-    "page.login.other.item2":
-        "正式リリースに向けて絶賛開発中なので {hashtag} などで感想や要望を書いておいていただけると活動の励みになります。",
     "page.legacyPost.title": "{profile}の投稿",
     "page.legacyPost.viewOnBluesky": "Blueskyの投稿を見る",
     "page.legacyPost.noImages": "画像はありません。",
