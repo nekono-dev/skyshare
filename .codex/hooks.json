@@ -11,6 +11,17 @@
           }
         ]
       }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v node >/dev/null 2>&1 || exit 0; node \"$(git rev-parse --show-toplevel)/.branch-manage-workflow/bmw.mjs\" context",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }

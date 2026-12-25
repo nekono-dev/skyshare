@@ -18,19 +18,20 @@ A workspace (worktree) is a separate working folder, prepared per branch, alongs
    - Pushes all accumulated commits at once.
    - For kinds that need a PR (see the table below), creates a PR to its PR target.
    - Deletes the workspace and the local branch. Everything is already pushed, so the content stays on the remote.
+   - Fast-forwards your local protected branches to the latest remote state (`start` does this too). If one cannot be fast-forwarded, it only prints a warning and leaves it unchanged.
 4. **Continue**: run `start` again. Work resumes from the remote branch.
 
 To pause work, run `git push -u origin <branch>` inside the workspace. To resume, run `start` with the same branch name.
 
 ## Kinds of branches
 
-| Branch                        | Direct changes | Parent (cut from / PR target) | PR on `finish` |
-| ----------------------------- | -------------- | ----------------------------- | -------------- |
-| `main`                        | Not allowed    | -                             | -              |
-| `develop`                     | Allowed        | `main`                        | Always         |
-| `dev/*` (default for `start`) | Allowed        | `develop`                     | Always         |
-| `fix/*`                       | Allowed        | `main`                        | Always         |
-| `release/*`                   | Allowed        | `main`                        | Never          |
+| Branch | Direct changes | Parent (cut from / PR target) | PR on `finish` |
+|---|---|---|---|
+| `main` | Not allowed | - | - |
+| `develop` | Allowed | `main` | Always |
+| `dev/*` (default for `start`) | Allowed | `develop` | Always |
+| `fix/*` | Allowed | `main` | Always |
+| `release/*` | Allowed | `main` | Never |
 
 Each line is a branch, each dot is a commit, and a merge is a merge by PR (pattern branches are examples).
 
@@ -74,6 +75,17 @@ gitGraph
 - Work branches may be merged into each other freely.
 - These rules are enforced by the agent hook. Operations that violate them are rejected before they run.
 
+## Stacking on an unmerged work branch
+
+Use this only to continue with work that depends on a branch still under review. It applies to `dev/*`, `fix/*`, and both branches must be of the same kind.
+
+1. Push the base branch with `finish`.
+2. Start with `node .branch-manage-workflow/bmw.mjs start <name> --on <base branch>`.
+3. `finish` opens a PR against the base branch. Merge the PR of the base branch first.
+4. Once the base is merged, run `start <name>` and `finish` again. The PR target changes to the branch the base was merged into.
+
+If the commits of the base remain (e.g. after a squash merge), `finish` in step 4 stops without pushing and prints a `git rebase --onto` command. Run it in the workspace, check that everything works, then run `finish` again.
+
 ## Catching up with the remote
 
 On a protected branch, you can pull in the remote's new commits with the following (no history is created, and it simply fails if there are local-only commits).
@@ -85,14 +97,14 @@ On a protected branch, you can pull in the remote's new commits with the followi
 
 ## Troubleshooting
 
-| Message                                                                     | Meaning and fix                                                                                                                                                |
-| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `local <branch> has N commit(s) not in <parent> and origin has no <branch>` | Unpushed work exists only locally. Push it with `git push -u origin <branch>`, or delete it with `git branch -D <branch>` if unneeded, then run `start` again  |
-| `cannot reach origin`                                                       | The remote is unreachable. Retry once you are connected (starting from the parent while offline would make the histories diverge, so it is refused)            |
-| `local <branch> diverged from origin/<branch>`                              | Both the local and the remote have commits the other lacks. Inside the workspace, run `git pull --rebase` (or `git merge origin/<branch>`) and resolve by hand |
-| `cannot fast-forward`                                                       | Uncommitted changes conflict with bringing the branch up to the remote. Commit or stash them, then run `start` again                                           |
-| `uncommitted changes`                                                       | Commit or stash your uncommitted changes before `finish`                                                                                                       |
-| A branch that should be merged was resumed by `start`                       | The remote branch was left behind after the PR was merged. Use a different branch name for new work                                                            |
+| Message | Meaning and fix |
+|---|---|
+| `local <branch> has N commit(s) not in <parent> and origin has no <branch>` | Unpushed work exists only locally. Push it with `git push -u origin <branch>`, or delete it with `git branch -D <branch>` if unneeded, then run `start` again |
+| `cannot reach origin` | The remote is unreachable. Retry once you are connected (starting from the parent while offline would make the histories diverge, so it is refused) |
+| `local <branch> diverged from origin/<branch>` | Both the local and the remote have commits the other lacks. Inside the workspace, run `git pull --rebase` (or `git merge origin/<branch>`) and resolve by hand |
+| `cannot fast-forward` | Uncommitted changes conflict with bringing the branch up to the remote. Commit or stash them, then run `start` again |
+| `uncommitted changes` | Commit or stash your uncommitted changes before `finish` |
+| A branch that should be merged was resumed by `start` | The remote branch was left behind after the PR was merged. Use a different branch name for new work |
 
 ## Glossary
 
