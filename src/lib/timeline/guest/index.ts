@@ -3,6 +3,7 @@
  * 実際の Bluesky API に接続せず、利用者に機能を紹介するデータを返す。
  * SSR と CSR の描画を一致させるため、日時などの値は固定している。
  */
+import { parseAtUri } from "@/lib/atproto/atUri"
 import type { Locale } from "@/lib/i18n/locale"
 import type { Translator } from "@/lib/i18n/translate"
 import type { ThreadGroup, TimelineSkyshareEntry } from "@/lib/timeline/posts"
@@ -10,7 +11,7 @@ import type { EntryDeleteScope } from "@/lib/timeline/resolveEntryDeleteScope"
 import { buildGuestDeleteScopes, buildGuestEntries } from "./entries"
 import { buildGuestThreads } from "./posts"
 
-export { GUEST_SAMPLE_ENTRY_PATH, SAMPLE_OG_IMAGE_PATH } from "./assets"
+export { SAMPLE_OG_IMAGE_PATH, guestEntryPath } from "./assets"
 
 type GuestDummyData = {
     threads: ThreadGroup[]
@@ -58,3 +59,22 @@ export const getGuestDummyData = (translator: Translator): GuestDummyData => {
     cache.set(translator.locale, built)
     return built
 }
+
+/**
+ * Entry のレコードキーから、模擬表示するスレッドを探す。
+ *
+ * Input:
+ * - `translator`: 表示言語の翻訳関数
+ * - `rkey`: ダミー Entry のレコードキー
+ *
+ * Output:
+ * - Entry を持つスレッド。該当がなければ `undefined`
+ */
+export const findGuestEntryThread = (
+    translator: Translator,
+    rkey: string,
+): ThreadGroup | undefined =>
+    getGuestDummyData(translator).threads.find(({ rootPost }) => {
+        const entryUri = rootPost.skyshareEntry?.uri
+        return entryUri !== undefined && parseAtUri(entryUri)?.rkey === rkey
+    })

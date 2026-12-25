@@ -36,4 +36,47 @@ test.describe("guest demo", () => {
         await page.getByRole("link", { name: "ログイン", exact: true }).click()
         await expect(page).toHaveURL(/\/login\/$/)
     })
+
+    for (const path of ["/?guest=1", "/entries/?guest=1"]) {
+        test(`opens the demo page of the selected entry from ${path}`, async ({
+            page,
+            context,
+        }) => {
+            await page.goto(path)
+            const links = page.getByRole("link", { name: "Entryを開く" })
+            for (const [index, rkey, text] of [
+                [0, "guestlinked", /夕焼けの山を描きました/],
+                [1, "guestthread", /2日目は港町を散歩/],
+            ] as const) {
+                const opened = context.waitForEvent("page")
+                await links.nth(index).click()
+                const entryPage = await opened
+                await expect(entryPage).toHaveURL(
+                    `https://localhost:4321/entries/sample/${rkey}/`,
+                )
+                await expect(entryPage.getByText(text).first()).toBeVisible()
+                await expect(
+                    entryPage.getByTestId("entry-visual"),
+                ).toBeVisible()
+                await entryPage.close()
+            }
+        })
+    }
+
+    test("shows the demo entry in the browser language and 404 for unknown ones", async ({
+        browser,
+    }) => {
+        const context = await browser.newContext({
+            locale: "en-US",
+            ignoreHTTPSErrors: true,
+        })
+        const page = await context.newPage()
+        await page.goto("/entries/sample/guestlinked/")
+        await expect(
+            page.getByText(/I drew mountains at sunset/).first(),
+        ).toBeVisible()
+        const response = await page.goto("/entries/sample/missing/")
+        expect(response?.status()).toBe(404)
+        await context.close()
+    })
 })

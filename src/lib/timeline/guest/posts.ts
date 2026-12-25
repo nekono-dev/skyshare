@@ -12,14 +12,17 @@ import type {
     TimelineSkyshareEntry,
 } from "@/lib/timeline/posts"
 import {
-    GUEST_SAMPLE_ENTRY_PATH,
     GUEST_VIDEO_PLAYLIST_URL,
     GUEST_VIDEO_POSTER_PATH,
     SAMPLE_OG_IMAGE_PATH,
     SAMPLE_PHOTO_PATH,
+    guestEntryPath,
 } from "./assets"
+import { siteOrigin } from "@/vars"
 
 const GUEST_DID = "did:plc:guestdemo"
+/** サンプル画像（1200×630）の縦横比 */
+const SAMPLE_ASPECT_RATIO = { width: 1200, height: 630 }
 
 /** 投稿ごとに異なる項目。残りの項目は `rkey` から組み立てる */
 type GuestPostSeed = Pick<TimelinePost, "indexedAt" | "text"> &
@@ -33,7 +36,7 @@ const buildPost = (t: Translator["t"], seed: GuestPostSeed): TimelinePost => {
     const uri = `at://${GUEST_DID}/app.bsky.feed.post/${seed.rkey}`
     const cid = `bafyrei${seed.rkey}`
     const skyshareEntry: TimelineSkyshareEntry | undefined = seed.entry && {
-        uri: entryAtUri(GUEST_DID, `${seed.rkey}entry`),
+        uri: entryAtUri(GUEST_DID, seed.rkey),
         cid: `${cid}entry`,
         createdAt: seed.indexedAt,
         sourceUri: uri,
@@ -41,7 +44,7 @@ const buildPost = (t: Translator["t"], seed: GuestPostSeed): TimelinePost => {
         heading: seed.entry.heading,
         caption: seed.text,
         visualUrl: seed.entry.visualUrl,
-        webUrl: GUEST_SAMPLE_ENTRY_PATH,
+        webUrl: `${siteOrigin}${guestEntryPath(seed.rkey)}`,
     }
     return {
         uri,
@@ -80,6 +83,7 @@ export const buildGuestThreads = (t: Translator["t"]): ThreadGroup[] => [
                     url: SAMPLE_OG_IMAGE_PATH,
                     alt: t("guest.linked.imageAlt"),
                     cid: "bafkreiguestlinked",
+                    aspectRatio: SAMPLE_ASPECT_RATIO,
                 },
             ],
             entry: {
@@ -99,6 +103,7 @@ export const buildGuestThreads = (t: Translator["t"]): ThreadGroup[] => [
                     url: SAMPLE_PHOTO_PATH,
                     alt: t("guest.photoAlt"),
                     cid: "bafkreiguestunlinked",
+                    aspectRatio: SAMPLE_ASPECT_RATIO,
                 },
             ],
         }),
@@ -129,6 +134,7 @@ export const buildGuestThreads = (t: Translator["t"]): ThreadGroup[] => [
                     url: SAMPLE_PHOTO_PATH,
                     alt: t("guest.photoAlt"),
                     cid: "bafkreiguestthread",
+                    aspectRatio: SAMPLE_ASPECT_RATIO,
                 },
             ],
             entry: {

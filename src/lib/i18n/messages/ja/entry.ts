@@ -43,6 +43,8 @@ export const entry = {
     "entry.legacy.oauthUnsupported":
         "Bluesky でのログインでは、旧形式の投稿を削除できません。アプリパスワードでログインし直してから削除してください。",
     "entry.detail.viewSource": "Bluesky上の元投稿を見る",
+    "entry.detail.guestNotice":
+        "お試し表示です。共有リンクを開いた人には、このようなページが見えます。",
     "entry.detail.cardLabel": "リンクカードのプレビュー",
     "entry.detail.postedAt": "投稿日時:{date}",
     "entry.detail.noDate": "no data",

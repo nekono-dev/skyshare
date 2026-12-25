@@ -1,0 +1,73 @@
+---
+/**
+ * ゲスト表示の「Entryを開く」から開く、共有リンクのページの模擬表示。
+ *
+ * - お試しの一覧と同じデータ（`@/lib/timeline/guest`）を、実際の Entry ページと同じ部品で描画する。通信はしない。
+ * - 本文を表示言語に合わせるため SSR する。
+ * - rkey を省いた `/entries/sample/` は、共有済みのリンクが切れないようスレッドの例を表示する。
+ */
+export const prerender = false
+
+import ui from "@/styles/ui.module.css"
+import LocaleSelect from "@/components/common/select/LocaleSelect"
+import GuestNotice from "@/components/guest/GuestNotice"
+import Baselayout from "@/components/layout/Baselayout/index.astro"
+import EntryDetailView from "@/components/entry/EntryDetailView/index.astro"
+import type { EntryPostView } from "@/components/entry/EntryDetailView/index.astro"
+import { createTranslator } from "@/lib/i18n/translate"
+import { findGuestEntryThread } from "@/lib/timeline/guest"
+import { serviceName } from "@/vars"
+
+const robots = ["noindex", "nofollow", "noarchive", "noimageindex"]
+
+const thread = findGuestEntryThread(createTranslator(Astro.locals.locale), Astro.params.rkey ?? "guestthread")
+const entry = thread?.rootPost.skyshareEntry
+const statusCode = entry ? 200 : 404
+
+const posts: EntryPostView[] = thread
+    ? [thread.rootPost, ...thread.replies].map((post, index) => ({
+          // お試しの投稿は Bluesky に存在しないため、Bluesky のトップへ導く
+          webUrl: "https://bsky.app/",
+          author: post.author,
+          createdAt: post.indexedAt,
+          text: post.text,
+          images: post.images,
+          engagement:
+              index === 0
+                  ? { likeCount: 24, repostCount: 5, replyCount: thread.replies.length, quoteCount: 1 }
+                  : { likeCount: 12, repostCount: 1, replyCount: 0, quoteCount: 0 },
+      }))
+    : []
+
+const heading = entry?.heading ?? ""
+const caption = entry?.caption ?? ""
+const visualUrl = entry?.visualUrl ?? ""
+
+Astro.response.status = statusCode
+---
+
+<Baselayout
+    cardPath={visualUrl}
+    pageTitle={heading ? `${heading} | ${serviceName}` : `${serviceName} Entry`}
+    pageHeading={heading}
+    pageCaption={caption}
+    robots={robots}
+>
+    <div class={ui.center}>
+        <div class={`${ui.page} ${ui["width-lg"]}`}>
+            <div class={ui["self-end"]}>
+                <LocaleSelect client:load showLabel />
+            </div>
+            {entry ? <GuestNotice client:load messageKey="entry.detail.guestNotice" /> : null}
+            <EntryDetailView
+                statusCode={statusCode}
+                heading={heading}
+                caption={caption}
+                createdAt={entry?.createdAt ?? ""}
+                sourcePostAvailable={true}
+                visualUrl={visualUrl}
+                posts={posts}
+            />
+        </div>
+    </div>
+</Baselayout>
