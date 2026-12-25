@@ -71,10 +71,8 @@ test.describe("guest demo", () => {
         page,
     }) => {
         await page.goto("/login/")
-        await page.getByRole("link", { name: "Skyshareでできること" }).click()
-        await expect(page).toHaveURL(/\/guest\/$/)
         await expect(
-            page.getByRole("heading", { level: 1, name: /Blueskyへの投稿を/ }),
+            page.getByRole("heading", { name: "いつもどおり投稿する" }),
         ).toBeVisible()
 
         await page.getByRole("link", { name: "画面を試す" }).click()
@@ -99,11 +97,34 @@ test.describe("guest demo", () => {
         await expect(page.locator("#login-form")).toBeVisible()
     })
 
-    test("keeps the introduction buttons wider than tall on the shared button height", async ({
+    test("redirects the former introduction address to the login page", async ({
         page,
     }) => {
         await page.goto("/guest/")
-        for (const name of ["画面を試す", "ログイン"]) {
+        await expect(page).toHaveURL(/\/login\/$/)
+    })
+
+    test("scrolls up to the login form from the introduction", async ({
+        page,
+    }) => {
+        await page.goto("/login/")
+        await page.getByRole("link", { name: "ログイン", exact: true }).click()
+        await expect(
+            page.getByRole("button", { name: "Bluesky でログイン" }),
+        ).toBeFocused()
+        await expect(
+            page.getByRole("img", { name: "Skyshare" }),
+        ).toBeInViewport({ ratio: 1 })
+        await expect(
+            page.getByRole("link", { name: "旧UIを使う" }),
+        ).toHaveAttribute("href", "/legacy/")
+    })
+
+    test("keeps the introduction buttons wider than tall on the shared button height", async ({
+        page,
+    }) => {
+        await page.goto("/login/")
+        for (const name of ["画面を試す", "ログイン", "旧UIを使う"]) {
             const box = await page
                 .getByRole("link", { name, exact: true })
                 .boundingBox()
@@ -117,8 +138,8 @@ test.describe("guest demo", () => {
             page,
         }) => {
             await page.emulateMedia({ colorScheme })
-            await page.goto("/guest/")
-            for (const name of ["画面を試す", "ログイン"]) {
+            await page.goto("/login/")
+            for (const name of ["画面を試す", "ログイン", "旧UIを使う"]) {
                 const button = page.getByRole("link", { name, exact: true })
                 const style = () =>
                     button.evaluate(element => {
@@ -489,7 +510,7 @@ test.describe("guest demo", () => {
     })
 
     for (const path of [
-        "/guest/",
+        "/login/",
         "/?guest=1",
         "/entries/sample/guestthread/",
     ]) {

@@ -1,5 +1,5 @@
 /**
- * 共有リンクの見本ページに出す案内。直接開いた人に見本だと伝え、ログインと紹介ページへ導く。
+ * 共有リンクの見本ページに出す案内。直接開いた人に見本だと伝え、紹介を兼ねたログインページへ導く。
  * 投稿一覧などのお試し画面には出さない（開いた人は、お試しだと分かっているため）。
  */
 import { useT } from "@/components/i18n/useTranslation"
@@ -19,7 +19,7 @@ type Props = {
  * - `messageKey`: 画面ごとの説明の文言キー
  *
  * Output:
- * - 説明と、ログイン・紹介ページへのリンクを含むカード
+ * - 説明と、ログインページへのリンクを含むカード
  */
 const Component = ({ messageKey }: Props) => {
   const { t } = useT()
@@ -28,7 +28,6 @@ const Component = ({ messageKey }: Props) => {
       <p className={styles.message}>{t(messageKey)}</p>
       <div className={styles.links}>
         <a href="/login/">{t("page.guest.login")}</a>
-        <a href="/guest/">{t("page.login.guestLink")}</a>
       </div>
     </div>
   )
