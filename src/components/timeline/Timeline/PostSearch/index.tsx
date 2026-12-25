@@ -4,7 +4,13 @@
  * - 語があるあいだだけ結果を表示し、`onActiveChange` で呼び出し側に通常の一覧を隠させる。
  * - 検索欄を閉じると語を消して通常の一覧に戻す。読み終えた範囲は次の検索でも使う。
  */
-import { useEffect, useId, useState, type FormEvent } from "react"
+import {
+  useEffect,
+  useId,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react"
 import ComponentList from "@/components/common/list/ComponentList"
 import InfiniteScrollSentinel from "@/components/common/list/InfiniteScrollSentinel"
 import Dropdown from "@/components/common/select/Dropdown"
@@ -71,10 +77,23 @@ const PostSearch = ({
     setDraft("")
   }
 
+  /** 入力中の語も含めて、すべて確定する */
+  const commitDraft = () => {
+    if (draft.trim() !== "") setWords(prev => addSearchWords(prev, draft))
+    setDraft("")
+  }
+
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
-    setWords(addSearchWords(words, draft))
-    setDraft("")
+    commitDraft()
+  }
+
+  /** 入力欄が空のときの削除キーで、最後の語を外す */
+  const handleKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== "Backspace" || draft !== "") return
+    // 押し続けて文字を消したとき、勢いで確定済みの語まで外さない
+    if (event.repeat || event.nativeEvent.isComposing) return
+    setWords(prev => prev.slice(0, -1))
   }
 
   /** 空白で区切られた語をその場で確定し、入力中の語だけを入力欄に残す */
@@ -83,7 +102,9 @@ const PostSearch = ({
     const { completed, rest } = composing
       ? { completed: "", rest: value }
       : splitCompletedWords(value)
-    if (completed.trim() !== "") setWords(addSearchWords(words, completed))
+    if (completed.trim() !== "") {
+      setWords(prev => addSearchWords(prev, completed))
+    }
     setDraft(rest)
   }
 
@@ -142,37 +163,29 @@ const PostSearch = ({
           role="search"
           className={`${ui["base-card"]} ${styles["panel"]}`}
         >
-          {active ? (
-            <ul className={styles["words"]}>
-              {words.map((word, index) => (
-                <li key={word} className={styles["word-item"]}>
-                  {index > 0 ? (
-                    <span className={styles["joiner"]}>
-                      {t(
-                        mode === "all"
-                          ? "post.search.joinAll"
-                          : "post.search.joinAny",
-                      )}
-                    </span>
-                  ) : null}
-                  <button
-                    type="button"
-                    className={`${ui["base-button"]} ${styles["word"]}`}
-                    aria-label={t("post.search.removeWord", { word })}
-                    onClick={() => setWords(words.filter(w => w !== word))}
-                  >
-                    <span className={styles["word-text"]}>{word}</span>
-                    <span aria-hidden>×</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-
-          <form className={styles["form"]} onSubmit={handleSubmit}>
+          <form onSubmit={handleSubmit}>
             <div className={`${ui["base-input-box"]} ${styles["input-box"]}`}>
+              {active ? (
+                <ul className={styles["words"]}>
+                  {words.map(word => (
+                    <li key={word} className={styles["word-item"]}>
+                      <button
+                        type="button"
+                        className={`${ui["base-button"]} ${styles["word"]}`}
+                        aria-label={t("post.search.removeWord", { word })}
+                        onClick={() =>
+                          setWords(prev => prev.filter(w => w !== word))
+                        }
+                      >
+                        <span className={styles["word-text"]}>{word}</span>
+                        <span aria-hidden>×</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
               <input
-                className={ui["base-input-field"]}
+                className={`${ui["base-input-field"]} ${styles["input"]}`}
                 type="text"
                 enterKeyHint="search"
                 autoComplete="off"
@@ -193,15 +206,10 @@ const PostSearch = ({
                 onCompositionEnd={event =>
                   handleInput(event.currentTarget.value, false)
                 }
+                onKeyDown={handleKeyDown}
+                onBlur={commitDraft}
               />
             </div>
-            <button
-              type="submit"
-              className={`${ui["base-button"]} ${ui["text-button"]} ${ui["blue-button"]}`}
-              disabled={draft.trim() === ""}
-            >
-              {t(active ? "post.search.add" : "post.search.open")}
-            </button>
           </form>
 
           <div className={styles["options"]}>

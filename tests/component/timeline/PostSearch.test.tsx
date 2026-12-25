@@ -183,6 +183,36 @@ describe("PostSearch", () => {
     expect(screen.getByRole("button", { name: "「新刊」を外す" })).toBeTruthy()
   })
 
+  it("入力欄から離れると、入力中の語も確定する", async () => {
+    renderSearch()
+    const input = screen.getByRole<HTMLInputElement>("textbox")
+    fireEvent.change(input, { target: { value: "新刊" } })
+    fireEvent.blur(input)
+    await flush()
+    expect(input.value).toBe("")
+    expect(cards()).toEqual(["新刊のお知らせ", "新刊の通販"])
+  })
+
+  it("削除キーは、入力欄が空のときだけ最後の語を外す", async () => {
+    renderSearch()
+    await search("新刊 通販")
+    const input = screen.getByRole<HTMLInputElement>("textbox")
+    const remove = (word: string) =>
+      screen.queryByRole("button", { name: `「${word}」を外す` })
+
+    fireEvent.change(input, { target: { value: "古" } })
+    fireEvent.keyDown(input, { key: "Backspace" })
+    expect(remove("通販")).toBeTruthy()
+
+    fireEvent.change(input, { target: { value: "" } })
+    fireEvent.keyDown(input, { key: "Backspace", repeat: true })
+    expect(remove("通販")).toBeTruthy()
+
+    fireEvent.keyDown(input, { key: "Backspace" })
+    expect(remove("通販")).toBeNull()
+    expect(remove("新刊")).toBeTruthy()
+  })
+
   it("語や条件を変えても、読み終えた範囲を読み直さない", async () => {
     renderSearch()
     await search("新刊 通販")

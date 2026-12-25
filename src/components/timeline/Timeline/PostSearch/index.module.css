@@ -26,37 +26,37 @@
   padding: var(--space-2);
 }
 
-.words {
+/* 確定した語と入力欄を同じ枠に並べ、収まらない分は次の行へ送る。1行のときの高さはボタンに揃える */
+.input-box {
+  --word-height: calc(var(--size-button-md) - var(--space-1) * 2 - 2px);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1) var(--space-2);
-  margin: 0;
-  padding: 0;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  min-height: var(--size-button-md);
+  padding: var(--space-1);
+}
+
+/* 語を入力欄と同じ並びに置くため、リスト自体の箱は作らない */
+.words {
+  display: contents;
   list-style: none;
 }
 
 .word-item {
   display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
   min-width: 0;
   max-width: 100%;
-}
-
-.joiner {
-  flex: none;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
 }
 
 .word {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
   min-width: 0;
-  min-height: var(--size-button-md);
-  padding: var(--space-1) var(--space-3);
+  height: var(--word-height);
+  padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
   background: var(--color-info-soft-bg);
   color: var(--color-info-soft-text);
@@ -70,25 +70,18 @@
   white-space: nowrap;
 }
 
-.form {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.form > button {
+/* 長い語を省略しても「×」は欠けさせない */
+.word-text + span {
   flex: none;
 }
 
-/* 隣のボタンと同じ高さに収める */
-.input-box {
-  display: flex;
-  align-items: center;
+.input-box > .input {
+  flex: 1 0 6.5rem;
   box-sizing: border-box;
-  flex: 1 1 auto;
+  width: 6.5rem;
   min-width: 0;
-  height: var(--size-button-md);
-  padding-block: 0;
+  height: var(--word-height);
+  padding: 0 var(--space-1);
 }
 
 .input-box:focus-within {
