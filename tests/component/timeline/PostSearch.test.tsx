@@ -151,6 +151,38 @@ describe("PostSearch", () => {
     expect(screen.getByText(/すべての投稿を確認/)).toBeTruthy()
   })
 
+  it("空白を入力した時点で語を確定し、入力中の語は欄に残す", async () => {
+    renderSearch()
+    const input = screen.getByRole<HTMLInputElement>("textbox")
+    fireEvent.change(input, { target: { value: "新刊" } })
+    await flush()
+    expect(reads).not.toHaveBeenCalled()
+
+    fireEvent.change(input, { target: { value: "新刊　通" } })
+    await flush()
+    expect(screen.getByRole("button", { name: "「新刊」を外す" })).toBeTruthy()
+    expect(input.value).toBe("通")
+    expect(cards()).toEqual(["新刊のお知らせ", "新刊の通販"])
+  })
+
+  it("日本語の変換中は空白で確定せず、変換を終えた時点で確定する", async () => {
+    renderSearch()
+    const input = screen.getByRole<HTMLInputElement>("textbox")
+    fireEvent.compositionStart(input)
+    fireEvent.input(input, {
+      target: { value: "新刊　" },
+      isComposing: true,
+    })
+    await flush()
+    expect(input.value).toBe("新刊　")
+    expect(screen.queryByRole("button", { name: "「新刊」を外す" })).toBeNull()
+
+    fireEvent.compositionEnd(input)
+    await flush()
+    expect(input.value).toBe("")
+    expect(screen.getByRole("button", { name: "「新刊」を外す" })).toBeTruthy()
+  })
+
   it("語や条件を変えても、読み終えた範囲を読み直さない", async () => {
     renderSearch()
     await search("新刊 通販")

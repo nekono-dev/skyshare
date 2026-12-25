@@ -105,12 +105,10 @@
       padding-bottom: var(--nav-bar-height);
     }
 
-    /* 一覧の末尾用。フッターナビに加え、その上に浮く投稿ボタン（PostLauncher）の
-       高さも空け、末尾の文言やボタンがどちらにも隠れないようにする。 */
+    /* 一覧の末尾用。末尾の文言やボタンが、フッターナビの上に浮く
+       投稿ボタン（PostLauncher）とおよそ同じ高さに並ぶようにする。 */
     :local(.list-end-spacing) {
-      padding-bottom: calc(
-        var(--nav-bar-height) + var(--size-button-lg) + var(--space-4)
-      );
+      padding-bottom: calc(var(--nav-bar-height) + var(--space-4));
     }
   }
 

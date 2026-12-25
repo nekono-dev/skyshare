@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest"
 import {
     addSearchWords,
+    splitCompletedWords,
     findMatchRanges,
     matchesWords,
     normalizeForSearch,
@@ -28,6 +29,20 @@ describe("addSearchWords", () => {
             "通販",
         ])
     })
+})
+
+describe("splitCompletedWords", () => {
+    it.each([
+        ["新刊", "", "新刊"],
+        ["新刊　", "新刊　", ""],
+        ["新刊 通販 古", "新刊 通販 ", "古"],
+        [" 新刊", " ", "新刊"],
+    ])(
+        "「%s」を区切り終えた部分と入力中の語に分ける",
+        (input, completed, rest) => {
+            expect(splitCompletedWords(input)).toEqual({ completed, rest })
+        },
+    )
 })
 
 describe("matchesWords", () => {

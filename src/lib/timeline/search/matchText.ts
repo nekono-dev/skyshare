@@ -43,6 +43,18 @@ export const addSearchWords = (words: string[], input: string): string[] => {
 }
 
 /**
+ * 入力途中の文字列を、空白で区切り終えた部分と、まだ入力中の最後の語に分ける。
+ *
+ * 例: 入力 `"新刊 通"` → 出力 `{ completed: "新刊 ", rest: "通" }`
+ */
+export const splitCompletedWords = (
+    input: string,
+): { completed: string; rest: string } => {
+    const rest = /\S*$/.exec(input)?.[0] ?? ""
+    return { completed: input.slice(0, input.length - rest.length), rest }
+}
+
+/**
  * 変換済みの本文が検索条件に一致するかを判定する。
  *
  * Input:

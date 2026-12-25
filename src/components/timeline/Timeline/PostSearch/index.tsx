@@ -18,6 +18,7 @@ import {
 import type { ThreadGroup, TimelineSkyshareEntry } from "@/lib/timeline/posts"
 import {
   addSearchWords,
+  splitCompletedWords,
   type SearchMode,
 } from "@/lib/timeline/search/matchText"
 import { SEARCH_STEP_POSTS } from "@/lib/timeline/search/readPosts"
@@ -74,6 +75,16 @@ const PostSearch = ({
     event.preventDefault()
     setWords(addSearchWords(words, draft))
     setDraft("")
+  }
+
+  /** 空白で区切られた語をその場で確定し、入力中の語だけを入力欄に残す */
+  const handleInput = (value: string, composing: boolean) => {
+    // 日本語の変換中に入力欄を書き換えると、変換が途切れる
+    const { completed, rest } = composing
+      ? { completed: "", rest: value }
+      : splitCompletedWords(value)
+    if (completed.trim() !== "") setWords(addSearchWords(words, completed))
+    setDraft(rest)
   }
 
   const changeRange = (value: string) => {
@@ -173,7 +184,15 @@ const PostSearch = ({
                     ? "post.search.addPlaceholder"
                     : "post.search.placeholder",
                 )}
-                onChange={event => setDraft(event.target.value)}
+                onChange={event =>
+                  handleInput(
+                    event.target.value,
+                    (event.nativeEvent as InputEvent).isComposing === true,
+                  )
+                }
+                onCompositionEnd={event =>
+                  handleInput(event.currentTarget.value, false)
+                }
               />
             </div>
             <button

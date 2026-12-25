@@ -30,3 +30,10 @@
   color: var(--color-danger-text);
   font-size: var(--font-size-sm);
 }
+
+/* 右下に浮く投稿ボタン（PostLauncher）と同じ高さに並ぶため、再読み込みボタンが下に隠れない幅に収める */
+@media (max-width: 639px) {
+  .error-container {
+    padding-inline: calc(var(--size-button-lg) + var(--space-4));
+  }
+}
