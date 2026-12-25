@@ -39,7 +39,7 @@ const ComposerOptions = ({
 }: Props) => {
   const { t, raw } = useT()
   return (
-    <div className={ui["base-component"]}>
+    <div className={styles.container}>
       {/* 情報量を抑えるため、初期状態は閉じて表示する。 */}
       <Collapsible label={t("post.composer.moreOptions")}>
         <div className={ui["toggle-box"]}>
