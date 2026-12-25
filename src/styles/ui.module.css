@@ -27,7 +27,7 @@
     color: var(--color-text);
     background: var(--color-bg);
 
-    font-family: sans-serif;
+    font-family: var(--font-family-sans);
     font-size: var(--font-size-md);
     font-weight: 400;
     line-height: 1.5;
