@@ -3,8 +3,9 @@
  *
  * - 資格情報はサーバー側で管理し、実行中の予約がある場合は削除 API の拒否を表示して有効状態を保つ。
  * - 取得前・失敗時やゲスト表示中は操作できない。
+ * - 登録状態の取得が 401 なら、セッションの期限切れとしてログインページへ移す（アカウント一覧の API は期限切れを検知しないため）。
  */
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import chronoskyLogo from "@/images/chronosky.svg"
 import InlineIcon from "@/components/common/InlineIcon"
 import { renderSlots } from "@/components/i18n/renderSlots"
@@ -30,7 +31,10 @@ export const Component = () => {
   const translator = useT()
   const { t, raw } = translator
   const guestMode = isGuestModeRequested()
-  const { registered } = useScheduleAvailability(!guestMode, true)
+  const { registered, unauthorized } = useScheduleAvailability(!guestMode, true)
+  useEffect(() => {
+    if (unauthorized) window.location.href = "/login/"
+  }, [unauthorized])
   const [credentialOpen, setCredentialOpen] = useState(false)
   const [disableCount, setDisableCount] = useState<{
     pending: number

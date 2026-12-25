@@ -1,17 +1,15 @@
 import { ReactNode, useState } from "react"
 import { button_base } from "../common/tailwindVariants"
-import callPopup from "./callPopup"
+import { buildIntentUrl } from "./callPopup"
 import { popupOptions } from "./types"
 
 export const Component = ({
     options,
-    disabled,
     labeltext,
     clikedtext,
     className,
 }: {
     options: popupOptions
-    disabled: boolean
     labeltext: ReactNode
     clikedtext: ReactNode
     className?: string
@@ -19,25 +17,30 @@ export const Component = ({
     const [clicked, setCliked] = useState<ReactNode>(<></>)
     const [color, setColor] = useState<"sky" | "blue" | "gray">("sky")
     const handleClick = () => {
-        callPopup(options)
         setCliked(clikedtext)
         setColor("gray")
     }
     return (
         <>
-            <button
+            {/* window.openはiPhoneのSafariで何も起きないことがあるため、通常のリンクで開く */}
+            <a
+                href={buildIntentUrl(options)}
+                target="_blank"
+                rel="noopener noreferrer"
                 className={button_base({
-                    disabled: disabled,
-                    regectinput: disabled,
                     color: color,
-                    class: className,
+                    class: [
+                        "w-fit",
+                        "text-center",
+                        "hover:text-white",
+                        className,
+                    ],
                 })}
                 onClick={handleClick}
-                disabled={disabled}
             >
                 {labeltext}
                 {clicked}
-            </button>
+            </a>
         </>
     )
 }

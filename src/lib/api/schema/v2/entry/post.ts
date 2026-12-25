@@ -38,12 +38,12 @@ export const EntryPostItemSchema = z.union([
             gate: Common.CommonGateSettingsSchema.optional(),
         })
         .strict(),
-    // OGPリンク付き投稿(ogImage/ogMetaが必須)
+    // OGPリンク付き投稿(ogMetaが必須。ogImageが無ければサムネイル無しのカードになる)
     z
         .object({
             text: textField.optional(),
             facets: Common.CommonFacetsSchema.optional(),
-            ogImage: imageField,
+            ogImage: imageField.optional(),
             ogMeta: Common.CommonOgMetaSchema,
             images: z.array(imageField).max(MAX_POST_IMAGES).optional(),
             imagesMeta: Common.CommonImagesMetaSchema.optional(),
@@ -102,6 +102,10 @@ export const RequestBodySchema = z.union([
                 .max(MAX_THREAD_POST_COUNT),
             reply: Common.CommonReplyRefSchema.optional(),
             createEntry: z.boolean().optional(),
+            version: z.enum(["v1", "v2"]).optional().meta({
+                description:
+                    "投稿元の画面の世代。投稿レコードのversionに入る(未指定はv2)。",
+            }),
             visual: imageField.optional(),
             heading: headingField.optional(),
             caption: captionField.optional(),
@@ -146,6 +150,7 @@ export const RequestBodyFieldKinds: Record<string, FormDataFieldKind> = {
     caption: "json",
     reply: "json",
     createEntry: "json",
+    version: "text",
     posts: { kind: "items", itemFieldKinds: PostItemFieldKinds },
 }
 

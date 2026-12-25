@@ -17,11 +17,11 @@ type Props = {
   onRequestDelete: () => void
   onCrosspost: () => void
   /**
-   * true の場合、Bluesky への書き込みを伴う Entry 作成を無効化する。
+   * true の場合、Entry 作成を無効化する（削除範囲の判定中など）。
    * X 共有ダイアログは atproto 認証を使わないため無効化しない。
    */
   disabled?: boolean
-  /** trueの場合、削除ボタンのみ無効化する（削除範囲の判定中など。ゲスト表示では削除を有効にするため`disabled`と分ける） */
+  /** trueの場合、削除ボタンのみ無効化する（削除範囲の判定中など） */
   deleteDisabled?: boolean
 }
 

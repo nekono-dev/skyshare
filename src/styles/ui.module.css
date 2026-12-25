@@ -27,7 +27,7 @@
     color: var(--color-text);
     background: var(--color-bg);
 
-    font-family: sans-serif;
+    font-family: var(--font-family-sans);
     font-size: var(--font-size-md);
     font-weight: 400;
     line-height: 1.5;
@@ -55,8 +55,10 @@
     text-decoration: none;
   }
 
-  :global(a:hover),
-  :global(a:focus) {
+  /* ボタンの見た目のリンクは、文字が背景に埋もれないようボタンの配色に任せる。
+     :where は、ほかのリンクでの優先度を変えないために使う */
+  :global(a:hover):not(:where(.base-button)),
+  :global(a:focus):not(:where(.base-button)) {
     color: var(--color-bluesky-hover);
     text-decoration: underline;
   }
@@ -103,6 +105,12 @@
   @media (max-width: 639px) {
     :local(.footer-nav-spacing) {
       padding-bottom: var(--nav-bar-height);
+    }
+
+    /* 一覧の末尾用。末尾の文言やボタンが、フッターナビの上に浮く
+       投稿ボタン（PostLauncher）とおよそ同じ高さに並ぶようにする。 */
+    :local(.list-end-spacing) {
+      padding-bottom: calc(var(--nav-bar-height) + var(--space-4));
     }
   }
 

@@ -19,6 +19,7 @@ import {
     resolveEntryRangeStartMs,
 } from "@/lib/timeline/timelineThreads"
 import { listRecordsSince } from "@/lib/atproto/repo"
+import { MAX_RKEYS } from "@/lib/api/schema/v2/entries/get"
 
 /**
  * 1 リクエストあたりに getAuthorFeed をページングして良い最大回数。
@@ -32,7 +33,7 @@ import { listRecordsSince } from "@/lib/atproto/repo"
 const MAX_AUTHOR_FEED_PAGES = 5
 
 /**
- * `getAuthorFeed` を自分の投稿のみに絞り込んだ上で limit 件になるまで取得する。
+ * `getAuthorFeed` を自分の投稿のみに絞り込んだ上で limit 件以上になるまで取得する。
  *
  * 処理の趣旨:
  * - `getAuthorFeed` はリポストを含みうるが、リポストの `post.author` は
@@ -40,7 +41,8 @@ const MAX_AUTHOR_FEED_PAGES = 5
  * - atproto の `app.bsky.feed.defs#postView.author.did` を正とみなし、
  *   これが session の DID と一致する投稿のみを「自分の投稿」として残す。
  * - フィルタにより 1 ページの件数が limit を下回った場合は、cursor を
- *   辿って追加ページを取得し、limit 件（または取得可能な全件）まで補充する。
+ *   辿って追加ページを取得し、limit 件以上（または取得可能な全件）になるまで補充する。
+ * - 補充で limit を超えた分も返す。
  *
  * Input:
  * - `agent`: 認証済み Agent
@@ -49,7 +51,7 @@ const MAX_AUTHOR_FEED_PAGES = 5
  * - `cursor`: ページング開始位置（未指定可）
  *
  * Output:
- * - `feed`: 自分の投稿のみで構成された FeedViewPost 配列（最大 limit 件）
+ * - `feed`: 自分の投稿のみで構成された FeedViewPost 配列（limit 件を超えることがある）
  * - `cursor`: 次ページ用 cursor（存在する場合のみ）
  */
 const fetchOwnAuthorFeed = async (
@@ -81,9 +83,45 @@ const fetchOwnAuthorFeed = async (
     }
 
     return {
-        feed: collected.slice(0, limit),
+        // cursor は最後に読んだページの続きを指すため、limit を超えた分を切り捨てると二度と返せない
+        feed: collected,
         cursor: nextCursor,
     }
+}
+
+/** レコードキーとして使える文字列（atproto の record-key の規則） */
+const RKEY_PATTERN = /^[A-Za-z0-9._~:-]{1,512}$/
+
+/**
+ * `rkeys` クエリを検証する。
+ *
+ * Input:
+ * - `value`: カンマ区切りの rkey
+ *
+ * Output:
+ * - rkey の配列。空・件数超過・不正な文字を含む場合は `null`
+ */
+const parseRkeys = (value: string): string[] | null => {
+    const rkeys = [...new Set(value.split(","))]
+    return rkeys.length <= MAX_RKEYS &&
+        rkeys.every(rkey => RKEY_PATTERN.test(rkey))
+        ? rkeys
+        : null
+}
+
+/**
+ * 指定した自分の投稿を、`buildTimelineThreads` に渡せる一覧の形で取得する。
+ * 削除済みなどで取得できない投稿は、結果に含まれない。
+ */
+const fetchOwnPosts = async (
+    agent: Agent,
+    did: string,
+    rkeys: string[],
+): Promise<{ feed: AppBskyFeedDefs.FeedViewPost[]; cursor?: string }> => {
+    const res = await agent.getPosts({
+        uris: rkeys.map(rkey => `at://${did}/app.bsky.feed.post/${rkey}`),
+    })
+    return { feed: res.data.posts.map(post => ({ post })) }
 }
 
 /**
@@ -91,7 +129,7 @@ const fetchOwnAuthorFeed = async (
  *
  * Input:
  * - Cookie に `atp_session`
- * - Query に `limit` / `cursor`（任意）
+ * - Query に `limit` / `cursor`（任意）、または `rkeys`（スレッドの起点を指定して取得する）
  *
  * Output:
  * - `threads`: スレッドグループ一覧（`buildTimelineThreads`が確定させる、
@@ -109,17 +147,20 @@ export const GET: APIRoute = async ({ request, locals }) => {
         const limit = rawLimit ?? 20
         const cursor = url.searchParams.get("cursor") ?? undefined
 
+        const rawRkeys = url.searchParams.get("rkeys")
+        const rkeys = rawRkeys === null ? undefined : parseRkeys(rawRkeys)
+        if (rkeys === null) {
+            return errorResponseFromStatus(400)
+        }
+
         const { agent, session } = locals
         if (!agent || !session) {
             return errorResponseFromStatus(401)
         }
 
-        const feedRes = await fetchOwnAuthorFeed(
-            agent,
-            session.did,
-            limit,
-            cursor,
-        )
+        const feedRes = rkeys
+            ? await fetchOwnPosts(agent, session.did, rkeys)
+            : await fetchOwnAuthorFeed(agent, session.did, limit, cursor)
         const builtThreads = await buildTimelineThreads(
             agent,
             session.did,

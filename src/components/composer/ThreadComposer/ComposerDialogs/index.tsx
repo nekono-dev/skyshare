@@ -56,6 +56,8 @@ type Props = Pick<
     entryFormId: string
     draftTab: "drafts" | "schedules"
     setDraftTab: Dispatch<SetStateAction<"drafts" | "schedules">>
+    /** 真なら予約のタブを出さない（予約を使えないお試し表示） */
+    schedulesHidden: boolean
     scheduleRegistered: boolean | null
     applyScheduleToForm: (id: string) => Promise<void>
     handleCancelScheduleAndClose: () => Promise<void>
@@ -94,6 +96,7 @@ const ComposerDialogs = (props: Props) => {
     entryFormId,
     draftTab,
     setDraftTab,
+    schedulesHidden,
     scheduleRegistered,
     applyScheduleToForm,
     handleCancelScheduleAndClose,
@@ -137,7 +140,14 @@ const ComposerDialogs = (props: Props) => {
             ariaLabel={t("post.composer.draftListTitle")}
             items={[
               { key: "drafts", label: t("post.composer.draftsTab") },
-              { key: "schedules", label: t("post.composer.schedulesTab") },
+              ...(schedulesHidden
+                ? []
+                : [
+                    {
+                      key: "schedules" as const,
+                      label: t("post.composer.schedulesTab"),
+                    },
+                  ]),
             ]}
             value={draftTab}
             onChange={setDraftTab}

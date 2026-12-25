@@ -33,6 +33,27 @@ const fakeAgent = (impl?: (writes: Write[]) => unknown) => {
 }
 
 describe("createBskyThread", () => {
+    it.each([
+        [undefined, "v2"],
+        ["v1", "v1"],
+    ] as const)(
+        "marks every post with the client generation (%s -> %s)",
+        async (version, expected) => {
+            const { agent, applyWrites } = fakeAgent()
+            await createBskyThread(
+                agent,
+                TEST_DID,
+                [{ text: "一件目" }, { text: "二件目" }],
+                undefined,
+                undefined,
+                version,
+            )
+            expect(
+                applyWrites.mock.calls[0][0].writes.map(w => w.value.version),
+            ).toEqual([expected, expected])
+        },
+    )
+
     it("sends every post of the thread in one applyWrites call, so the thread is all-or-nothing", async () => {
         const { agent, applyWrites } = fakeAgent()
         await createBskyThread(agent, TEST_DID, [

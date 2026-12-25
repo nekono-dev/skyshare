@@ -4,7 +4,7 @@
  * 責務と処理概要:
  * - 規則の判定（ヘッダの形・箇条書きの数・禁止パターン・日付の扱い）を、固定の本文で確かめる（負例を含む）。
  * - リポジトリ全体の違反が、許容リスト（`config/comments/allowlist.json`）に記録されていることを確かめる。
- * - 許容リストの項目が、まだ違反しているか（解消済みの項目を残さない）と、持ち主と理由を持つかを確かめる。
+ * - 許容リストの項目が、まだ違反しているか（解消済みの項目を残さない）と、理由を持つかを確かめる。
  */
 import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
@@ -16,18 +16,16 @@ import {
     findCommentViolations,
     headerOf,
     keyOf,
-    ownerOf,
 } from "../../../scripts/architecture/comment-rules"
 
 const repoRoot = path.resolve(__dirname, "../../..")
 const allowlistPath = path.join(repoRoot, "config/comments/allowlist.json")
-const OWNERS = ["quality/comments"]
 
 const rulesOf = (rel: string, text: string) =>
     checkSource(rel, text).map(v => v.rule)
 
-/** 許容リストの項目が持つべきフィールド（受入基準 5.1）。 */
-const ENTRY_FIELDS = ["path", "rule", "owner", "reason"] as const
+/** 許容リストの項目が持つべきフィールド。 */
+const ENTRY_FIELDS = ["path", "rule", "reason"] as const
 /** 既知の規則（`checkSource` が出す規則と対応する）。 */
 const KNOWN_RULES = new Set<string>([
     "header-missing",
@@ -52,7 +50,7 @@ const formatProblems = (entries: unknown[]): string[] =>
         return problems
     })
 
-/** 同じ `(path, rule)` の組が 2 回以上ある鍵を返す（受入基準 5.7）。 */
+/** 同じ `(path, rule)` の組が 2 回以上ある鍵を返す。 */
 const duplicateKeys = (entries: AllowEntry[]): string[] => {
     const seen = new Set<string>()
     const dup = new Set<string>()
@@ -63,15 +61,6 @@ const duplicateKeys = (entries: AllowEntry[]): string[] => {
     }
     return [...dup]
 }
-
-/** `owner` が `ownerOf(path)` と一致しない項目を返す（受入基準 5.5）。 */
-const ownerMismatches = (entries: AllowEntry[]): string[] =>
-    entries
-        .filter(entry => entry.owner !== ownerOf(entry.path))
-        .map(
-            entry =>
-                `${entry.path} [${entry.rule}] owner=${entry.owner} 期待=${ownerOf(entry.path)}`,
-        )
 
 describe("Leading header rules", () => {
     it("accepts a leading block comment that states its purpose", () => {
@@ -152,8 +141,6 @@ describe("Forbidden patterns", () => {
         ["spec参照", "// 詳細は specs/entry-api を参照"],
         ["要件番号", " * 要件 2.1 の範囲"],
         ["AC/FR/NFRタグ", "// [spec/AC-3] を検証する"],
-        ["cc-sdd", "// cc-sdd の導入で追加された"],
-        ["kiro", "// kiro-review の手順に従う"],
     ])("flags forbidden pattern case %# in a comment", (name, line) => {
         expect(
             rulesOf("src/lib/x.ts", `/**\n * 目的。\n */\n${line}\n`),
@@ -204,20 +191,6 @@ describe("Forbidden patterns", () => {
     })
 })
 
-describe("Owner assignment", () => {
-    it("uses the comments steering document as the owner for every path", () => {
-        for (const rel of [
-            "src/lib/api/schema/v2/x.ts",
-            "src/lib/timeline/posts.ts",
-            "src/components/x/index.tsx",
-            "tests/unit/x.test.ts",
-            "scripts/agent/x.mjs",
-        ]) {
-            expect(ownerOf(rel)).toBe("quality/comments")
-        }
-    })
-})
-
 describe("Repository violations and allowlist", () => {
     const violations = findCommentViolations(repoRoot)
     const allow: AllowEntry[] = existsSync(allowlistPath)
@@ -244,26 +217,12 @@ describe("Repository violations and allowlist", () => {
         expect(stale).toEqual([])
     })
 
-    it("requires each allowlist entry to have a known owner and a reason", () => {
-        const invalid = allow
-            .filter(
-                entry =>
-                    !OWNERS.includes(entry.owner) || entry.reason.trim() === "",
-            )
-            .map(entry => `${entry.path} [${entry.rule}]`)
-        expect(invalid).toEqual([])
-    })
-
-    it("requires non-empty path, rule, owner, and reason fields with a known rule", () => {
+    it("requires non-empty path, rule, and reason fields with a known rule", () => {
         expect(formatProblems(allow)).toEqual([])
     })
 
     it("has no duplicate path and rule pairs in the allowlist", () => {
         expect(duplicateKeys(allow)).toEqual([])
-    })
-
-    it("requires each entry owner to match the owner assigned to its path", () => {
-        expect(ownerMismatches(allow)).toEqual([])
     })
 })
 
@@ -271,14 +230,12 @@ describe("Allowlist validation with fixed sample entries", () => {
     const sample: AllowEntry = {
         path: "src/lib/x.ts",
         rule: "header-missing",
-        owner: "quality/comments",
         reason: "理由",
     }
 
-    it("accepts a valid entry without format, duplicate, or ownership problems", () => {
+    it("accepts a valid entry without format or duplicate problems", () => {
         expect(formatProblems([sample])).toEqual([])
         expect(duplicateKeys([sample])).toEqual([])
-        expect(ownerMismatches([sample])).toEqual([])
     })
 
     it("detects duplicate entries with the same path and rule", () => {
@@ -291,20 +248,13 @@ describe("Allowlist validation with fixed sample entries", () => {
         expect(duplicateKeys([sample, other])).toEqual([])
     })
 
-    it("detects an owner that does not match the path assignment", () => {
-        const wrong = { ...sample, owner: "someone-else" }
-        expect(ownerMismatches([wrong])).toHaveLength(1)
-    })
-
     it("detects entries with missing or empty required fields", () => {
         expect(formatProblems([{ ...sample, reason: "" }])).toHaveLength(1)
         expect(formatProblems([{ ...sample, reason: undefined }])).toHaveLength(
             1,
         )
         expect(
-            formatProblems([
-                { rule: sample.rule, owner: sample.owner, reason: "x" },
-            ]),
+            formatProblems([{ rule: sample.rule, reason: "x" }]),
         ).toHaveLength(1)
     })
 

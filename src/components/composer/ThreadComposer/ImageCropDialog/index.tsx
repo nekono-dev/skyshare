@@ -10,6 +10,7 @@ import CropSlot, {
   type SlotCropState,
 } from "@/components/composer/ThreadComposer/ImageCropDialog/CropSlot"
 import Overlay from "@/components/common/dialog/Overlay"
+import Slider from "@/components/common/input/Slider"
 import Loading from "@/components/common/Loading"
 import {
   createCroppedThumbnail,
@@ -18,6 +19,7 @@ import {
   type CompositeOverlay,
 } from "@/lib/image/postImageProcessing"
 import { VISUAL_IMAGE_COUNT } from "@/lib/image/postImageLimits"
+import type { ThumbnailMask } from "@/lib/image/thumbnailMask"
 import styles from "./index.module.css"
 import ui from "@/styles/ui.module.css"
 
@@ -29,6 +31,8 @@ type Props = {
    * （動画の poster のように原本を投稿しない場合）。`onConfirm` の `originalBlobs` は空配列になる。
    */
   overlay?: CompositeOverlay
+  /** セルフラベル付きのときのサムネ加工（確定時のサムネに反映する） */
+  mask?: ThumbnailMask | null
   onConfirm: (
     originalBlobs: Blob[],
     thumbnailBlob: Blob,
@@ -58,6 +62,7 @@ export const Component: React.FC<Props> = ({
   imageUrls,
   initialCropStates = [],
   overlay,
+  mask,
   onConfirm,
   onCancel,
 }) => {
@@ -99,15 +104,18 @@ export const Component: React.FC<Props> = ({
    *
    * Input:
    * - `idx`: 対象スロット index
-   * - `state`: 新しいクロップ状態
+   * - `state`: 新しい切り抜き位置（ズーム値は `handleZoomChange` だけが更新する）
    *
    * Output:
    * - 返り値なし（`cropStates` を更新）
    */
-  const handleSlotChange = (idx: number, state: SlotCropState) => {
+  const handleSlotChange = (
+    idx: number,
+    state: Omit<SlotCropState, "zoom">,
+  ) => {
     setCropStates(prev => {
       const next = prev.slice()
-      next[idx] = state
+      next[idx] = { ...next[idx], ...state }
       return next
     })
   }
@@ -131,16 +139,16 @@ export const Component: React.FC<Props> = ({
   }
 
   /**
-   * ズームスライダー操作を該当スロットのクロップ状態へ反映する。
+   * ズーム値の変更（スライダー・画像上の操作）を該当スロットのクロップ状態へ反映する。
    *
    * Input:
    * - `idx`: 対象スロット index
-   * - `zoom`: スライダーの新しい値
+   * - `zoom`: 新しいズーム値
    *
    * Output:
-   * - 返り値なし（`cropStates[idx].zoom` を更新。`CropSlot` へ外部ズームとして伝播する）
+   * - 返り値なし（`cropStates[idx].zoom` を更新。`CropSlot` はこの値で表示する）
    */
-  const handleZoomSliderChange = (idx: number, zoom: number) => {
+  const handleZoomChange = (idx: number, zoom: number) => {
     setCropStates(prev => {
       const next = prev.slice()
       next[idx] = { ...next[idx], zoom }
@@ -170,6 +178,7 @@ export const Component: React.FC<Props> = ({
           imageUrls,
           cropStates,
           overlay,
+          mask,
         )
         onConfirm([], thumbnailBlob, cropStates)
         return
@@ -177,6 +186,7 @@ export const Component: React.FC<Props> = ({
       const { originalBlobs, thumbnailBlob } = await createProcessedImages(
         imageUrls,
         cropStates,
+        mask,
       )
       onConfirm(originalBlobs, thumbnailBlob, cropStates)
     } catch (err) {
@@ -209,7 +219,8 @@ export const Component: React.FC<Props> = ({
                 imageUrl={imageUrls[i]}
                 aspect={def.w / def.h}
                 initialCropPixels={cropStates[i]?.cropPixels ?? null}
-                externalZoom={cropStates[i]?.zoom}
+                zoom={cropStates[i]?.zoom ?? 1}
+                onZoomChange={zoom => handleZoomChange(i, zoom)}
                 onChange={s => handleSlotChange(i, s)}
                 onMinZoomChange={value => handleMinZoomChange(i, value)}
               />
@@ -219,15 +230,14 @@ export const Component: React.FC<Props> = ({
 
         <div className={styles["zoom-controls"]}>
           {slotDefs.map((_, i) => (
-            <input
+            <Slider
               key={i}
-              type="range"
               className={styles["zoom-slider"]}
               min={minZooms[i] ?? 1}
               max={8}
               step={0.01}
               value={cropStates[i]?.zoom ?? 1}
-              onChange={e => handleZoomSliderChange(i, Number(e.target.value))}
+              onChange={zoom => handleZoomChange(i, zoom)}
             />
           ))}
         </div>

@@ -52,7 +52,28 @@ export type TimelinePost = {
     video?: SourceVideo
     /** 利用不可の動画（`recordWithMedia` 内の動画）。再生・entry化の対象外 */
     unsupportedVideo?: SourceVideo
+    /** 投稿に付いた自己ラベル（`com.atproto.label.defs#selfLabels` の値。例: `porn`）。entry のサムネ加工に使う */
+    selfLabels?: string[]
     skyshareEntry?: TimelineSkyshareEntry
+}
+
+/**
+ * 投稿レコードの自己ラベルの値を取り出す。
+ *
+ * Input:
+ * - `labels`: `app.bsky.feed.post` レコードの `labels`
+ *
+ * Output:
+ * - ラベル値の配列。自己ラベルが無い・形が違う場合は空配列
+ */
+const extractSelfLabels = (labels: unknown): string[] => {
+    if (!labels || typeof labels !== "object") return []
+    const { $type, values } = labels as { $type?: unknown; values?: unknown }
+    if ($type !== "com.atproto.label.defs#selfLabels") return []
+    if (!Array.isArray(values)) return []
+    return values.flatMap(item =>
+        typeof item?.val === "string" ? [item.val] : [],
+    )
 }
 
 /**
@@ -235,6 +256,8 @@ export const normalizeTimelinePost = (
         ? extractUnsupportedEmbedVideo(postRecord.embed, post.author.did)
         : undefined
 
+    const selfLabels = extractSelfLabels(postRecord?.labels)
+
     return {
         uri: post.uri,
         cid: post.cid,
@@ -257,6 +280,7 @@ export const normalizeTimelinePost = (
         images,
         ...(video ? { video } : {}),
         ...(unsupportedVideo ? { unsupportedVideo } : {}),
+        ...(selfLabels.length > 0 ? { selfLabels } : {}),
         skyshareEntry,
     }
 }

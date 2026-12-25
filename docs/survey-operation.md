@@ -319,4 +319,3 @@ develop の試験用アンケートは、終了の翌日以降に、develop の 
 
 - [DEVELOP.md](./DEVELOP.md): 開発全般、CI/CD、初回の設定
 - `.claude/skills/survey-run/SKILL.md`: AI エージェント向けの手順
-- `.kiro/specs/survey-operations/`: 運用 CLI の要件と設計

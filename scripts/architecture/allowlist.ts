@@ -1,7 +1,6 @@
 /**
  * 依存規則の違反を許容リストと照合し、更新用の下書きを生成する。
  *
- * - 所有先は存在だけを検証し、承認状態には依存しない。
  * - 照合キーは `ruleId|from|specifier`。
  */
 import fs from "node:fs"
@@ -11,7 +10,6 @@ export type AllowlistEntry = {
     ruleId: RuleId
     from: string
     specifier: string
-    owner: string
     /** 例外を認める理由。読み込み時に空・欠落を許さない。下書きでは空で出す。 */
     reason: string
 }
@@ -27,20 +25,6 @@ export type CheckResult = {
     listedCount: number
 }
 
-/** 規則ごとの既定の持ち主（steering の文書名）。 */
-export const DEFAULT_OWNERS: Record<RuleId, string> = {
-    layer: "structure/checks",
-    uiInLib: "structure/checks",
-    cycle: "structure/checks",
-    crossRegionRelative: "structure",
-    relativeDepth: "structure",
-    jsExtension: "structure",
-    libLayer: "structure/lib",
-    utilShared: "structure/checks",
-    typesLeaf: "structure/checks",
-    typesOnly: "structure/checks",
-}
-
 const keyOf = (item: {
     ruleId: string
     from: string
@@ -48,10 +32,7 @@ const keyOf = (item: {
 }): string => `${item.ruleId}|${item.from}|${item.specifier}`
 
 /** 許容リストの JSON を読み込み、検証する。読めない・壊れている場合は errors に理由を入れる。 */
-export const loadAllowlist = (
-    file: string,
-    ownerExists: (owner: string) => boolean,
-): AllowlistLoadResult => {
+export const loadAllowlist = (file: string): AllowlistLoadResult => {
     const errors: string[] = []
     let raw: unknown
     try {
@@ -81,21 +62,14 @@ export const loadAllowlist = (
         }
         if (
             typeof item.from !== "string" ||
-            typeof item.specifier !== "string" ||
-            typeof item.owner !== "string"
+            typeof item.specifier !== "string"
         ) {
-            errors.push(`${where}: from・specifier・owner は文字列で指定する`)
+            errors.push(`${where}: from・specifier は文字列で指定する`)
             return
         }
         if (typeof item.reason !== "string" || item.reason.trim() === "") {
             errors.push(
                 `${where}: reason は空でない文字列で指定する（理由を埋めるまで読み込めない）`,
-            )
-            return
-        }
-        if (!ownerExists(item.owner)) {
-            errors.push(
-                `${where}: 持ち主 ${item.owner} が steering に存在しない`,
             )
             return
         }
@@ -144,7 +118,6 @@ export const emitAllowlist = (
             ruleId: v.ruleId,
             from: v.from,
             specifier: v.specifier,
-            owner: DEFAULT_OWNERS[v.ruleId],
             reason: "",
         })
     }

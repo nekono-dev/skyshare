@@ -15,6 +15,7 @@ export const common = {
     "common.processing": "Processing...",
     "common.loading": "Loading...",
     "common.listLoadFailed": "Failed to load the list.",
+    "common.listRetry": "Retry",
     "common.listEmpty": "No items to show.",
     "common.listEnd": "You've reached the first post",
     "common.listPaginationAria": "List pagination",
@@ -29,6 +30,11 @@ export const common = {
     "common.paginationMode": "Pagination mode",
     "common.paginationMode.infinite": "Auto-load",
     "common.paginationMode.paged": "Pagination",
+    "common.error.boundary.title":
+        "An error occurred while displaying this screen",
+    "common.error.boundary.description":
+        "Please share the details below with the developer. Reloading returns the screen to normal.",
+    "common.error.boundary.reload": "Reload",
     "common.itemCount_one": "{count} item",
     "common.itemCount_other": "{count} items",
 } satisfies MessageEntries

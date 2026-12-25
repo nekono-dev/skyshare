@@ -2,7 +2,7 @@
 # Claude Code クラウドセッション開始時に、CI（.github/workflows/deploy.yaml）と同じテストの前提を整える
 set -euo pipefail
 
-# push 前の全層の検査（.githooks/pre-push）を効かせるため、ローカルでもクラウドでも hooksPath を設定する（要件 8.2）
+# push 前の全層の検査（.githooks/pre-push）を効かせるため、ローカルでもクラウドでも hooksPath を設定する
 node "${CLAUDE_PROJECT_DIR:-.}/scripts/git/setup-git-hooks.mjs"
 
 # ローカル環境では何もしない

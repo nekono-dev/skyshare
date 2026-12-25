@@ -8,14 +8,13 @@ import {
 import { inputtext_base, link } from "../common/tailwindVariants"
 import { Session_context, Profile_context } from "../common/contexts"
 import { type msgInfo } from "../common/types"
-import createSession from "@/utils/atproto_api/createSession"
 import createV2Session from "@/lib/v2BackendAPI/createV2Session"
-import loadProfile from "./lib/loadProfile"
+import resumeSession from "./lib/resumeSession"
 
 import ProcButton from "../common/ProcButton"
 import Tooltip from "../common/Tooltip"
 import SavePasswordToggle from "./optionToggles/SavePasswordToggle"
-import { writeJwt, readLogininfo, setLogininfo } from "@/utils/useLocalStorage"
+import { readLogininfo, setLogininfo } from "@/utils/useLocalStorage"
 import { servicename } from "@/env/vars"
 
 export const Component = ({
@@ -37,50 +36,20 @@ export const Component = ({
                 id = identifier
                 pw = password
             }
-            // 従来のBluesky直接ログインと、v2バックエンド(POST /v2/bsky/session)への
-            // ログインを並行実行する。v2側はHttpOnly Cookieでセッションを保持するため、
-            // 投稿処理(PostButton)はここで確立したCookieを利用してv2 API(/v2/entry)を呼び出す。
-            const [res, v2Res] = await Promise.all([
-                createSession({
-                    identifier: id,
-                    password: pw,
-                }),
-                createV2Session({
-                    identifier: id,
-                    password: pw,
-                }),
-            ])
-            if ("error" in res) {
-                const e: Error = new Error(res.message)
-                e.name = res.error
-                throw e
-            } else {
-                setSession(res)
-                // セッションをlocalstorageへ保存
-                writeJwt(res.refreshJwt)
-                setMsgInfo(
-                    "error" in v2Res
-                        ? {
-                              msg: `セッションを開始しましたが、v2バックエンドへのログインに失敗しました(投稿に失敗する可能性があります): ${v2Res.message}`,
-                              isError: true,
-                          }
-                        : {
-                              msg: "セッションを開始しました!",
-                              isError: false,
-                          },
+            await createV2Session({ identifier: id, password: pw })
+            // ログインしたアカウントの情報をv2から取得する
+            if (!(await resumeSession({ setSession, setProfile }))) {
+                throw new Error(
+                    "ログイン状態を保存できませんでした。ブラウザのCookieの設定を確認してください。",
                 )
-                // savePasswordフラグにより、ブラウザへID/PWを保存
-                if (savePassword === true) {
-                    setLogininfo({
-                        id: identifier,
-                        pw: password,
-                    })
-                }
-                // プロフィールを読み込み
-                await loadProfile({
-                    session: res,
-                    setProfile: setProfile,
-                })
+            }
+            setMsgInfo({
+                msg: "セッションを開始しました!",
+                isError: false,
+            })
+            // savePasswordフラグにより、ブラウザへID/PWを保存
+            if (savePassword === true) {
+                setLogininfo({ id, pw })
             }
         } catch (error: unknown) {
             let msg: string = "Unexpected Unknown Error"

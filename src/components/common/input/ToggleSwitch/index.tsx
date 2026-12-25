@@ -115,7 +115,7 @@ export const ToggleSwitch = ({
 
   return (
     <span
-      className={`${ui["block-wrapper"]} ${className ? ` ${className}` : ""}`}
+      className={`${ui["block-wrapper"]} ${styles.container}${className ? ` ${className}` : ""}`}
     >
       <input
         id={inputId}
@@ -133,7 +133,7 @@ export const ToggleSwitch = ({
         <span className={styles.track} aria-hidden>
           <span className={styles.knob} />
         </span>
-        <span className={styles["label-text"]}>{label}</span>
+        <span>{label}</span>
       </label>
     </span>
   )

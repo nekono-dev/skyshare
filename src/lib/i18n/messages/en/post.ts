@@ -3,8 +3,6 @@ import type { MessageEntries } from "../../messageEntries"
 
 export const post = {
     "post.guestUnavailable": "Not available in guest mode",
-    "post.guestNotice":
-        "This is guest mode, which doesn't require logging in. Posting to Bluesky is skipped, but you can try the popup, the share sheet, and the post buttons for X, Taittsuu, Mastodon, and Misskey by pressing the post button.",
     "post.launcher.new": "New post",
 
     "post.card.openBluesky": "Open in Bluesky",
@@ -41,8 +39,31 @@ export const post = {
     "post.timeline.initializing": "Initializing...",
     "post.timeline.paginationAria": "Post list pagination",
     "post.timeline.infiniteAria": "Post list auto-load",
-    "post.timeline.guestNotice":
-        "This is guest mode. You can try everything except posting to Bluesky. Deleting an Entry is only simulated on screen and does not affect any real data.",
+
+    "post.search.listTitle": "Posts",
+    "post.search.open": "Search",
+    "post.search.inputLabel": "Search words",
+    "post.search.placeholder": "Search post text",
+    "post.search.addPlaceholder": "Add a word",
+    "post.search.removeWord": 'Remove "{word}"',
+    "post.search.modeLabel": "How to combine words",
+    "post.search.modeAny": "Any word",
+    "post.search.modeAll": "All words",
+    "post.search.rangeLabel": "Search range",
+    "post.search.rangeRecent": "Latest {count} posts",
+    "post.search.rangeAll": "All posts",
+    "post.search.matches_one": "{count} match",
+    "post.search.matches_other": "{count} matches",
+    "post.search.checkedUntil": "(checked {posts} posts back to {date})",
+    "post.search.checkedAll": "(checked all posts)",
+    "post.search.reading": "Searching...",
+    "post.search.stop": "Stop",
+    "post.search.clear": "Clear",
+    "post.search.noneInAll": "No matching posts.",
+    "post.search.noneInRange": "No matching posts in the checked range.",
+    "post.search.readFailed":
+        "Some posts could not be loaded, so they have not been checked.",
+    "post.search.readAll": "Search all posts",
 
     "post.selfLabel.aria": "Content label",
     "post.selfLabel.none": "No label",
@@ -100,7 +121,7 @@ export const post = {
     "post.composer.draftsTab": "Drafts",
     "post.composer.schedulesTab": "Scheduled",
     "post.composer.guestSubmitNotice":
-        "In guest mode, posting to Bluesky is skipped",
+        "This is a demo post. Nothing is posted to Bluesky",
     "post.composer.submitAll": "Post all",
     "post.composer.submit": "Post",
     "post.composer.popupInstead": "Open a popup {popup} instead of {share}",
@@ -117,8 +138,7 @@ export const post = {
     "post.submit.failed": "Failed to post.",
 
     "post.share.resultSuccess": "Posted to Bluesky",
-    "post.share.resultGuest":
-        "Skipped posting to Bluesky because this is guest mode",
+    "post.share.resultGuest": "Added the demo post to the list",
     "post.share.service.taittsuu": "Taittsuu",
     "post.share.service.mastodon": "Mastodon",
     "post.share.service.misskey": "Misskey",

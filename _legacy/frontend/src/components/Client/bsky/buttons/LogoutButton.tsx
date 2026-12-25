@@ -4,13 +4,13 @@ import { useState, useContext, Dispatch, SetStateAction } from "react"
 // components
 import ProcButton from "../../common/ProcButton"
 
-// atproto
-import deleteSession from "@/utils/atproto_api/deleteSession"
+// backend api
+import deleteV2Session from "@/lib/v2BackendAPI/deleteV2Session"
 
 // service
-import { Session_context } from "../../common/contexts"
+import { Session_context, emptySession } from "../../common/contexts"
 import { type msgInfo } from "../../common/types"
-import { resetJwt, resetLoginInfo } from "@/utils/useLocalStorage"
+import { resetLoginInfo } from "@/utils/useLocalStorage"
 
 export const Component = ({
     className,
@@ -31,20 +31,9 @@ export const Component = ({
         setProcessing(true)
         setLoad(true)
         try {
-            if (session.refreshJwt === null) {
-                return
-            }
-            resetJwt()
+            await deleteV2Session(session.did)
             resetLoginInfo()
-            setSession({
-                did: "",
-                accessJwt: "",
-                refreshJwt: null,
-                handle: null,
-            })
-            await deleteSession({
-                refreshJwt: session.refreshJwt,
-            })
+            setSession(emptySession)
             if (setMsgInfo !== undefined) {
                 setMsgInfo({
                     msg: "ログアウトしました!",

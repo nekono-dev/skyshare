@@ -7,7 +7,6 @@ import Avatar from "@/components/common/media/Avatar"
 import ImageGallery from "@/components/image/ImageGallery"
 import PostEngagementStats from "@/components/timeline/PostBody/PostEngagementStats"
 import VideoPlayer from "@/components/timeline/PostBody/VideoPlayer"
-import VideoThumbnail from "@/components/timeline/PostBody/VideoThumbnail"
 import VideoUnavailable from "@/components/timeline/PostBody/VideoUnavailable"
 import PostRichText from "@/components/timeline/PostRichText"
 import PostLinkCard from "@/components/timeline/PostBody/PostLinkCard"
@@ -27,15 +26,15 @@ type Props = {
   text: string
   /** 本文の facets。指定時はメンション・ハッシュタグ・URLをリンクにする */
   facets?: PostFacet[]
+  /** 本文中で強調する語（検索結果の表示用） */
+  highlightWords?: string[]
   images: SourceImage[]
   /** 動画投稿の動画。指定時は画像の代わりに表示する */
   video?: SourceVideo
   /** 利用不可の動画（再生不可を明示する表示になる） */
   unsupportedVideo?: SourceVideo
-  /** 利用不可の動画の表示に出す、元の Bluesky 投稿へのリンク先 */
-  unsupportedVideoLinkUrl?: string
-  /** false の場合、動画を再生できない静的なサムネイル表示にする（既定 true） */
-  videoInteractive?: boolean
+  /** 動画を再生できないときに表示する、元の Bluesky 投稿へのリンク先 */
+  videoFallbackUrl?: string
   /** false の場合、画像を拡大表示できない静的な表示にする（既定 true） */
   imagesInteractive?: boolean
   /** 指定時は日時表示を Bluesky ページへのリンク（target=_blank）にする */
@@ -69,11 +68,11 @@ const PostBody = ({
   createdAt,
   text,
   facets,
+  highlightWords,
   images,
   video,
   unsupportedVideo,
-  unsupportedVideoLinkUrl,
-  videoInteractive = true,
+  videoFallbackUrl,
   imagesInteractive = true,
   postUrl,
   linkCard,
@@ -121,21 +120,18 @@ const PostBody = ({
 
       {text ? (
         <p className={styles.text}>
-          <PostRichText text={text} facets={facets} />
+          <PostRichText
+            text={text}
+            facets={facets}
+            highlightWords={highlightWords}
+          />
         </p>
       ) : null}
 
       {video ? (
-        videoInteractive ? (
-          <VideoPlayer video={video} postUrl={postUrl} />
-        ) : (
-          <VideoThumbnail video={video} />
-        )
+        <VideoPlayer video={video} postUrl={videoFallbackUrl} />
       ) : unsupportedVideo ? (
-        <VideoUnavailable
-          video={unsupportedVideo}
-          postUrl={unsupportedVideoLinkUrl}
-        />
+        <VideoUnavailable video={unsupportedVideo} postUrl={videoFallbackUrl} />
       ) : images.length > 0 ? (
         <ImageGallery images={images} interactive={imagesInteractive} />
       ) : null}

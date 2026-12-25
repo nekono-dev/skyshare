@@ -6,16 +6,14 @@
  * - 未ログイン（401）の場合はログインページへリダイレクトする。
  * - ThreadComposer をダイアログではなくページ内容として直接マウントする。
  */
-import { useT } from "@/components/i18n/useTranslation"
 import { useEffect, useState } from "react"
 import ThreadComposer from "@/components/composer/ThreadComposer"
+import ErrorBoundary from "@/components/common/section/ErrorBoundary"
 import {
   getActiveAccountInfo,
   getSessionOnce,
 } from "@/lib/session/activeAccountSession"
 import { isGuestModeRequested } from "@/lib/guestMode"
-import ui from "@/styles/ui.module.css"
-import styles from "./index.module.css"
 
 /**
  * 投稿ページ本体を描画する。
@@ -24,12 +22,11 @@ import styles from "./index.module.css"
  * - アバター解決済みの投稿フォーム
  */
 const PostPage = () => {
-  const { t } = useT()
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
   // ハッシュタグ履歴（hashtagHistorySettings.ts）をアカウント別に分けるための識別子。
   const [accountDid, setAccountDid] = useState<string | null>(null)
-  // 未ログイン(401)かつURLに`?guest`が付与されている場合のみ、投稿を無効化した
-  // ゲストモードへ切り替える（`@/lib/guestMode`参照）。ログイン済みユーザーには無関係。
+  // 未ログイン(401)かつURLに`?guest`が付与されている場合のみ、投稿を画面内の
+  // 模擬に差し替えたゲストモードへ切り替える（`@/lib/guestMode`参照）。ログイン済みユーザーには無関係。
   const [guestMode, setGuestMode] = useState(false)
 
   useEffect(() => {
@@ -71,19 +68,14 @@ const PostPage = () => {
 
   return (
     <>
-      {guestMode && (
-        <p
-          className={`${ui["base-card"]} ${ui["base-padding"]} ${styles["guest-notice"]}`}
-        >
-          {t("post.guestNotice")}
-        </p>
-      )}
-      <ThreadComposer
-        variant="page"
-        avatarUrl={avatarUrl}
-        accountDid={accountDid}
-        guestMode={guestMode}
-      />
+      <ErrorBoundary>
+        <ThreadComposer
+          variant="page"
+          avatarUrl={avatarUrl}
+          accountDid={accountDid}
+          guestMode={guestMode}
+        />
+      </ErrorBoundary>
     </>
   )
 }

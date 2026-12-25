@@ -7,7 +7,7 @@ import { useT } from "@/components/i18n/useTranslation"
 import { useState } from "react"
 import ui from "@/styles/ui.module.css"
 import styles from "./index.module.css"
-import type { TimelinePost } from "@/lib/timeline/posts"
+import type { TimelinePost, TimelineSkyshareEntry } from "@/lib/timeline/posts"
 import {
   useSkyshareEntryStatus,
   type SkyshareEntryDisplayState,
@@ -19,6 +19,7 @@ import Loading from "@/components/common/Loading"
 import PostCardEntryActions from "@/components/timeline/Timeline/ThreadCard/PostCard/PostCardEntryActions"
 import IntentShareDialog from "@/components/share/IntentShareDialog"
 import EntryDeleteConfirmDialog from "@/components/entry/EntryDeleteConfirmDialog"
+import { guestEntryPath } from "@/lib/guest"
 import blueskyIcon from "@/images/bluesky.svg"
 import shareIcon from "@/images/share.svg"
 import PostBody from "@/components/timeline/PostBody"
@@ -34,7 +35,7 @@ type PostCardProps = {
    */
   onPostDeleted?: () => void
   /**
-   * ログイン不要のデモ表示。Entry 作成は無効だが、削除はアプリ内で模擬し、通信しない。
+   * ログイン不要のデモ表示。Entry の作成・削除はアプリ内で模擬し、通信しない。
    * X 共有と Web Share は atproto 認証を使わず、Entry リンクはサンプルページを開く。
    */
   guestMode?: boolean
@@ -71,6 +72,10 @@ type PostCardProps = {
    *   グループ全体が作成対象外か（どの投稿も画像・動画・entryを持たないか）を渡す。
    */
   muted?: boolean
+  /** 本文中で強調する語（検索結果の表示用） */
+  highlightWords?: string[]
+  /** Entry の作成・削除の成功後に、投稿の uri と新しい Entry（削除時は null）を渡して呼ぶ */
+  onEntryChange?: (postUri: string, entry: TimelineSkyshareEntry | null) => void
 }
 
 /**
@@ -95,6 +100,8 @@ const Component = ({
   entryVisualSourcePost,
   entrySourcePost,
   muted,
+  highlightWords,
+  onEntryChange,
 }: PostCardProps) => {
   const { t } = useT()
   const [shareDialogOpen, setShareDialogOpen] = useState(false)
@@ -113,6 +120,7 @@ const Component = ({
   } = useSkyshareEntryStatus(item, {
     onCreated: () => setShareDialogOpen(true),
     onPostDeleted,
+    onEntryChange: entry => onEntryChange?.(item.uri, entry),
     visualSourcePost: entryVisualSourcePost,
     sourcePost: entrySourcePost,
     guestMode,
@@ -132,13 +140,13 @@ const Component = ({
   } = useWebShareCrosspost(item, entryWebUrl ?? null, guestMode)
 
   // ページ内リンクは相対パスにし、X 共有には本番ドメインの絶対 URL を渡す。
-  // ゲスト用 Entry に実 AT URI はないため、閲覧可能なサンプルページ URL を使う。
+  // ゲスト用 Entry は実レコードを持たないため、模擬表示のページを開く。
   const parsedEntryUri = activeEntry ? parseAtUri(activeEntry.uri) : undefined
-  const entryPath = guestMode
-    ? activeEntry?.webUrl
-    : parsedEntryUri
-      ? skyshareEntryPath(parsedEntryUri.repo, parsedEntryUri.rkey)
-      : undefined
+  const entryPath = parsedEntryUri
+    ? guestMode
+      ? guestEntryPath(parsedEntryUri.rkey)
+      : skyshareEntryPath(parsedEntryUri.repo, parsedEntryUri.rkey)
+    : undefined
   // visual は OGP 比率（1200×630）で生成されるため、全体を表示してクロップしない。
   const entryVisualImages: SourceImage[] | undefined = activeEntry?.visualUrl
     ? [
@@ -177,11 +185,11 @@ const Component = ({
         createdAt={item.indexedAt}
         text={item.text}
         facets={item.facets}
+        highlightWords={highlightWords}
         images={galleryImages}
         video={video}
         unsupportedVideo={unsupportedVideo}
-        videoInteractive={false}
-        unsupportedVideoLinkUrl={item.url}
+        videoFallbackUrl={guestMode ? undefined : item.url}
         imagesInteractive={imagesInteractive}
       />
 
@@ -229,7 +237,7 @@ const Component = ({
               onCreate={createEntryFromPost}
               onRequestDelete={requestDeleteEntry}
               onCrosspost={() => setShareDialogOpen(true)}
-              disabled={guestMode || isResolvingDeleteScope}
+              disabled={isResolvingDeleteScope}
               deleteDisabled={isResolvingDeleteScope}
             />
 

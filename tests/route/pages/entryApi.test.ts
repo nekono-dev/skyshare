@@ -287,6 +287,66 @@ describe("DELETE /v2/entry failure responses", () => {
     })
 })
 
+describe("POST /v2/entry client generation", () => {
+    it.each([
+        [undefined, "v2"],
+        ["v1", "v1"],
+    ])("writes version %s as %s", async (version, expected) => {
+        const form = postForm()
+        if (version) form.append("version", version)
+        const locals = authedLocals()
+        const applyWrites = vi.spyOn(
+            locals.agent.com.atproto.repo,
+            "applyWrites",
+        )
+        const res = await post({ form, locals })
+        expect(res.status).toBe(200)
+        const writes = applyWrites.mock.calls[0][0]!.writes as unknown as {
+            value: { version?: string }
+        }[]
+        expect(writes[0].value.version).toBe(expected)
+    })
+
+    it("rejects an unknown version with 400", async () => {
+        const form = postForm()
+        form.append("version", "v3")
+        const res = await post({ form, locals: authedLocals() })
+        expect(res.status).toBe(400)
+    })
+})
+
+describe("POST /v2/entry link card", () => {
+    it("attaches a card without a thumbnail when no image is sent", async () => {
+        const form = new FormData()
+        form.append(
+            "posts[0][ogMeta]",
+            JSON.stringify({
+                title: "記事",
+                description: "説明",
+                url: "https://example.com/article",
+            }),
+        )
+        const locals = authedLocals()
+        const applyWrites = vi.spyOn(
+            locals.agent.com.atproto.repo,
+            "applyWrites",
+        )
+        const res = await post({ form, locals })
+        expect(res.status).toBe(200)
+        const writes = applyWrites.mock.calls[0][0]!.writes as unknown as {
+            value: { embed?: unknown }
+        }[]
+        expect(writes[0].value.embed).toStrictEqual({
+            $type: "app.bsky.embed.external",
+            external: {
+                uri: "https://example.com/article",
+                title: "記事",
+                description: "説明",
+            },
+        })
+    })
+})
+
 describe("POST /v2/entry success response shape", () => {
     it("returns 200 with only content-type and no cache-control", async () => {
         const res = await post({ form: postForm(), locals: authedLocals() })

@@ -14,8 +14,12 @@ import { EntryPostItemSchema, PostItemFieldKinds } from "../entry/post"
 const imageField = z.instanceof(Blob).meta({ type: "string", format: "binary" })
 const [textOnly, withLink, withImages] = EntryPostItemSchema.options
 
-/** 投稿の作成の入力から、動画の分岐を除いた3分岐 */
-export const SchedulePostItemSchema = z.union([textOnly, withLink, withImages])
+/** 投稿の作成の入力から、動画の分岐を除いた3分岐（予約のリンクカードはサムネイルが必須） */
+export const SchedulePostItemSchema = z.union([
+    textOnly,
+    withLink.extend({ ogImage: imageField }),
+    withImages,
+])
 
 export const RequestBodySchema = z
     .object({

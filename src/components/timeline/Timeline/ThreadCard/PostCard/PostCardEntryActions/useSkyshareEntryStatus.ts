@@ -14,7 +14,11 @@ import {
     resolveEntryDeleteScope,
     type EntryDeleteScope,
 } from "@/lib/timeline/resolveEntryDeleteScope"
-import { resolveGuestDeleteScope } from "@/lib/guestMode"
+import {
+    createGuestEntry,
+    deleteGuestEntry,
+    resolveGuestDeleteScope,
+} from "@/lib/guest"
 import { useT } from "@/components/i18n/useTranslation"
 import {
     hasEntryMedia,
@@ -55,6 +59,8 @@ export type UseSkyshareEntryStatusResult = {
 type Options = {
     /** 作成成功直後（共有ダイアログを開く等）に呼び出す副作用 */
     onCreated?: (entry: TimelineSkyshareEntry) => void
+    /** Entry の作成・削除に成功した直後に、新しい Entry（削除時は null）を渡して呼び出す */
+    onEntryChange?: (entry: TimelineSkyshareEntry | null) => void
     /**
      * Bluesky投稿ごと削除された直後に呼び出す副作用。
      * リンクのみ削除（deleteBskyPost=false）の場合は呼ばれない
@@ -74,7 +80,7 @@ type Options = {
      */
     sourcePost?: TimelinePost
     /**
-     * ゲスト表示では削除範囲の判定と削除をアプリ内で模擬し、通信しない。
+     * ゲスト表示では作成・削除範囲の判定・削除をアプリ内で模擬し、通信しない。
      */
     guestMode?: boolean
 }
@@ -142,6 +148,9 @@ export const useSkyshareEntryStatus = (
      *   （未指定なら`item`自身）を使う。Visual取得元がスレッドの後続投稿でも、
      *   サーバは`source`を自動解決しないため、entryは常に`sourcePost`に紐づく。
      *
+     * - ゲスト表示では素材の取得も API の呼び出しもせず、用意済みのダミー Entry ができたものとして
+     *   成功時と同じ状態遷移だけを行う。
+     *
      * Output:
      * - なし（成功時は state を entry ありへ遷移し `onCreated` を呼ぶ）
      */
@@ -156,6 +165,18 @@ export const useSkyshareEntryStatus = (
 
         void (async () => {
             try {
+                if (options.guestMode) {
+                    const guestEntry = createGuestEntry(
+                        sourcePost.uri,
+                        translator,
+                    )
+                    if (!guestEntry) throw new Error("Guest entry not found.")
+                    setState({ phase: "idle", entry: guestEntry })
+                    options.onEntryChange?.(guestEntry)
+                    options.onCreated?.(guestEntry)
+                    return
+                }
+
                 const { blob: thumbnailBlob, videoDurationSec } =
                     await createPostVisualBlob(visualSource)
                 const userName = await getActiveAccountDisplayName()
@@ -205,6 +226,7 @@ export const useSkyshareEntryStatus = (
                 await waitForImageLoad(skyshare.visualUrl ?? "")
 
                 setState({ phase: "idle", entry })
+                options.onEntryChange?.(entry)
                 options.onCreated?.(entry)
             } catch (err) {
                 console.error("PostCard: failed to create skyshare entry", err)
@@ -287,7 +309,9 @@ export const useSkyshareEntryStatus = (
 
         void (async () => {
             try {
-                if (!options.guestMode) {
+                if (options.guestMode) {
+                    deleteGuestEntry(entry.sourceUri, deleteBskyPost)
+                } else {
                     const res = await deleteEntry({
                         uri: entry.uri,
                         deleteBskyPost,
@@ -304,6 +328,7 @@ export const useSkyshareEntryStatus = (
                 }
 
                 setState({ phase: "idle", entry: null })
+                options.onEntryChange?.(null)
                 if (deleteBskyPost) {
                     // API は Bluesky 投稿削除の成否にかかわらず 200 を返すため、応答を受けたら一覧から除く。
                     options.onPostDeleted?.()

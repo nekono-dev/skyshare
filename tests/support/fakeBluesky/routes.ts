@@ -246,6 +246,19 @@ const ROUTES: readonly Route[] = [
         },
     },
     {
+        // Return stored PDS records of one collection, newest first, in a single page.
+        method: "GET",
+        match: pathIs("/xrpc/com.atproto.repo.listRecords"),
+        handle: ({ url, store }) => {
+            const prefix = `at://${url.searchParams.get("repo") ?? ""}/${url.searchParams.get("collection") ?? ""}/`
+            const records = [...store.records]
+                .filter(([uri]) => uri.startsWith(prefix))
+                .map(([uri, record]) => ({ uri, ...record }))
+                .sort((a, b) => (a.uri < b.uri ? 1 : -1))
+            return json(200, { records })
+        },
+    },
+    {
         // Return stored posts in the author, record, and count shape expected by AppView.
         method: "GET",
         match: pathIs("/xrpc/app.bsky.feed.getPosts"),

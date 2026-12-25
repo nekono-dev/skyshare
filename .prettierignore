@@ -6,8 +6,11 @@ astro/**
 _legacy/**
 atproto/**
 # エージェント用の導入物・手順書は整形の対象にしない
-.kiro/settings/**
 .claude/skills/**
 .agents/skills/**
-.cc-sdd-bootstrap/**
 .codex/**
+# bmw（ブランチ運用の仕組み）が配置・更新するファイルは、bmw の書式のまま保つ。
+# 整形すると、コミットのたびに差分が出て finish が止まる。
+.branch-manage-workflow/**
+docs/branch-rule.md
+docs/branch-rule_ja.md

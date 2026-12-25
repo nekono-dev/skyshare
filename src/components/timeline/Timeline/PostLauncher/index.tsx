@@ -12,6 +12,7 @@ import IntentShareDialog, {
 import ThreadComposer, {
   type ThreadComposerHandle,
 } from "@/components/composer/ThreadComposer"
+import ErrorBoundary from "@/components/common/section/ErrorBoundary"
 import styles from "./index.module.css"
 import ui from "@/styles/ui.module.css"
 import pic from "@/images/pen.svg"
@@ -96,20 +97,22 @@ const PostLauncher: React.FC<{
         onClose={() => postFormRef.current?.requestClose()}
         backdropClassName={styles["postform-backdrop"]}
       >
-        <ThreadComposer
-          ref={postFormRef}
-          onClose={() => setOpen(false)}
-          onShareRequest={setShareRequest}
-          onPosted={() => {
-            setOpen(false)
-            onPosted?.()
-          }}
-          avatarUrl={avatarUrl}
-          accountDid={accountDid}
-          onPinnedFormDisabledChange={onPinnedFormDisabledChange}
-          guestMode={guestMode}
-          autoFocus
-        />
+        <ErrorBoundary>
+          <ThreadComposer
+            ref={postFormRef}
+            onClose={() => setOpen(false)}
+            onShareRequest={setShareRequest}
+            onPosted={() => {
+              setOpen(false)
+              onPosted?.()
+            }}
+            avatarUrl={avatarUrl}
+            accountDid={accountDid}
+            onPinnedFormDisabledChange={onPinnedFormDisabledChange}
+            guestMode={guestMode}
+            autoFocus
+          />
+        </ErrorBoundary>
       </Overlay>
 
       <IntentShareDialog

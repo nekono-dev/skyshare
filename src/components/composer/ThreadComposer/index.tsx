@@ -6,6 +6,7 @@
  */
 import { useLocale, useT } from "@/components/i18n/useTranslation"
 import { renderSlots } from "@/components/i18n/renderSlots"
+import { uploadGuestVideo } from "@/lib/guest"
 import { type DeferredMessage } from "@/lib/i18n/translate"
 import React, {
   forwardRef,
@@ -21,7 +22,6 @@ import DraftSaveConfirmDialog from "@/components/composer/ThreadComposer/DraftSa
 import InlineIcon from "@/components/common/InlineIcon"
 import Loading from "@/components/common/Loading"
 import Overlay from "@/components/common/dialog/Overlay"
-import ToggleSwitch from "@/components/common/input/ToggleSwitch"
 import { MAX_THREAD_POST_COUNT } from "@/lib/atproto/post"
 import {
   readPostGateDefaultSetting,
@@ -107,8 +107,8 @@ type Props = {
    */
   onPinnedFormDisabledChange?: (next: boolean) => void
   /**
-   * ログイン不要のゲスト用デモ表示。Bluesky認証セッションに依存する下書き機能は
-   * 無効化する一方、投稿ボタンはBlueskyへの実投稿（submitThread）だけをスキップし、
+   * ログイン不要のゲスト用デモ表示。Bluesky認証セッションが要る予約は
+   * 無効化する一方、投稿・動画のアップロード・下書きはブラウザ内の模擬（`@/lib/guest`）に差し替え、
    * その後の自動ポップアップ・WebShareAPI・投稿先選択ダイアログ等の
    * 後続処理は通常時と同じフローで実行して見た目を体験してもらう用途。
    */
@@ -163,6 +163,10 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
     const { t, raw } = translator
     const entryFormId = useId()
     const [languageCode, setLanguageCode] = useState("ja")
+    // サムネ加工を作り直している最中の投稿（セグメントの id）
+    const [pendingMaskSegmentIds, setPendingMaskSegmentIds] = useState<
+      string[]
+    >([])
     const [segments, setSegments] = useState<SegmentState[]>(() => [
       createEmptySegment("ja"),
     ])
@@ -299,6 +303,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
     } = useDraftFlow({
       variant,
       onClose,
+      guestMode,
       segments,
       setSegments,
       setActiveIndex,
@@ -395,7 +400,10 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
     // 動画のアップロード・変換が完了するまで（失敗した動画が残る間も）投稿できない。
     // 取り外し（キャンセル）した場合のみ、完了を待たずに投稿できる。
     const videoPending = pendingVideoState(segments)
-    const canSubmit = areAllSegmentsPostable(segments) && videoPending === null
+    // サムネの加工を作り直している間は、古いサムネで投稿しないよう待たせる
+    const maskPending = pendingMaskSegmentIds.length > 0
+    const canSubmit =
+      areAllSegmentsPostable(segments) && videoPending === null && !maskPending
     // 動画は予約に含められない（動画を含む間はカレンダーのボタンを無効にし、
     // 予約の日時の設定中は動画のボタンを無効にする）
     const hasVideo = hasVideoSegment(segments)
@@ -465,6 +473,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
           setSetupGuideOpen={setSetupGuideOpen}
           entryFormId={entryFormId}
           draftTab={draftTab}
+          schedulesHidden={guestMode}
           setDraftTab={setDraftTab}
           scheduleRegistered={scheduleRegistered}
           applyScheduleToForm={applyScheduleToForm}
@@ -510,8 +519,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
               <button
                 type="button"
                 className={`${ui["base-button"]} ${ui["text-button"]} ${ui["white-button"]} ${ui["compact-button"]}`}
-                disabled={isSubmitting || guestMode}
-                title={guestMode ? t("post.guestUnavailable") : undefined}
+                disabled={isSubmitting}
                 onClick={() => {
                   void openDraftPicker()
                 }}
@@ -553,6 +561,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
                 canRemove={canRemoveSegment(index)}
                 avatarUrl={avatarUrl}
                 accountDid={accountDid}
+                uploadVideo={guestMode ? uploadGuestVideo : undefined}
                 disabled={isSubmitting}
                 variant={variant}
                 formRef={formRef}
@@ -560,12 +569,23 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
                 mentionSuggestEnabled={mentionSuggestEnabled}
                 onActivate={() => setActiveIndex(index)}
                 canAddSegment={segments.length < MAX_THREAD_POST_COUNT}
+                onThumbnailPendingChange={pending =>
+                  setPendingMaskSegmentIds(prev =>
+                    pending
+                      ? prev.includes(segment.id)
+                        ? prev
+                        : [...prev, segment.id]
+                      : prev.filter(id => id !== segment.id),
+                  )
+                }
                 submitBlockedReason={
                   videoPending === "uploading"
                     ? "video.submit.waitUpload"
                     : videoPending === "error"
                       ? "video.submit.removeFailed"
-                      : null
+                      : maskPending
+                        ? "image.submit.waitMask"
+                        : null
                 }
                 onAddSegment={handleAddSegment}
                 onRemove={() => handleRemoveSegment(index)}
@@ -633,21 +653,6 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
                 </button>
               </div>
             )}
-
-            <div className={`${ui["base-padding"]} ${ui["toggle-box"]}`}>
-              <ToggleSwitch
-                checked={shareToggles.manualImageAttach}
-                disabled={isSubmitting}
-                label={t("post.composer.manualImageAttach")}
-                onCheckedChange={shareToggles.onManualImageAttachChange}
-              />
-              <ToggleSwitch
-                checked={shareToggles.preferSkyshareLinkCard}
-                disabled={isSubmitting || shareToggles.manualImageAttach}
-                label={t("post.composer.linkCardPriority")}
-                onCheckedChange={shareToggles.onPreferSkyshareLinkCardChange}
-              />
-            </div>
 
             <ComposerOptions
               entryFormId={entryFormId}

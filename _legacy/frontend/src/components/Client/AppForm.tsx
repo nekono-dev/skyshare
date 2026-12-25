@@ -53,7 +53,7 @@ const Component = ({
     const [mode, setMode] = useState<modes>("bsky")
     return (
         <>
-            {session.accessJwt !== "" ? (
+            {session.did !== "" ? (
                 <>
                     {/* <AnnouceLabel /> */}
                     {Forms({ mode })}

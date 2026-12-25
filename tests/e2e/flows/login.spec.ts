@@ -2,7 +2,11 @@
  * Verifies app password and OAuth login through the fake Bluesky service.
  */
 import { expect, test } from "@playwright/test"
-import { fakeRequestPaths, hasSessionCookie } from "./support"
+import {
+    fakeRequestPaths,
+    hasSessionCookie,
+    loginWithAppPassword,
+} from "./support"
 
 test.describe("login flow", () => {
     test("does not link to unavailable public survey results", async ({
@@ -17,7 +21,10 @@ test.describe("login flow", () => {
             page.getByText("Results of the login survey are published"),
         ).toHaveCount(0)
 
+        // The settings page requires a login; without one it redirects back to the login page.
+        await loginWithAppPassword(page)
         await page.goto("/settings/")
+        await expect(page.locator('a[href="/privacy/"]')).toBeVisible()
         await expect(page.locator('a[href="/surveys/"]')).toHaveCount(0)
 
         const response = await page.goto("/surveys/")

@@ -16,6 +16,7 @@ export const common = {
     "common.processing": "処理中...",
     "common.loading": "読み込み中...",
     "common.listLoadFailed": "一覧の取得に失敗しました。",
+    "common.listRetry": "再読み込み",
     "common.listEmpty": "表示できる項目がありません。",
     "common.listEnd": "最初の投稿に到達しました",
     "common.listPaginationAria": "一覧のページ送り",
@@ -30,5 +31,9 @@ export const common = {
     "common.paginationMode": "ページネーション方式",
     "common.paginationMode.infinite": "自動読み込み",
     "common.paginationMode.paged": "ページ送り",
+    "common.error.boundary.title": "画面の表示中にエラーが起きました",
+    "common.error.boundary.description":
+        "次の内容を開発者に伝えてください。再読み込みすると元に戻ります。",
+    "common.error.boundary.reload": "再読み込み",
     "common.itemCount_other": "{count}件",
 } as const

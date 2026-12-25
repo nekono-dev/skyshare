@@ -118,6 +118,8 @@
 */
 
 :local(.base-button) {
+  /* <button> の既定に、<a> で使うときも揃える */
+  box-sizing: border-box;
   border: var(--border-button);
   cursor: pointer;
 }
@@ -135,6 +137,13 @@
   font-family: var(--font-family-sans);
   font-size: var(--font-size-md);
   line-height: var(--line-height-normal);
+}
+
+/* <a> で使うときも、<button> と同じく文字を中央に置く */
+:global(a):where(:local(.text-button)) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 /* 白系統ボタン */

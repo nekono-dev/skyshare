@@ -86,7 +86,7 @@
   );
 }
 
-/* ラベルテキスト: 改行させない */
-.label-text {
-  white-space: nowrap;
+/* 長いラベルは、末尾が切れないよう親の幅に収めて折り返す */
+.container {
+  max-width: 100%;
 }

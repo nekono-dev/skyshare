@@ -7,7 +7,7 @@
  */
 import type { Agent } from "@atproto/api"
 import type { BskyReplyRef } from "@/lib/atproto/recordTypes"
-import { isReplyRefOwnedBySelf } from "@/lib/atproto/post"
+import { isReplyRefOwnedBySelf, type PostVersion } from "@/lib/atproto/post"
 import { createEntryFromExistingPost } from "@/lib/entry/fromPost"
 import {
     createBskyThread,
@@ -45,6 +45,7 @@ export type EntryPostRequest =
           posts: EntryPostMediaInput[]
           reply?: BskyReplyRef
           createEntry?: boolean
+          version?: PostVersion
           visual?: Blob
           heading?: string
           caption?: string
@@ -159,6 +160,7 @@ export const postEntry = async (
             threadPostInputs,
             request.reply,
             entryInput,
+            request.version,
         )
     } catch (err) {
         console.error("createEntry: applyWrites failed", err)

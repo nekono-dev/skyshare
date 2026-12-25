@@ -1,0 +1,85 @@
+---
+/**
+ * ゲスト表示の「Entryを開く」から開く、共有リンクのページの模擬表示。
+ *
+ * - お試しの一覧と同じデータ（`@/lib/guest`）を、実際の Entry ページと同じ部品で、表示言語に合わせて SSR する。
+ * - お試しで投稿した内容はサーバーに無いため、投稿したタブから受け取ってブラウザで描画する（`GuestEntryPreview`）。
+ * - rkey を省いた `/entries/sample/` は、共有済みのリンクが切れないようスレッドの例を表示する。
+ */
+export const prerender = false
+
+import ui from "@/styles/ui.module.css"
+import LocaleSelect from "@/components/common/select/LocaleSelect"
+import GuestEntryPreview from "@/components/guest/GuestEntryPreview"
+import GuestNotice from "@/components/guest/GuestNotice"
+import Baselayout from "@/components/layout/Baselayout/index.astro"
+import EntryDetailView from "@/components/entry/EntryDetailView/index.astro"
+import type { EntryPostView } from "@/components/entry/EntryDetailView/index.astro"
+import { createTranslator } from "@/lib/i18n/translate"
+import { SAMPLE_OG_IMAGE_PATH, findGuestFixedSample, isGuestPostedRkey } from "@/lib/guest"
+import { serviceName } from "@/vars"
+
+const robots = ["noindex", "nofollow", "noarchive", "noimageindex"]
+
+const rkey = Astro.params.rkey ?? "guestthread"
+const isPosted = isGuestPostedRkey(rkey)
+const sample = findGuestFixedSample(createTranslator(Astro.locals.locale), rkey)
+const thread = sample?.thread
+const entry = sample?.entry
+const statusCode = entry || isPosted ? 200 : 404
+
+const posts: EntryPostView[] = thread
+    ? [thread.rootPost, ...thread.replies].map((post, index) => ({
+          // お試しの投稿は Bluesky に存在しないため、Bluesky のトップへ導く
+          webUrl: "https://bsky.app/",
+          author: post.author,
+          createdAt: post.indexedAt,
+          text: post.text,
+          linkCard: post.linkCard,
+          images: post.images,
+          video: post.video,
+          engagement:
+              index === 0
+                  ? { likeCount: 24, repostCount: 5, replyCount: thread.replies.length, quoteCount: 1 }
+                  : { likeCount: 12, repostCount: 1, replyCount: 0, quoteCount: 0 },
+      }))
+    : []
+
+const heading = entry?.heading ?? ""
+const caption = entry?.caption ?? ""
+const visualUrl = entry?.visualUrl ?? ""
+
+Astro.response.status = statusCode
+---
+
+<Baselayout
+    cardPath={visualUrl || SAMPLE_OG_IMAGE_PATH}
+    pageTitle={heading ? `${heading} | ${serviceName}` : `${serviceName} Entry`}
+    pageHeading={heading}
+    pageCaption={caption}
+    robots={robots}
+>
+    <div class={ui.center}>
+        <div class={`${ui.page} ${ui["width-lg"]}`}>
+            <div class={ui["self-end"]}>
+                <LocaleSelect client:load showLabel />
+            </div>
+            {entry ? <GuestNotice client:load messageKey="entry.detail.guestNotice" /> : null}
+            {
+                isPosted ? (
+                    <GuestEntryPreview client:only="react" rkey={rkey} />
+                ) : (
+                    <EntryDetailView
+                        statusCode={statusCode}
+                        heading={heading}
+                        caption={caption}
+                        createdAt={entry?.createdAt ?? ""}
+                        sourcePostAvailable={true}
+                        visualUrl={visualUrl}
+                        posts={posts}
+                    />
+                )
+            }
+        </div>
+    </div>
+</Baselayout>
