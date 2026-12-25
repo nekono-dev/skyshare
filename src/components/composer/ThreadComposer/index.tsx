@@ -107,8 +107,8 @@ type Props = {
    */
   onPinnedFormDisabledChange?: (next: boolean) => void
   /**
-   * ログイン不要のゲスト用デモ表示。Bluesky認証セッションに依存する下書き機能は
-   * 無効化する一方、投稿と動画のアップロードはブラウザ内の模擬（`@/lib/guest`）に差し替え、
+   * ログイン不要のゲスト用デモ表示。Bluesky認証セッションが要る予約は
+   * 無効化する一方、投稿・動画のアップロード・下書きはブラウザ内の模擬（`@/lib/guest`）に差し替え、
    * その後の自動ポップアップ・WebShareAPI・投稿先選択ダイアログ等の
    * 後続処理は通常時と同じフローで実行して見た目を体験してもらう用途。
    */
@@ -303,6 +303,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
     } = useDraftFlow({
       variant,
       onClose,
+      guestMode,
       segments,
       setSegments,
       setActiveIndex,
@@ -472,6 +473,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
           setSetupGuideOpen={setSetupGuideOpen}
           entryFormId={entryFormId}
           draftTab={draftTab}
+          schedulesHidden={guestMode}
           setDraftTab={setDraftTab}
           scheduleRegistered={scheduleRegistered}
           applyScheduleToForm={applyScheduleToForm}
@@ -517,8 +519,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
               <button
                 type="button"
                 className={`${ui["base-button"]} ${ui["text-button"]} ${ui["white-button"]} ${ui["compact-button"]}`}
-                disabled={isSubmitting || guestMode}
-                title={guestMode ? t("post.guestUnavailable") : undefined}
+                disabled={isSubmitting}
                 onClick={() => {
                   void openDraftPicker()
                 }}

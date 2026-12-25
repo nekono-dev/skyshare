@@ -419,6 +419,51 @@ test.describe("guest demo", () => {
         expect(writes).toEqual([])
     })
 
+    test("simulates saving, editing and posting a draft", async ({ page }) => {
+        const requests: string[] = []
+        page.on("request", request => {
+            if (request.url().includes("/v2/bsky/drafts"))
+                requests.push(request.url())
+        })
+        const writes = recordWrites(page)
+        const cancel = page.getByRole("button", { name: "キャンセル" })
+        const save = page.getByRole("button", { name: "下書きを保存" })
+        const drafts = page.getByRole("dialog", { name: "下書き・予約" })
+        const openDrafts = () =>
+            page.getByRole("button", { name: "下書き・予約" }).click()
+        const body = page.locator('[contenteditable="true"]').first()
+
+        await openComposer(page, "書きかけの文章")
+        await cancel.click()
+        await save.click()
+        await expect(body).toHaveText("")
+
+        // 画面を移動しても残り、開いて書き足すと同じ下書きが更新される
+        await openList(page, "/entries/")
+        await expect(page).toHaveURL(/\/entries\//)
+        await page.goBack()
+        await expect(page).toHaveURL(/\/post\//)
+        await openDrafts()
+        await expect(drafts.getByRole("tab")).toHaveText(["下書き"])
+        await drafts.getByText("書きかけの文章").click()
+        await expect(body).toHaveText("書きかけの文章")
+        await body.click()
+        await page.keyboard.press("End")
+        await page.keyboard.type("の続き")
+        await cancel.click()
+        await save.click()
+        await openDrafts()
+        await expect(drafts.getByText(/書きかけの文章/)).toHaveCount(1)
+        await drafts.getByText("書きかけの文章の続き").click()
+
+        // 投稿すると、使った下書きは消える
+        await submit(page)
+        await openDrafts()
+        await expect(drafts.getByText("下書きがありません。")).toBeVisible()
+        expect(requests).toEqual([])
+        expect(writes).toEqual([])
+    })
+
     for (const path of [
         "/guest/",
         "/?guest=1",
@@ -438,10 +483,12 @@ test.describe("guest demo", () => {
                 )
                 .toBe(true)
             // 文字の無い（アイコンだけの）要素は、フォントが見た目に影響しないため除く
+            // 開発サーバーが重ねる Astro の操作バー（Shadow DOM の中）は、画面の一部ではないため除く
             const otherFonts = await page
                 .locator("h1:visible, p:visible, a:visible, button:visible")
                 .evaluateAll(elements =>
                     elements
+                        .filter(element => element.getRootNode() === document)
                         .filter(element => element.textContent?.trim())
                         .filter(
                             element =>
