@@ -87,7 +87,8 @@ const toLinkCard = (external: unknown): PostLinkCard | undefined => {
  *
  * 想定する入力形状(最小要件):
  * - `[{ $type: "app.bsky.embed.images#view", images: [{ thumb: string, alt?: string, aspectRatio? }] }]`
- * - recordWithMedia の場合は `media` が上記の images#view
+ * - 5枚以上の投稿: `[{ $type: "app.bsky.embed.gallery#view", items: [{ $type: "app.bsky.embed.gallery#viewImage", thumbnail: string, alt?: string, aspectRatio? }] }]`
+ * - recordWithMedia の場合は `media` が上記のいずれか
  *
  * Input:
  * - `embeds`: viewRecord の `embeds`
@@ -99,15 +100,21 @@ const toQuoteImages = (embeds: unknown): SourceImage[] => {
     if (!Array.isArray(embeds)) return []
     for (const embed of embeds) {
         const value = asRecord(embed)
-        const imagesView =
+        const mediaView =
             value?.$type === "app.bsky.embed.recordWithMedia#view"
                 ? asRecord(value.media)
                 : value
-        if (imagesView?.$type !== "app.bsky.embed.images#view") continue
-        if (!Array.isArray(imagesView.images)) return []
-        return imagesView.images.flatMap(image => {
+        const isGallery = mediaView?.$type === "app.bsky.embed.gallery#view"
+        if (!isGallery && mediaView?.$type !== "app.bsky.embed.images#view")
+            continue
+        const images = isGallery ? mediaView.items : mediaView.images
+        if (!Array.isArray(images)) return []
+        return images.flatMap(image => {
             const item = asRecord(image)
-            const thumb = asString(item?.thumb)
+            // gallery の items のうち、画像以外（将来追加される種別）は除外する
+            if (isGallery && item?.$type !== "app.bsky.embed.gallery#viewImage")
+                return []
+            const thumb = asString(isGallery ? item?.thumbnail : item?.thumb)
             if (!thumb) return []
             const ratio = asRecord(item?.aspectRatio)
             const width = ratio?.width
