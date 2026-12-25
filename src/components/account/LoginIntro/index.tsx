@@ -31,7 +31,7 @@ export const Component = () => {
         className={ui["subject"]}
       >
         {renderSlots(raw("page.login.oldUi"), {
-          link: <a href="/legacy/">Skyshare v1.6.3</a>,
+          link: <a href="/legacy/">Skyshare v1.6.4</a>,
         })}
       </div>
       <div className={ui["text"]}>

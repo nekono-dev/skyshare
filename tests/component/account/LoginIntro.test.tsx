@@ -20,7 +20,7 @@ describe("LoginIntro", () => {
       <LoginIntro {...({ [ignoredFlag]: true } as Record<string, boolean>)} />,
     )
 
-    expect(screen.getByRole("link", { name: "Skyshare v1.6.3" })).toBeTruthy()
+    expect(screen.getByRole("link", { name: "Skyshare v1.6.4" })).toBeTruthy()
     expect(
       screen
         .getByRole("link", { name: "Skyshareでできること" })
