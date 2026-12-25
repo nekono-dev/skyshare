@@ -5,3 +5,10 @@
   z-index: 1;
   color: var(--color-link, var(--color-bluesky));
 }
+
+/* 検索した語に一致した部分 */
+.highlight {
+  border-radius: var(--radius-sm);
+  background: var(--color-warning-soft-bg);
+  color: var(--color-warning-soft-text);
+}

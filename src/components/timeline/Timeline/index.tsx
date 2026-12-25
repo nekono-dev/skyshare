@@ -16,6 +16,8 @@ import { useInfiniteScrollController } from "@/components/common/list/ComponentL
 import InfiniteScrollSentinel from "@/components/common/list/InfiniteScrollSentinel"
 import ThreadCard from "@/components/timeline/Timeline/ThreadCard"
 import ThreadComposer from "@/components/composer/ThreadComposer"
+import PostSearch from "@/components/timeline/Timeline/PostSearch"
+import { replaceThreadEntry } from "@/components/timeline/Timeline/PostSearch/usePostSearch"
 import PostLauncher from "@/components/timeline/Timeline/PostLauncher"
 import SurveyGate from "@/components/timeline/Timeline/SurveyGate"
 import {
@@ -26,7 +28,7 @@ import {
 import { countHashtagUsage } from "@/lib/atproto/richtext"
 import GuestNotice from "@/components/guest/GuestNotice"
 import { getGuestDummyData } from "@/lib/timeline/guest"
-import type { ThreadGroup } from "@/lib/timeline/posts"
+import type { ThreadGroup, TimelineSkyshareEntry } from "@/lib/timeline/posts"
 import { isGuestModeRequested } from "@/lib/guestMode"
 import {
   readHashtagHistory,
@@ -58,6 +60,7 @@ const Component = ({ avatarUrl }: Props) => {
   const [reloadKey, setReloadKey] = useState(0)
   // 未認証かつ URL に ?guest がある場合だけ、ダミー投稿を表示する。
   const [guestMode, setGuestMode] = useState(false)
+  const [searchActive, setSearchActive] = useState(false)
   // localStorage はサーバーにないため、SSR と同じ初期値で描画してから設定を読む。
   const [pinnedFormDisabled, setPinnedFormDisabled] = useState(false)
   useEffect(() => {
@@ -243,6 +246,17 @@ const Component = ({ avatarUrl }: Props) => {
   const empty = infiniteController.empty
   const message = infiniteController.message
   const removeItem = infiniteController.removeItem
+  const updateItem = infiniteController.updateItem
+
+  /** 検索結果で Entry を作成・削除したとき、隠している一覧の同じ投稿にも反映する。 */
+  const handleSearchEntryChange = (
+    postUri: string,
+    entry: TimelineSkyshareEntry | null,
+  ) =>
+    updateItem(
+      () => true,
+      group => replaceThreadEntry(group, postUri, entry),
+    )
 
   // 履歴がある場合は高コストの投稿集計を省き、アカウント ID が解決するまで seed を待つ。
   const hashtagSeedRef = useRef(false)
@@ -292,33 +306,54 @@ const Component = ({ avatarUrl }: Props) => {
         />
       )}
 
-      {timelineHidden === true ? null : loading || error || empty ? (
-        <p className={error ? styles["error-state"] : styles["empty-state"]}>
-          {message}
-        </p>
-      ) : (
-        <ComponentList
-          itemComponent={ThreadCard}
-          getItemKey={group => group.rootPost.uri}
-          getItemProps={group => ({
-            group,
-            onPostDeleted: removeItem,
-            guestMode,
-          })}
-          className={styles["timeline-list"]}
-          items={items}
-        />
-      )}
+      {timelineHidden !== true && (
+        <>
+          <PostSearch
+            guestThreads={guestMode ? items : null}
+            resetKey={reloadKey}
+            onActiveChange={setSearchActive}
+            onPostDeleted={removeItem}
+            onEntryChange={handleSearchEntryChange}
+          />
+          {/* 検索後に読み込み済みの一覧へ戻れるよう、破棄せずに隠す */}
+          <div hidden={searchActive}>
+            {loading || error || empty ? (
+              <p
+                className={
+                  error ? styles["error-state"] : styles["empty-state"]
+                }
+              >
+                {message}
+              </p>
+            ) : (
+              <ComponentList
+                itemComponent={ThreadCard}
+                // カードは Entry の状態を初回だけ読むため、検索結果での変更を key で反映する
+                getItemKey={group =>
+                  `${group.rootPost.uri} ${group.rootPost.skyshareEntry?.uri ?? ""}`
+                }
+                getItemProps={group => ({
+                  group,
+                  onPostDeleted: removeItem,
+                  guestMode,
+                })}
+                className={styles["timeline-list"]}
+                items={items}
+              />
+            )}
 
-      {timelineHidden === true ? null : (
-        <InfiniteScrollSentinel
-          hasMore={infiniteController.hasMore}
-          loadingMore={infiniteController.loadingMore}
-          onLoadMore={infiniteController.loadMore}
-          showEndMessage={!error && !empty}
-          endText={t("common.listEnd")}
-          ariaLabel={t("post.timeline.infiniteAria")}
-        />
+            <InfiniteScrollSentinel
+              hasMore={infiniteController.hasMore}
+              loadingMore={infiniteController.loadingMore}
+              onLoadMore={infiniteController.loadMore}
+              error={infiniteController.loadMoreError}
+              onRetry={infiniteController.retryLoadMore}
+              showEndMessage={!error && !empty}
+              endText={t("common.listEnd")}
+              ariaLabel={t("post.timeline.infiniteAria")}
+            />
+          </div>
+        </>
       )}
     </section>
   )

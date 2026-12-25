@@ -15,6 +15,7 @@ export const common = {
     "common.processing": "Processing...",
     "common.loading": "Loading...",
     "common.listLoadFailed": "Failed to load the list.",
+    "common.listRetry": "Retry",
     "common.listEmpty": "No items to show.",
     "common.listEnd": "You've reached the first post",
     "common.listPaginationAria": "List pagination",

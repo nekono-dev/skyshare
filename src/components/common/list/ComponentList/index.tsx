@@ -165,6 +165,10 @@ export type InfiniteScrollController<TItem> = {
   message?: string
   hasMore: boolean
   loadMore: () => void
+  /** 続きの取得に失敗したときの文言。設定中は `loadMore` を呼んでも取得しない */
+  loadMoreError?: string
+  /** 失敗した続きの取得をやり直す */
+  retryLoadMore: () => void
   removeItem: (matchItem: (item: TItem) => boolean) => void
   updateItem: (
     matchItem: (item: TItem) => boolean,
@@ -204,6 +208,7 @@ export const useInfiniteScrollController = <TItem,>({
   const [loading, setLoading] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState("")
+  const [loadMoreError, setLoadMoreError] = useState("")
   const requestSeq = useRef(0)
 
   const fetchPage = infiniteScrollPagination?.fetchPage
@@ -224,7 +229,10 @@ export const useInfiniteScrollController = <TItem,>({
 
     const requestId = ++requestSeq.current
     setLoading(true)
+    // 取得中だった続きは requestSeq で無効になり、自身では取得中の表示を戻せない
+    setLoadingMore(false)
     setError("")
+    setLoadMoreError("")
 
     try {
       const result = await fetchPage({ limit: INFINITE_SCROLL_PAGE_SIZE })
@@ -277,14 +285,14 @@ export const useInfiniteScrollController = <TItem,>({
    * Output:
    * - `hasMore` が `true` かつ他の取得が進行中でない場合のみ取得する
    */
-  const loadMore = useCallback(() => {
+  const requestNextPage = useCallback(() => {
     if (!fetchPage || !isActive || !hasMore || loading || loadingMore) {
       return
     }
 
     const requestId = ++requestSeq.current
     setLoadingMore(true)
-    setError("")
+    setLoadMoreError("")
 
     void (async () => {
       try {
@@ -298,7 +306,7 @@ export const useInfiniteScrollController = <TItem,>({
         }
 
         if (result.error) {
-          setError(result.error)
+          setLoadMoreError(result.error)
           onError?.(result.error)
           return
         }
@@ -316,7 +324,7 @@ export const useInfiniteScrollController = <TItem,>({
           err,
         )
         const message = tRef.current("common.listLoadFailed")
-        setError(message)
+        setLoadMoreError(message)
         onError?.(message)
       } finally {
         if (requestId === requestSeq.current) {
@@ -325,6 +333,12 @@ export const useInfiniteScrollController = <TItem,>({
       }
     })()
   }, [fetchPage, isActive, hasMore, loading, loadingMore, cursor, onError])
+
+  // 失敗後も末尾は見えたままのため、自動の取得を止めないと休みなく再試行し続ける。
+  const loadMore = useCallback(() => {
+    if (loadMoreError) return
+    requestNextPage()
+  }, [loadMoreError, requestNextPage])
 
   const removeItem = useCallback((matchItem: (item: TItem) => boolean) => {
     setItems(prev => prev.filter(item => !matchItem(item)))
@@ -358,6 +372,8 @@ export const useInfiniteScrollController = <TItem,>({
     message,
     hasMore: isActive && hasMore,
     loadMore,
+    loadMoreError: loadMoreError || undefined,
+    retryLoadMore: requestNextPage,
     removeItem,
     updateItem,
   }

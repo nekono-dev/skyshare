@@ -17,3 +17,23 @@
   font-size: var(--font-size-sm);
   text-align: center;
 }
+
+/* 続きの取得に失敗したときの文言と再読み込みボタン */
+.error-container {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 2.5rem;
+  padding-top: 0.25rem;
+  color: var(--color-danger-text);
+  font-size: var(--font-size-sm);
+}
+
+/* 右下に浮く投稿ボタン（PostLauncher）と同じ高さに並ぶため、再読み込みボタンが下に隠れない幅に収める */
+@media (max-width: 639px) {
+  .error-container {
+    padding-inline: calc(var(--size-button-lg) + var(--space-4));
+  }
+}

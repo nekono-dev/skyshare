@@ -25,6 +25,10 @@ export type InfiniteScrollSentinelProps = {
   hasMore: boolean
   loadingMore: boolean
   onLoadMore: () => void
+  /** 続きの取得に失敗したときの文言。指定中は自動で取得せず、再読み込みボタンを出す */
+  error?: string
+  /** 再読み込みボタンの押下時に呼ぶ */
+  onRetry?: () => void
   loadingText?: string
   /** 末尾到達メッセージを表示するかどうか（一覧が空・エラー時は呼び出し側で `false` を渡す） */
   showEndMessage?: boolean
@@ -41,6 +45,8 @@ export type InfiniteScrollSentinelProps = {
  * - `hasMore`: 次ページが存在するか（`false` なら何も描画しない）
  * - `loadingMore`: 追記取得中かどうか
  * - `onLoadMore`: sentinel がビューポートに近づいた際に呼ぶコールバック
+ * - `error`: 続きの取得に失敗したときの文言
+ * - `onRetry`: 再読み込みボタンの押下時に呼ぶコールバック
  * - `loadingText`: 取得中表示文言
  * - `ariaLabel`: sentinel 要素のアクセシビリティラベル
  * - `className`: 追加の className
@@ -56,6 +62,8 @@ export const Component = ({
   hasMore,
   loadingMore,
   onLoadMore,
+  error,
+  onRetry,
   loadingText,
   showEndMessage,
   endText,
@@ -66,7 +74,7 @@ export const Component = ({
   const sentinelRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
-    if (!hasMore) {
+    if (!hasMore || error) {
       return
     }
 
@@ -89,7 +97,7 @@ export const Component = ({
     return () => {
       observer.disconnect()
     }
-  }, [hasMore, onLoadMore])
+  }, [hasMore, error, onLoadMore])
 
   if (!hasMore) {
     if (!showEndMessage) {
@@ -98,7 +106,7 @@ export const Component = ({
 
     const endContainerClassName = [
       styles["end-container"],
-      ui["footer-nav-spacing"],
+      ui["list-end-spacing"],
       className,
     ]
       .filter(Boolean)
@@ -115,9 +123,33 @@ export const Component = ({
     )
   }
 
+  if (error) {
+    return (
+      <div
+        className={[
+          styles["error-container"],
+          ui["list-end-spacing"],
+          className,
+        ]
+          .filter(Boolean)
+          .join(" ")}
+        role="alert"
+      >
+        <span>{error}</span>
+        <button
+          type="button"
+          className={`${ui["base-button"]} ${ui["text-button"]} ${ui["white-button"]}`}
+          onClick={onRetry}
+        >
+          {t("common.listRetry")}
+        </button>
+      </div>
+    )
+  }
+
   const containerClassName = [
     styles.container,
-    ui["footer-nav-spacing"],
+    ui["list-end-spacing"],
     className,
   ]
     .filter(Boolean)

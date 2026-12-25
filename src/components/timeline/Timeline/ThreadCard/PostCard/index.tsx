@@ -7,7 +7,7 @@ import { useT } from "@/components/i18n/useTranslation"
 import { useState } from "react"
 import ui from "@/styles/ui.module.css"
 import styles from "./index.module.css"
-import type { TimelinePost } from "@/lib/timeline/posts"
+import type { TimelinePost, TimelineSkyshareEntry } from "@/lib/timeline/posts"
 import {
   useSkyshareEntryStatus,
   type SkyshareEntryDisplayState,
@@ -72,6 +72,10 @@ type PostCardProps = {
    *   グループ全体が作成対象外か（どの投稿も画像・動画・entryを持たないか）を渡す。
    */
   muted?: boolean
+  /** 本文中で強調する語（検索結果の表示用） */
+  highlightWords?: string[]
+  /** Entry の作成・削除の成功後に、投稿の uri と新しい Entry（削除時は null）を渡して呼ぶ */
+  onEntryChange?: (postUri: string, entry: TimelineSkyshareEntry | null) => void
 }
 
 /**
@@ -96,6 +100,8 @@ const Component = ({
   entryVisualSourcePost,
   entrySourcePost,
   muted,
+  highlightWords,
+  onEntryChange,
 }: PostCardProps) => {
   const { t } = useT()
   const [shareDialogOpen, setShareDialogOpen] = useState(false)
@@ -114,6 +120,7 @@ const Component = ({
   } = useSkyshareEntryStatus(item, {
     onCreated: () => setShareDialogOpen(true),
     onPostDeleted,
+    onEntryChange: entry => onEntryChange?.(item.uri, entry),
     visualSourcePost: entryVisualSourcePost,
     sourcePost: entrySourcePost,
     guestMode,
@@ -178,6 +185,7 @@ const Component = ({
         createdAt={item.indexedAt}
         text={item.text}
         facets={item.facets}
+        highlightWords={highlightWords}
         images={galleryImages}
         video={video}
         unsupportedVideo={unsupportedVideo}

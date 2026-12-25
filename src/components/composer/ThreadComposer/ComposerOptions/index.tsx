@@ -39,10 +39,22 @@ const ComposerOptions = ({
 }: Props) => {
   const { t, raw } = useT()
   return (
-    <div className={ui["base-component"]}>
+    <div className={styles.container}>
       {/* 情報量を抑えるため、初期状態は閉じて表示する。 */}
       <Collapsible label={t("post.composer.moreOptions")}>
         <div className={ui["toggle-box"]}>
+          <ToggleSwitch
+            checked={shareToggles.manualImageAttach}
+            disabled={isSubmitting}
+            label={t("post.composer.manualImageAttach")}
+            onCheckedChange={shareToggles.onManualImageAttachChange}
+          />
+          <ToggleSwitch
+            checked={shareToggles.preferSkyshareLinkCard}
+            disabled={isSubmitting || shareToggles.manualImageAttach}
+            label={t("post.composer.linkCardPriority")}
+            onCheckedChange={shareToggles.onPreferSkyshareLinkCardChange}
+          />
           <ToggleSwitch
             checked={shareToggles.popupIntentInsteadOfWebshare}
             disabled={isSubmitting}

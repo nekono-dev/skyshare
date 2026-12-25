@@ -37,6 +37,8 @@ const resolvedPageTitle =
 const favicon = "/favicon.svg"
 import ui from "@/styles/ui.module.css"
 import { ClientRouter } from "astro:transitions"
+// 文字の範囲ごとに分割した Noto Sans JP の一覧。ブラウザは、画面に出た文字を含むファイルだけを取得する
+import webFontStylesheet from "@fontsource-variable/noto-sans-jp/index.css?url"
 
 // nav / footer いずれかのスロットが埋められているページのみ、
 // フッター/サイドバーナビ用の .shell (Gridレイアウト) を適用し、
@@ -75,6 +77,8 @@ const bodyClass = hasNav ? `${ui.root} ${ui["with-nav"]}` : ui.root
             })
         </script>
         <link rel="icon" href={favicon} />
+        {/* フォントの一覧は大きいため、印刷用として読み込んで描画を待たせない。画面への適用は webFont.ts が行う */}
+        <link rel="stylesheet" href={webFontStylesheet} media="print" data-web-font />
         <Metadatas
             cardPath={cardPath}
             pageTitle={resolvedPageTitle}
@@ -88,6 +92,8 @@ const bodyClass = hasNav ? `${ui.root} ${ui["with-nav"]}` : ui.root
         <script>
             // 表示言語ストアを読み込む（初回・ページ遷移のたびに言語を確定し、静的DOMを書き換える）。
             import "@/lib/i18n/store"
+            import { activateWebFont } from "@/lib/i18n/webFont"
+            void activateWebFont()
         </script>
         <script>
             /**
