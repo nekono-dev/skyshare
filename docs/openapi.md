@@ -38,16 +38,16 @@ src/lib/api/schema/**/*.ts (手書きZod。バリデーション+OpenAPIメタ�
 
 ## v2 エンドポイント一覧
 
-| Method              | Path                   | 説明                                                                                                                                                        |
-| ------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET                 | `/v2/entries`          | 自分の Bluesky 投稿一覧。各投稿に、紐づく skyshare entry があれば embed して返す。Timeline が使用。                                                         |
-| GET                 | `/v2/entries/skyshare` | 自分の skyshare entry 一覧。`orphaned=true` クエリで、紐づく Bluesky 投稿が削除済みの「孤立 entry」のみに絞り込める。                                       |
-| POST                | `/v2/entry`            | 新規 Bluesky 投稿を作成し、画像投稿の場合は併せて skyshare entry を作成する。または `uri` 指定時、既存の自分の Bluesky 投稿から skyshare entry を発行する。 |
-| DELETE              | `/v2/entry`            | skyshare entry を削除する。`deleteBskyPost` 指定時は紐づく Bluesky 投稿も併せて削除する。                                                                   |
-| POST                | `/v2/bsky/record`      | skyshare entry を伴わない Bluesky 投稿（テキスト投稿・OGP付き投稿）を作成する。                                                                             |
-| GET/POST/PUT        | `/v2/bsky/session`     | ログインセッション・複数アカウント管理。                                                                                                                    |
-| GET/POST/PUT/DELETE | `/v2/bsky/drafts`      | Bluesky ネイティブの下書き機能のラッパー。                                                                                                                  |
-| GET                 | `/v2/bsky/images`      | `cdn.bsky.app` のCORS制約を回避するための画像プロキシ。                                                                                                     |
+| Method              | Path                   | 説明                                                                                                                                                                                                                    |
+| ------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET                 | `/v2/entries`          | 自分の Bluesky 投稿一覧。各投稿に、紐づく skyshare entry があれば embed して返す。Timeline が使用。`rkeys` クエリ（カンマ区切り・最大25件）で、指定した投稿を起点とするスレッドだけを返す（投稿検索の結果表示が使用）。 |
+| GET                 | `/v2/entries/skyshare` | 自分の skyshare entry 一覧。`orphaned=true` クエリで、紐づく Bluesky 投稿が削除済みの「孤立 entry」のみに絞り込める。                                                                                                   |
+| POST                | `/v2/entry`            | 新規 Bluesky 投稿を作成し、画像投稿の場合は併せて skyshare entry を作成する。または `uri` 指定時、既存の自分の Bluesky 投稿から skyshare entry を発行する。                                                             |
+| DELETE              | `/v2/entry`            | skyshare entry を削除する。`deleteBskyPost` 指定時は紐づく Bluesky 投稿も併せて削除する。                                                                                                                               |
+| POST                | `/v2/bsky/record`      | skyshare entry を伴わない Bluesky 投稿（テキスト投稿・OGP付き投稿）を作成する。                                                                                                                                         |
+| GET/POST/PUT        | `/v2/bsky/session`     | ログインセッション・複数アカウント管理。                                                                                                                                                                                |
+| GET/POST/PUT/DELETE | `/v2/bsky/drafts`      | Bluesky ネイティブの下書き機能のラッパー。                                                                                                                                                                              |
+| GET                 | `/v2/bsky/images`      | `cdn.bsky.app` のCORS制約を回避するための画像プロキシ。                                                                                                                                                                 |
 
 # スキーマの書き方(`src/lib/api/schema/**`)
 

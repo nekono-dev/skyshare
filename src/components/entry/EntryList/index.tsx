@@ -164,6 +164,8 @@ const Component = () => {
         hasMore={infiniteController.hasMore}
         loadingMore={infiniteController.loadingMore}
         onLoadMore={infiniteController.loadMore}
+        error={infiniteController.loadMoreError}
+        onRetry={infiniteController.retryLoadMore}
         showEndMessage={!error && !empty}
         endText={t("entry.list.end")}
         ariaLabel={t("entry.list.infiniteAria")}

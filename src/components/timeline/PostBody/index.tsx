@@ -27,6 +27,8 @@ type Props = {
   text: string
   /** 本文の facets。指定時はメンション・ハッシュタグ・URLをリンクにする */
   facets?: PostFacet[]
+  /** 本文中で強調する語（検索結果の表示用） */
+  highlightWords?: string[]
   images: SourceImage[]
   /** 動画投稿の動画。指定時は画像の代わりに表示する */
   video?: SourceVideo
@@ -69,6 +71,7 @@ const PostBody = ({
   createdAt,
   text,
   facets,
+  highlightWords,
   images,
   video,
   unsupportedVideo,
@@ -121,7 +124,11 @@ const PostBody = ({
 
       {text ? (
         <p className={styles.text}>
-          <PostRichText text={text} facets={facets} />
+          <PostRichText
+            text={text}
+            facets={facets}
+            highlightWords={highlightWords}
+          />
         </p>
       ) : null}
 

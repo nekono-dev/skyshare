@@ -21,7 +21,6 @@ import DraftSaveConfirmDialog from "@/components/composer/ThreadComposer/DraftSa
 import InlineIcon from "@/components/common/InlineIcon"
 import Loading from "@/components/common/Loading"
 import Overlay from "@/components/common/dialog/Overlay"
-import ToggleSwitch from "@/components/common/input/ToggleSwitch"
 import { MAX_THREAD_POST_COUNT } from "@/lib/atproto/post"
 import {
   readPostGateDefaultSetting,
@@ -651,21 +650,6 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
                 </button>
               </div>
             )}
-
-            <div className={`${ui["base-padding"]} ${ui["toggle-box"]}`}>
-              <ToggleSwitch
-                checked={shareToggles.manualImageAttach}
-                disabled={isSubmitting}
-                label={t("post.composer.manualImageAttach")}
-                onCheckedChange={shareToggles.onManualImageAttachChange}
-              />
-              <ToggleSwitch
-                checked={shareToggles.preferSkyshareLinkCard}
-                disabled={isSubmitting || shareToggles.manualImageAttach}
-                label={t("post.composer.linkCardPriority")}
-                onCheckedChange={shareToggles.onPreferSkyshareLinkCardChange}
-              />
-            </div>
 
             <ComposerOptions
               entryFormId={entryFormId}

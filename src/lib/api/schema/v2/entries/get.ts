@@ -10,8 +10,18 @@ export const RequestHeaderSchema = z.object({
 })
 export type RequestHeaderType = z.infer<typeof RequestHeaderSchema>
 
+/** `rkeys` に一度に指定できる最大件数（`app.bsky.feed.getPosts` の上限と同じ） */
+export const MAX_RKEYS = 25
+
 export const QueryParamsSchema = z
-    .object({ limit: z.number().optional(), cursor: z.string().optional() })
+    .object({
+        limit: z.number().optional(),
+        cursor: z.string().optional(),
+        rkeys: z.string().optional().meta({
+            description:
+                "Comma-separated record keys (max 25) of own thread root posts. When set, returns only those threads and ignores limit and cursor.",
+        }),
+    })
     .strict()
 export type QueryParamsType = z.infer<typeof QueryParamsSchema>
 

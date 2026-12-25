@@ -1,3 +1,15 @@
+.container {
+  margin: var(--space-0) calc(var(--space-0) * 2);
+}
+
+/* スマホ幅では枠を左右に広げ、その分を中の余白に使う */
+@media (max-width: 639px) {
+  .container {
+    --collapsible-padding-inline: var(--space-3);
+    margin-inline: 0;
+  }
+}
+
 .auto-popup-target-row {
   display: inline-flex;
   align-items: center;

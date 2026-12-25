@@ -104,6 +104,12 @@
     :local(.footer-nav-spacing) {
       padding-bottom: var(--nav-bar-height);
     }
+
+    /* 一覧の末尾用。末尾の文言やボタンが、フッターナビの上に浮く
+       投稿ボタン（PostLauncher）とおよそ同じ高さに並ぶようにする。 */
+    :local(.list-end-spacing) {
+      padding-bottom: calc(var(--nav-bar-height) + var(--space-4));
+    }
   }
 
   /* デスクトップ用サイドバー(Sidebar)とページ本文をひとつのGridコンテナとして中央寄せする。
