@@ -25,7 +25,6 @@ export const page = {
     "page.jump.opening": "投稿画面を開いています…",
     "page.jump.hint":
         "しばらく経っても切り替わらない場合は、ポップアップブロックの設定をご確認いただくか、このウィンドウを閉じてください。",
-    "page.guest.heading": "Blueskyへの投稿を、ほかのSNSにも。",
     "page.guest.lead":
         "Skyshareは、Blueskyへの投稿と同時に共有用のリンクを作り、Xなどにもカード画像つきで広められるWebアプリです。",
     "page.guest.post.title": "いつもどおり投稿する",
@@ -40,8 +39,6 @@ export const page = {
     "page.guest.try": "画面を試す",
     "page.guest.login": "ログイン",
     "page.guest.oldUi": "旧UIを使う",
-    "page.guest.tryNote":
-        "お試しの投稿はこの画面の中だけで表示され、Blueskyには投稿されません。ログイン中は、お試しの代わりにあなたの画面が開きます。",
     "page.legacyPost.title": "{profile}の投稿",
     "page.legacyPost.viewOnBluesky": "Blueskyの投稿を見る",
     "page.legacyPost.noImages": "画像はありません。",

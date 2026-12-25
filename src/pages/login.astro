@@ -27,8 +27,9 @@ const { t } = createTranslator(Astro.locals.locale)
     <div class={ui.center}>
         <div class=`${ui.page} ${ui["width-lg"]} ${ui.center}`>
             <img class={ui["width-lg"]} src="/materials/longlogo.svg" alt={serviceName} />
-            <div class=`${ui.left} ${ui["self-end"]} ${ui.subject}`>v{serviceVersion}</div>
-            <div class=`${ui["width-md"]}`>
+            {/* ロゴ画像は左右に余白があるため、ロゴの見えている幅より少し狭い幅に、フォームと紹介を揃える */}
+            <div style="width: 94%;">
+                <div class=`${ui.right} ${ui.subject}`>v{serviceVersion}</div>
                 <div class={ui.right} style="margin: 0.5rem 0;">
                     <LocaleSelect client:load showLabel />
                 </div>
@@ -36,8 +37,6 @@ const { t } = createTranslator(Astro.locals.locale)
                     /* LoginForm 自体が base-card のため、入れ子にしない（カードの入れ子だとパスワードマネージャーが入力欄を検出できない） */
                 }
                 <LoginForm client:load />
-            </div>
-            <div class={ui.left}>
                 <GuestIntro />
             </div>
             <div style="margin: 1rem;">

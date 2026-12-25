@@ -72,7 +72,7 @@ test.describe("guest demo", () => {
     }) => {
         await page.goto("/login/")
         await expect(
-            page.getByRole("heading", { level: 1, name: /Blueskyへの投稿を/ }),
+            page.getByRole("heading", { name: "いつもどおり投稿する" }),
         ).toBeVisible()
 
         await page.getByRole("link", { name: "画面を試す" }).click()
@@ -112,7 +112,9 @@ test.describe("guest demo", () => {
         await expect(
             page.getByRole("button", { name: "Bluesky でログイン" }),
         ).toBeFocused()
-        await expect(page.locator("#login-form")).toBeInViewport()
+        await expect(
+            page.getByRole("img", { name: "Skyshare" }),
+        ).toBeInViewport({ ratio: 1 })
         await expect(
             page.getByRole("link", { name: "旧UIを使う" }),
         ).toHaveAttribute("href", "/legacy/")

@@ -27,7 +27,6 @@ export const page = {
     "page.jump.opening": "Opening the post screen…",
     "page.jump.hint":
         "If this doesn't switch after a while, check your popup blocker settings or close this window.",
-    "page.guest.heading": "Take your Bluesky posts to other networks.",
     "page.guest.lead":
         "Skyshare is a web app that creates a share link as you post to Bluesky, so you can spread it on X and more with a card image.",
     "page.guest.post.title": "Post as usual",
@@ -42,8 +41,6 @@ export const page = {
     "page.guest.try": "Try the screens",
     "page.guest.login": "Log in",
     "page.guest.oldUi": "Use the old version",
-    "page.guest.tryNote":
-        "Demo posts only appear on your screen and are not posted to Bluesky. If you are logged in, your own screen opens instead of the demo.",
     "page.legacyPost.title": "Post by {profile}",
     "page.legacyPost.viewOnBluesky": "View the post on Bluesky",
     "page.legacyPost.noImages": "No images.",

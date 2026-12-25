@@ -3,7 +3,7 @@
  * はじめての利用者に Skyshare でできることを 3 つの手順で紹介し、お試し表示・ログイン・旧UIへ導く。
  *
  * - 文言は `data-i18n` を付け、静的に配信した後も表示言語の切り替えに追従させる。
- * - 「ログイン」は、同じページの最上部にあるログインフォームへスクロールしてフォーカスを移す。
+ * - 「ログイン」は、同じページの最上部にあるロゴが見えるページの先頭まで戻り、ログインフォームへフォーカスを移す。
  * - 手順の図は飾りのため、読み上げの対象から外す。
  */
 import { SAMPLE_OG_IMAGE_PATH } from "@/lib/guest/samples/assets"
@@ -22,7 +22,6 @@ const textButton = `${ui["base-button"]} ${ui["text-button"]}`
 ---
 
 <section class={styles.intro}>
-    <h1 class={styles.heading} data-i18n="page.guest.heading">{t("page.guest.heading")}</h1>
     <p class={styles.lead} data-i18n="page.guest.lead">{t("page.guest.lead")}</p>
 
     <ol class={styles.steps}>
@@ -71,12 +70,11 @@ const textButton = `${ui["base-button"]} ${ui["text-button"]}`
             {t("page.guest.oldUi")}
         </a>
     </div>
-    <p class={styles.note} data-i18n="page.guest.tryNote">{t("page.guest.tryNote")}</p>
 </section>
 
 <script>
     /**
-     * 「ログイン」を押したら、ログインフォームまでスクロールして最初のボタンにフォーカスを当てる。
+     * 「ログイン」を押したら、ページの先頭まで戻り、ログインフォームの最初のボタンにフォーカスを当てる。
      *
      * - ページ内リンクの処理（ClientRouter）より先に止めるため、document ではなく要素に直接登録する。
      * - 動きを減らす設定の端末では、なめらかなスクロールを使わない。
@@ -87,7 +85,7 @@ const textButton = `${ui["base-button"]} ${ui["text-button"]}`
             if (!form) return
             event.preventDefault()
             const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-            form.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" })
+            window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" })
             form.querySelector("button")?.focus({ preventScroll: true })
         })
     })
