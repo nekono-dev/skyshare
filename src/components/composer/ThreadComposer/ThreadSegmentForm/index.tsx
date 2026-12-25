@@ -19,6 +19,7 @@ import {
 import OgpPreview from "@/components/composer/ThreadComposer/ThreadSegmentForm/OgpPreview"
 import VideoPicker, {
   type VideoPickerHandle,
+  type VideoUpload,
 } from "@/components/composer/ThreadComposer/ThreadSegmentForm/VideoPicker"
 import ThumbnailAdjustButton from "@/components/composer/ThreadComposer/ThreadSegmentForm/ThumbnailAdjustButton"
 import LanguageSelect from "@/components/composer/ThreadComposer/ThreadSegmentForm/LanguageSelect"
@@ -63,6 +64,8 @@ type Props = {
   canRemove: boolean
   avatarUrl?: string | null
   accountDid?: string | null
+  /** 動画のアップロードの差し替え（お試し表示用）。省略時は動画サービスへ送る */
+  uploadVideo?: VideoUpload
   disabled: boolean
   variant: "dialog" | "page"
   formRef: React.RefObject<HTMLDivElement | null>
@@ -188,6 +191,7 @@ const Component: React.FC<Props> = ({
   canRemove,
   avatarUrl,
   accountDid,
+  uploadVideo,
   disabled,
   variant,
   formRef,
@@ -541,6 +545,7 @@ const Component: React.FC<Props> = ({
               <VideoPicker
                 ref={videoPickerRef}
                 value={segment.videoEntry}
+                upload={uploadVideo}
                 onChange={entry => update({ videoEntry: entry })}
                 disabled={
                   disabled ||

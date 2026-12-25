@@ -19,6 +19,7 @@ import Loading from "@/components/common/Loading"
 import PostCardEntryActions from "@/components/timeline/Timeline/ThreadCard/PostCard/PostCardEntryActions"
 import IntentShareDialog from "@/components/share/IntentShareDialog"
 import EntryDeleteConfirmDialog from "@/components/entry/EntryDeleteConfirmDialog"
+import { guestEntryPath } from "@/lib/guest"
 import blueskyIcon from "@/images/bluesky.svg"
 import shareIcon from "@/images/share.svg"
 import PostBody from "@/components/timeline/PostBody"
@@ -34,7 +35,7 @@ type PostCardProps = {
    */
   onPostDeleted?: () => void
   /**
-   * ログイン不要のデモ表示。Entry 作成は無効だが、削除はアプリ内で模擬し、通信しない。
+   * ログイン不要のデモ表示。Entry の作成・削除はアプリ内で模擬し、通信しない。
    * X 共有と Web Share は atproto 認証を使わず、Entry リンクはサンプルページを開く。
    */
   guestMode?: boolean
@@ -139,13 +140,13 @@ const Component = ({
   } = useWebShareCrosspost(item, entryWebUrl ?? null, guestMode)
 
   // ページ内リンクは相対パスにし、X 共有には本番ドメインの絶対 URL を渡す。
-  // ゲスト用 Entry に実 AT URI はないため、閲覧可能なサンプルページ URL を使う。
+  // ゲスト用 Entry は実レコードを持たないため、模擬表示のページを開く。
   const parsedEntryUri = activeEntry ? parseAtUri(activeEntry.uri) : undefined
-  const entryPath = guestMode
-    ? activeEntry?.webUrl
-    : parsedEntryUri
-      ? skyshareEntryPath(parsedEntryUri.repo, parsedEntryUri.rkey)
-      : undefined
+  const entryPath = parsedEntryUri
+    ? guestMode
+      ? guestEntryPath(parsedEntryUri.rkey)
+      : skyshareEntryPath(parsedEntryUri.repo, parsedEntryUri.rkey)
+    : undefined
   // visual は OGP 比率（1200×630）で生成されるため、全体を表示してクロップしない。
   const entryVisualImages: SourceImage[] | undefined = activeEntry?.visualUrl
     ? [
@@ -188,8 +189,7 @@ const Component = ({
         images={galleryImages}
         video={video}
         unsupportedVideo={unsupportedVideo}
-        videoInteractive={false}
-        unsupportedVideoLinkUrl={item.url}
+        videoFallbackUrl={guestMode ? undefined : item.url}
         imagesInteractive={imagesInteractive}
       />
 
@@ -237,7 +237,7 @@ const Component = ({
               onCreate={createEntryFromPost}
               onRequestDelete={requestDeleteEntry}
               onCrosspost={() => setShareDialogOpen(true)}
-              disabled={guestMode || isResolvingDeleteScope}
+              disabled={isResolvingDeleteScope}
               deleteDisabled={isResolvingDeleteScope}
             />
 

@@ -66,7 +66,7 @@ export type ShareDispatchParams = {
     popupWindow: Window | null
     /**
      * ログイン不要のゲスト表示。Blueskyへの投稿自体は行っていないため、
-     * ステータス文言を「投稿に成功しました」ではなく「投稿はスキップしました」に
+     * ステータス文言を「投稿に成功しました」ではなく、お試しの投稿であると分かる文に
      * 差し替える。ポップアップ/WebShareAPIの分岐ロジック自体は通常時と同じ。
      */
     guestMode?: boolean

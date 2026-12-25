@@ -43,6 +43,8 @@ import { maskKey, type ThumbnailMask } from "@/lib/image/thumbnailMask"
 import { fetchVideoUploadToken } from "@/lib/video/videoUploadToken"
 import {
   uploadVideo,
+  type UploadVideoParams,
+  type VideoBlobRef,
   type VideoUploadProgress,
 } from "@/lib/video/videoUploader"
 import ui from "@/styles/ui.module.css"
@@ -63,8 +65,18 @@ import icon from "@/images/video.svg"
  * - 取り外し（キャンセル）でアップロードを中断する。unmount 時も中断する。
  */
 
+/** 動画を送り、投稿に使う参照を返す処理 */
+export type VideoUpload = (
+  params: Omit<UploadVideoParams, "fetchToken">,
+) => Promise<VideoBlobRef>
+
+const uploadToVideoService: VideoUpload = params =>
+  uploadVideo({ ...params, fetchToken: fetchVideoUploadToken })
+
 type Props = {
   value: VideoEntry | null
+  /** アップロードの処理。省略時は動画サービスへ送る */
+  upload?: VideoUpload
   onChange: (entry: VideoEntry | null) => void
   /** 画像/OGP添付済み、または投稿処理中 */
   disabled?: boolean
@@ -100,6 +112,7 @@ export const Component = forwardRef<VideoPickerHandle, Props>(
   function VideoPicker(
     {
       value,
+      upload: uploadFile = uploadToVideoService,
       onChange,
       disabled = false,
       disabledReason,
@@ -214,11 +227,14 @@ export const Component = forwardRef<VideoPickerHandle, Props>(
         if (!started) {
           // 最初の通知は今回の動画の値で作る（選び直しでは alt だけ引き継ぐ）
           started = true
-          onChangeRef.current({
+          const entry = {
             ...entryBase,
             alt: valueRef.current?.alt ?? "",
             upload,
-          })
+          }
+          // 再描画より先に次の通知が来ても捨てないよう、最新値をここで控える
+          valueRef.current = entry
+          onChangeRef.current(entry)
           return
         }
         // 以降の進捗通知では、アップロード中に変更された alt・サムネ調整の結果を
@@ -232,10 +248,9 @@ export const Component = forwardRef<VideoPickerHandle, Props>(
         state: "uploading",
         progress: { phase: "uploading", percent: 0 },
       })
-      void uploadVideo({
+      void uploadFile({
         file,
         probe: entryBase,
-        fetchToken: fetchVideoUploadToken,
         signal: controller.signal,
         onProgress: progress => emit({ state: "uploading", progress }),
       })

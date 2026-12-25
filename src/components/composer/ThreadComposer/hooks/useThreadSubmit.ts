@@ -23,6 +23,7 @@ import {
     canShareWithWebApi,
     shareWithWebApi,
 } from "@/components/share/IntentShareDialog/webShare"
+import { submitGuestThread } from "@/lib/guest"
 import { submitSchedule } from "@/lib/schedule/submitSchedule"
 import type { submitTarget } from "@/lib/schedule/scheduleMode"
 import type { useShareToggles } from "@/components/settings/Settings/useShareToggles"
@@ -238,10 +239,6 @@ export const useThreadSubmit = ({
         setStatusColor(undefined)
 
         try {
-            // ゲスト表示ではBluesky認証セッションが無いため、実際の投稿(submitThread)は
-            // 行わずスキップする。ただしポップアップ/WebShareAPI等の後続処理は通常時と
-            // 同じフローで実行し、見た目を体験できるようにする。
-            let skyshareUri = ""
             // 「投稿後にデフォルト値を更新する」がONなら今回使った（先頭セグメントの）設定を
             // 維持し、OFFなら保存済みのデフォルト値へ都度リセットする。投稿成功後、下の
             // textToKeep/resetInputFields分岐でまとめて`segments`へ反映する（`segments`への
@@ -249,33 +246,34 @@ export const useThreadSubmit = ({
             // 古いクロージャの値で上書きしてしまうため、ここでは値の算出のみに留める）。
             let nextRootPostGate = rootSegment.postGate
 
-            if (!guestMode) {
-                const result = await submitThread({
+            // お試し表示では、通信せずにこの画面の一覧だけへ加える。以降の流れは本物と同じ
+            const result = await (guestMode ? submitGuestThread : submitThread)(
+                {
                     segments,
                     manualImageAttach: shareToggles.manualImageAttach,
-                })
+                },
+            )
 
-                if (!result.ok) {
-                    popupWindow?.close()
-                    setStatusColor("#b00")
-                    setStatus(deferMessage(result.messageKey))
-                    return
-                }
-
-                skyshareUri = result.skyshareUri
-
-                if (syncGateDefaultAfterPost) {
-                    writePostGateDefaultSetting(rootSegment.postGate)
-                } else {
-                    nextRootPostGate = readPostGateDefaultSetting()
-                }
-
-                if (loadedDraft) {
-                    void deleteDraftSilently(loadedDraft.id)
-                    setLoadedDraft(null)
-                }
-                deleteRestoredFailedSilently()
+            if (!result.ok) {
+                popupWindow?.close()
+                setStatusColor("#b00")
+                setStatus(deferMessage(result.messageKey))
+                return
             }
+
+            const { skyshareUri } = result
+
+            if (syncGateDefaultAfterPost && !guestMode) {
+                writePostGateDefaultSetting(rootSegment.postGate)
+            } else {
+                nextRootPostGate = readPostGateDefaultSetting()
+            }
+
+            if (loadedDraft) {
+                void deleteDraftSilently(loadedDraft.id)
+                setLoadedDraft(null)
+            }
+            deleteRestoredFailedSilently()
 
             segments.forEach(segment =>
                 recordUsedHashtagsToHistory(segment.text, accountDid),

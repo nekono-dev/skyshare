@@ -1,0 +1,29 @@
+---
+/**
+ * 未ログインの利用者に向けた紹介ページ。お試し表示（`/?guest=1`）とログインへの入口になる。
+ *
+ * - ログイン状態に依存しないため prerender する。ナビゲーションは出さない（ログイン後の画面へのリンクのため）。
+ */
+export const prerender = true
+import GuestIntro from "@/components/guest/GuestIntro/index.astro"
+import LocaleSelect from "@/components/common/select/LocaleSelect"
+import Baselayout from "@/components/layout/Baselayout/index.astro"
+import StandaloneFooter from "@/components/layout/StandaloneFooter/index.astro"
+import { serviceName } from "@/vars"
+import ui from "@/styles/ui.module.css"
+
+const robots = ["index", "follow", "noarchive", "noimageindex"]
+---
+
+<Baselayout cardPath={`/materials/ogp_main.png`} pageTitleKey="pageTitle.guest" robots={robots}>
+    <div class={ui.center}>
+        <div class=`${ui.page} ${ui["width-lg"]}`>
+            <img class={ui["width-lg"]} src="/materials/longlogo.svg" alt={serviceName} />
+            <div class={ui.right} style="margin: 0.5rem 0;">
+                <LocaleSelect client:load showLabel />
+            </div>
+            <GuestIntro />
+            <StandaloneFooter />
+        </div>
+    </div>
+</Baselayout>

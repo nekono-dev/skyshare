@@ -141,6 +141,40 @@ describe("readLiveConfig", () => {
     })
 })
 
+describe("readLiveConfig with environment variables", () => {
+    it("works without config files when both values are set", () => {
+        expect(
+            readLiveConfig({
+                configPath: configPath(),
+                devVarsPath: devVarsPath(),
+                env: {
+                    SKYSHARE_E2E_IDENTIFIER: "env.example",
+                    SKYSHARE_E2E_APP_PASSWORD: "from-env",
+                },
+            }),
+        ).toEqual({
+            identifier: "env.example",
+            service: "https://bsky.social",
+            appPassword: "from-env",
+        })
+    })
+
+    it("prefers the environment identifier over config/live.json", () => {
+        writeFileSync(
+            configPath(),
+            JSON.stringify({ identifier: "file.example" }),
+        )
+        writeFileSync(devVarsPath(), "SKYSHARE_E2E_APP_PASSWORD=pw\n")
+        expect(
+            readLiveConfig({
+                configPath: configPath(),
+                devVarsPath: devVarsPath(),
+                env: { SKYSHARE_E2E_IDENTIFIER: "env.example" },
+            }),
+        ).toMatchObject({ identifier: "env.example" })
+    })
+})
+
 describe("sessionMismatches", () => {
     it("returns no mismatches when DID and handle match configuration", () => {
         expect(

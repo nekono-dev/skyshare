@@ -18,6 +18,12 @@ import {
     updateDraft,
 } from "@/client/openapi/client"
 import {
+    createGuestDraft,
+    deleteGuestDraft,
+    getGuestDrafts,
+    updateGuestDraft,
+} from "@/lib/guest"
+import {
     deferMessage,
     type DeferredMessage,
     type PlainMessageKey,
@@ -46,6 +52,8 @@ export type LoadedDraft = {
 export type UseDraftFlowParams = {
     variant: "dialog" | "page"
     onClose?: () => void
+    /** 真なら、下書きを通信せずこの画面の中だけに保存する */
+    guestMode: boolean
     segments: SegmentState[]
     setSegments: Dispatch<SetStateAction<SegmentState[]>>
     setActiveIndex: Dispatch<SetStateAction<number>>
@@ -67,6 +75,7 @@ export type UseDraftFlowParams = {
 export const useDraftFlow = ({
     variant,
     onClose,
+    guestMode,
     segments,
     setSegments,
     setActiveIndex,
@@ -144,7 +153,9 @@ export const useDraftFlow = ({
         setDraftListError(null)
 
         try {
-            const res = await getDrafts({ limit: 100 })
+            const res = await (guestMode
+                ? getGuestDrafts()
+                : getDrafts({ limit: 100 }))
             if (res.status !== 200) {
                 setDraftItems([])
                 setDraftListError("post.composer.draftListLoadFailed")
@@ -204,7 +215,9 @@ export const useDraftFlow = ({
      */
     const deleteDraftSilently = async (draftId: string) => {
         try {
-            const res = await deleteDraft({ id: draftId })
+            const res = await (guestMode ? deleteGuestDraft : deleteDraft)({
+                id: draftId,
+            })
             if (res.status !== 200) {
                 console.error(
                     "ThreadComposer: failed to delete draft after posting",
@@ -332,8 +345,11 @@ export const useDraftFlow = ({
         try {
             const posts = segmentsToDraftPosts(segments)
             const res = loadedDraft
-                ? await updateDraft({ id: loadedDraft.id, posts })
-                : await createDraft({ posts })
+                ? await (guestMode ? updateGuestDraft : updateDraft)({
+                      id: loadedDraft.id,
+                      posts,
+                  })
+                : await (guestMode ? createGuestDraft : createDraft)({ posts })
 
             if (res.status !== 200) {
                 setStatus(deferMessage("post.composer.draftSaveFailed"))

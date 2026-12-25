@@ -20,5 +20,6 @@
 # CLOUDFLARE_API_TOKEN・CLOUDFLARE_ACCOUNT_ID: CI が配備に使う認証（GitHub の Secrets へ登録する）。
 #CLOUDFLARE_API_TOKEN=
 #CLOUDFLARE_ACCOUNT_ID=
-# SKYSHARE_E2E_APP_PASSWORD: 実 Bluesky のテスト（npm run test:live）の検証用アカウントのアプリパスワード（任意。ローカルだけで使う。ハンドルは config/live.json に書く）
+# SKYSHARE_E2E_APP_PASSWORD: 検証用アカウントのアプリパスワード（任意。手元だけで使い、GitHub・Worker へは登録しない）。
+#   npm run live:login（ログイン済みの画面の確認）と npm run test:live が使う。ハンドルは config/live.json に書く。
 #SKYSHARE_E2E_APP_PASSWORD=

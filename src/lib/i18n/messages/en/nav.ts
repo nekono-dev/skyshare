@@ -15,6 +15,7 @@ export const nav = {
     "pageTitle.accounts": "Switch account | {service}",
     "pageTitle.settings": "Settings | {service}",
     "pageTitle.surveyResults": "Survey results | {service}",
+    "pageTitle.guest": "What {service} can do",
     "pageTitle.help": "Help | {service}",
     "pageTitle.privacy": "Privacy Policy | {service}",
     "pageTitle.feedback": "Report a bug / Request a feature | {service}",

@@ -23,9 +23,9 @@ describe("LoginIntro", () => {
     expect(screen.getByRole("link", { name: "Skyshare v1.6.3" })).toBeTruthy()
     expect(
       screen
-        .getByRole("link", { name: "画面を確認できます" })
+        .getByRole("link", { name: "Skyshareでできること" })
         .getAttribute("href"),
-    ).toBe("/?guest=1")
+    ).toBe("/guest/")
     expect(screen.getByText(/★ Skyshare v2を開発中/)).toBeTruthy()
     expect(screen.queryByRole("link", { name: "こちら" })).toBeNull()
     expect(screen.queryByText(/ログイン時のアンケートの結果は/)).toBeNull()

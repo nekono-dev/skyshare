@@ -19,7 +19,11 @@ import {
   resolveEntryDeleteScope,
   type EntryDeleteScope,
 } from "@/lib/timeline/resolveEntryDeleteScope"
-import { resolveGuestDeleteScope } from "@/lib/guestMode"
+import {
+  deleteGuestEntry,
+  guestEntryPath,
+  resolveGuestDeleteScope,
+} from "@/lib/guest"
 import Loading from "@/components/common/Loading"
 import EntryEditForm from "@/components/entry/EntryList/EntryCard/EntryEditForm"
 import ImageGallery from "@/components/image/ImageGallery"
@@ -34,7 +38,7 @@ type Props = {
   /**
    * ログイン不要のゲスト表示。編集は無効化する。削除は有効だが、削除範囲の判定・削除の
    * 実行はアプリ内で模擬し、通信は行わない。
-   * 「Entryを開く」はサンプルEntryページ（`item.webUrl`）へ遷移できる。
+   * 「Entryを開く」は模擬表示のページへ遷移できる。
    */
   guestMode?: boolean
 }
@@ -76,16 +80,16 @@ const Component = ({ item, onDeleted, onSaved, guestMode = false }: Props) => {
 
   // ページ内リンクは entry 自身の AT URI から直接パスを組み立てる（常に相対パス）。
   // PostCard の「Entryを開く」リンクと同じ方針。ゲストモードのダミーEntryは
-  // PDS上に実レコードを持たないため、実際に閲覧できるサンプルEntryページの
-  // パス（`item.webUrl`、`@/lib/timeline/guest`で用意）をそのまま使う。
+  // PDS上に実レコードを持たないため、模擬表示のページのパス
+  // （`guestEntryPath`）を使う。
   // このページは `entries/[slug].astro` と同様ログイン不要の公開ページのため、
   // `?guest`は引き継がない。
   const parsedEntryUri = parseAtUri(item.uri)
-  const entryPath = guestMode
-    ? item.webUrl
-    : parsedEntryUri
-      ? skyshareEntryPath(parsedEntryUri.repo, parsedEntryUri.rkey)
-      : undefined
+  const entryPath = parsedEntryUri
+    ? guestMode
+      ? guestEntryPath(parsedEntryUri.rkey)
+      : skyshareEntryPath(parsedEntryUri.repo, parsedEntryUri.rkey)
+    : undefined
 
   /**
    * 削除を確定し、entry を削除する。
@@ -107,7 +111,9 @@ const Component = ({ item, onDeleted, onSaved, guestMode = false }: Props) => {
     setDeleteError(null)
 
     try {
-      if (!guestMode) {
+      if (guestMode) {
+        deleteGuestEntry(item.sourceUri, deleteBskyPost === true)
+      } else {
         const res = await deleteEntry(
           deleteBskyPost === undefined
             ? { uri: item.uri }

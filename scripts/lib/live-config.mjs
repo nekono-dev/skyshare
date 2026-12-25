@@ -1,5 +1,5 @@
 /**
- * `tests/live/` と `tests/unit/scripts/liveConfig.test.ts` が使う Bluesky live テスト設定を読む。
+ * 検証用アカウントの設定を読む。`npm run test:live` と `npm run live:login` が共有する。
  * 秘密値をエラーに含めず、設定不足はテストをスキップする理由として返す。
  */
 import { existsSync, readFileSync } from "node:fs"
@@ -14,9 +14,11 @@ export const DEFAULT_SERVICE = "https://bsky.social"
 export const PUBLIC_APPVIEW = "https://public.api.bsky.app"
 
 /**
- * live テストの設定を読む。
+ * 検証用アカウントの設定を読む。
  *
- * Input: `configPath`（config/live.json）、`devVarsPath`（.dev.vars）、`env`（環境変数。既定は process.env。値があれば .dev.vars より優先）
+ * Input: `configPath`（config/live.json）、`devVarsPath`（.dev.vars）、`env`（環境変数。既定は process.env。値があればファイルより優先）
+ * - `SKYSHARE_E2E_IDENTIFIER`: ハンドル。設定すると config/live.json は無くてもよい
+ * - `SKYSHARE_E2E_APP_PASSWORD`: アプリパスワード
  * Output: 揃っているとき `{ identifier, service, appPassword }`。揃っていないとき `{ skip: "理由" }`
  * 失敗: 形式が不正なとき Error（項目名だけを示す）
  */
@@ -25,21 +27,25 @@ export const readLiveConfig = ({
   devVarsPath,
   env = process.env,
 }) => {
-  if (!existsSync(configPath)) {
+  const envIdentifier = (env.SKYSHARE_E2E_IDENTIFIER ?? "").trim()
+  const configExists = existsSync(configPath)
+  if (!configExists && envIdentifier === "") {
     return {
-      skip: "config/live.json がありません（config/live.example.json をコピーして作成する）",
+      skip: "config/live.json がありません（config/live.example.json をコピーして作成するか、環境変数 SKYSHARE_E2E_IDENTIFIER を設定する）",
     }
   }
-  let config
-  try {
-    config = JSON.parse(readFileSync(configPath, "utf8"))
-  } catch {
-    throw new Error("config/live.json を JSON として読めません")
+  let config = {}
+  if (configExists) {
+    try {
+      config = JSON.parse(readFileSync(configPath, "utf8"))
+    } catch {
+      throw new Error("config/live.json を JSON として読めません")
+    }
   }
-  if (
-    typeof config.identifier !== "string" ||
-    config.identifier.trim() === ""
-  ) {
+  const identifier =
+    envIdentifier ||
+    (typeof config.identifier === "string" ? config.identifier.trim() : "")
+  if (identifier === "") {
     throw new Error(
       "config/live.json に identifier（検証用アカウントのハンドル）がありません",
     )
@@ -52,10 +58,12 @@ export const readLiveConfig = ({
   ])
   const appPassword = (merged.SKYSHARE_E2E_APP_PASSWORD ?? "").trim()
   if (appPassword === "") {
-    return { skip: ".dev.vars に SKYSHARE_E2E_APP_PASSWORD がありません" }
+    return {
+      skip: "環境変数にも .dev.vars にも SKYSHARE_E2E_APP_PASSWORD がありません",
+    }
   }
   return {
-    identifier: config.identifier.trim(),
+    identifier,
     service: (config.service ?? DEFAULT_SERVICE).replace(/\/+$/, ""),
     appPassword,
   }

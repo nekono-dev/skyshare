@@ -5,8 +5,6 @@
  */
 export const post = {
     "post.guestUnavailable": "ゲスト表示のため利用できません",
-    "post.guestNotice":
-        "これはログイン不要のゲスト表示です。Blueskyへの投稿はスキップされますが、投稿ボタンを押すとポップアップ・共有シートやX・タイッツー・Mastodon・Misskeyへの投稿ボタンはお試しいただけます。",
     "post.launcher.new": "新規投稿",
 
     "post.card.openBluesky": "Bluesky で開く",
@@ -42,8 +40,6 @@ export const post = {
     "post.timeline.initializing": "初期化中...",
     "post.timeline.paginationAria": "投稿一覧のページ送り",
     "post.timeline.infiniteAria": "投稿一覧の自動読み込み",
-    "post.timeline.guestNotice":
-        "これはゲスト表示です。Blueskyへの投稿以外の動作を確認できます。Entryの削除は画面上の模擬動作で、実際のデータには影響しません。",
 
     "post.search.listTitle": "投稿一覧",
     "post.search.open": "検索",
@@ -125,7 +121,7 @@ export const post = {
     "post.composer.draftsTab": "下書き",
     "post.composer.schedulesTab": "予約",
     "post.composer.guestSubmitNotice":
-        "ゲスト表示のためBlueskyへの投稿はスキップされます",
+        "お試しの投稿です。Blueskyには投稿されません",
     "post.composer.submitAll": "すべて投稿",
     "post.composer.submit": "投稿",
     "post.composer.popupInstead": "{share}の代わりにポップアップ{popup}を開く",
@@ -143,8 +139,7 @@ export const post = {
     "post.submit.failed": "投稿に失敗しました。",
 
     "post.share.resultSuccess": "Blueskyへの投稿に成功しました",
-    "post.share.resultGuest":
-        "ゲスト表示のためBlueskyへの投稿はスキップしました",
+    "post.share.resultGuest": "お試しの投稿を一覧に加えました",
     "post.share.service.taittsuu": "タイッツー",
     "post.share.service.mastodon": "Mastodon",
     "post.share.service.misskey": "Misskey",

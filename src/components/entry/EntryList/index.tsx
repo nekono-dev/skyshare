@@ -16,10 +16,9 @@ import { useInfiniteScrollController } from "@/components/common/list/ComponentL
 import InfiniteScrollSentinel from "@/components/common/list/InfiniteScrollSentinel"
 import EntryCard from "@/components/entry/EntryList/EntryCard"
 import { isSessionKnownUnauthenticated } from "@/lib/session/activeAccountSession"
-import { getGuestDummyData } from "@/lib/timeline/guest"
+import { getGuestEntries } from "@/lib/guest"
 import type { TimelineSkyshareEntry } from "@/lib/timeline/posts"
 import { isGuestModeRequested } from "@/lib/guestMode"
-import ui from "@/styles/ui.module.css"
 import styles from "./index.module.css"
 
 /**
@@ -64,7 +63,7 @@ const Component = () => {
         // 401確定済みの`getSkyshareEntries`をわざわざ叩き直さずゲスト表示へ直行する。
         if (isGuestModeRequested() && isSessionKnownUnauthenticated()) {
           setGuestMode(true)
-          return { items: getGuestDummyData(translatorRef.current).entries }
+          return { items: getGuestEntries(translatorRef.current) }
         }
 
         const params = cursor ? { limit, cursor } : { limit }
@@ -80,7 +79,7 @@ const Component = () => {
         if (res.status === 401) {
           if (isGuestModeRequested()) {
             setGuestMode(true)
-            return { items: getGuestDummyData(translatorRef.current).entries }
+            return { items: getGuestEntries(translatorRef.current) }
           }
           if (typeof window !== "undefined") {
             window.location.href = "/login/"
@@ -130,13 +129,6 @@ const Component = () => {
 
   return (
     <section>
-      {guestMode && (
-        <p
-          className={`${ui["base-card"]} ${ui["base-padding"]} ${styles["guest-notice"]}`}
-        >
-          {t("entry.list.guestNotice")}
-        </p>
-      )}
       {loading || error || empty ? (
         <p className={error ? styles["error-state"] : styles["empty-state"]}>
           {message}

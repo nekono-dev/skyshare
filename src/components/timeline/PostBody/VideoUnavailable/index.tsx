@@ -1,7 +1,7 @@
 /** Skyshare で再生できない動画を示し、元投稿へのリンクを提供する。 */
 import { useT } from "@/components/i18n/useTranslation"
 import type { SourceVideo } from "@/lib/entry/entry"
-import { videoAspectOf } from "@/components/timeline/PostBody/VideoThumbnail"
+import { videoAspectOf } from "@/components/timeline/PostBody/videoAspect"
 import styles from "./index.module.css"
 
 const VideoUnavailable = ({
