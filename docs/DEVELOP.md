@@ -121,7 +121,7 @@ Git 管理外のファイル（`node_modules`・`src/client/`・`wrangler.jsonc`
 - アンケートの質問・選択肢・文言・期間は、コードに持たず、GitHub Environments の `production`・`develop` ごとの変数 `SURVEY_CONFIG`（JSON 文字列）で渡す。構造と検証の規則は `src/lib/survey/definition.ts`。
 - `npm run survey:render` が `SURVEY_CONFIG` を検証して `public/surveys/index.json` を作る。未設定なら作らず、以前の生成物を消す。
 - ビルドは、設定があるとき `PUBLIC_SURVEY_CONFIG_PRESENT` を `"true"` にして埋め込む（`astro.config.mjs`）。偽のときは設定を取得しない。
-- `release/**`・`develop`・`dev/**` のビルドには、それぞれ対象の GitHub Environment の `SURVEY_CONFIG` を渡す（検証と E2E のジョブには渡さない）。
+- `release/**`・`develop`・`dev/**`・`fix/**` のビルドには、それぞれ対象の GitHub Environment の `SURVEY_CONFIG` を渡す（検証と E2E のジョブには渡さない）。
 - 手元で試す: `SURVEY_CONFIG="$(cat my-survey.json)" npm run dev`。設定なしで確認するときは `rm -rf public/surveys && npm run dev`。
 
 ## 4. 品質
@@ -241,20 +241,22 @@ gh variable list -R <owner>/<repo> # 登録できたか確認する
 
 ### 5.1 ブランチと配備
 
-| ブランチ     | 配備先の Worker                         | ドメイン                   | 用途                                   |
-| ------------ | --------------------------------------- | -------------------------- | -------------------------------------- |
-| `release/**` | `skyshare`（本番）                      | `<SITE_HOST>`              | 本番。ブランチ別のプレビューは作らない |
-| `develop`    | `skyshare-develop`                      | `develop.<SITE_HOST>`      | Cron を含む確認用の環境                |
-| `dev/**`     | `skyshare-develop` の Preview（`XXXX`） | `XXXX.develop.<SITE_HOST>` | ブランチごとの確認（Cron は動かない）  |
-| `main`       | 配備しない                              | —                          | 公開の基準。直接の作業をしない         |
+| ブランチ     | 配備先の Worker                             | ドメイン                       | 用途                                       |
+| ------------ | ------------------------------------------- | ------------------------------ | ------------------------------------------ |
+| `release/**` | `skyshare`（本番）                          | `<SITE_HOST>`                  | 本番。ブランチ別のプレビューは作らない     |
+| `develop`    | `skyshare-develop`                          | `develop.<SITE_HOST>`          | Cron を含む確認用の環境                    |
+| `dev/**`     | `skyshare-develop` の Preview（`XXXX`）     | `XXXX.develop.<SITE_HOST>`     | ブランチごとの確認（Cron は動かない）      |
+| `fix/**`     | `skyshare-develop` の Preview（`fix-XXXX`） | `fix-XXXX.develop.<SITE_HOST>` | `main` 向けの修正の確認（Cron は動かない） |
+| `main`       | 配備しない                                  | —                              | 公開の基準。直接の作業をしない             |
 
 - `develop` への push で `.github/workflows/deploy.yaml` が起動し、テスト・型検査・E2E を通った場合だけ配備する。`release/**` は push では配備しない。本番へは、Actions → deploy → Run workflow で「Use workflow from」に `release/**` のブランチを選び、`dry_run` を外して手動で実行する。手動実行は既定で `dry_run`（ビルドと `wrangler deploy --dry-run` のみ）になる。
 - `release/**` の配備は `production`、`develop` ブランチの配備は `develop` の環境の設定を使う。
 - `publish`・`unpublish` は可視フラグを切り替えた後に画面へ反映するため、再配備を起動する。手動起動は `gh workflow run deploy.yaml --ref <ブランチ> -f dry_run=false`。本番は最新の `release/**` ブランチ、develop は `develop` を指定する。CLI は配備の完了を確認しないため、運用者が完了を確認する。
 - CLI から再配備を起動するための専用トークン `SURVEY_DEPLOY_TOKEN`（権限・保存・優先順位）は [survey-operation.md](./survey-operation.md) の「5. 再配備トークン」に従う。
 
-- `dev/**` への push で `.github/workflows/preview.yaml` が develop 用の Worker の Preview を作る（`wrangler preview`。ブランチ名は 54 文字以内で、XXXX は 50 文字以内。develop が一度配備済みであること）。同じブランチへ再 push しても URL は変わらない。
-- `dev/**` のプレビューは `develop` の環境の設定を使う。
+- `dev/**`・`fix/**` への push で `.github/workflows/preview.yaml` が develop 用の Worker の Preview を作る（`wrangler preview`。Preview 名は 50 文字以内。develop が一度配備済みであること）。同じブランチへ再 push しても URL は変わらない。
+- `dev/**`・`fix/**` のプレビューは `develop` の環境の設定を使う。`develop` の環境の配備ブランチに両方を許可しておく（無いとジョブが拒否される）。
+- `fix/XXXX` と `dev/fix-XXXX` は同じ Preview 名になるため、同時に使わない。
 - ブランチと配備先の Worker・ドメインの対応は、`deploy.yaml` の `resolve` ジョブ（ブランチ名の規則）と `scripts/config/render-deploy-config.mjs`（Worker 名・ドメイン）にある（5.3）。変えるときは両方を直す。
 - `release/**` はすべて同じ本番の Worker・D1・R2 に配備するため、配備は直列化している。古いリリースのブランチを選んだ手動実行で本番を巻き戻さないよう、新しい名前でリリースを切る。本番へのリリースは明示的な依頼に基づいて行う。
 - `wrangler preview` では Cron が動かない。予約の自動投稿は develop 環境（`https://develop.<SITE_HOST>`）で確認する。D1・R2 は本番と別なので、本番の予約には触れない。
@@ -276,7 +278,7 @@ gh variable list -R <owner>/<repo> # 登録できたか確認する
 - 作業ブランチの作成・取り込みの手順と、ブランチの種類ごとの規則（直接変更の可否・親・PR）は [branch-rule_ja.md](./branch-rule_ja.md) にある。
 - 配備先は `deploy.yaml` の `resolve` ジョブが決める（`release/**` → `production`、`develop` → `develop`）。Worker 名と独自ドメインは `scripts/config/render-deploy-config.mjs` が `<SITE_HOST>`（GitHub の Variables）から作るため、リポジトリに運用者のドメインを書かない。
 - Preview は develop の Worker に作られ、URL は `https://<名前>.develop.<SITE_HOST>` になる（`preview.yaml`）。
-- 作業ブランチは `dev/<小文字英数字とハイフン>`（54 文字以内）。`dev/**` への push でプレビューが作られる。ブランチ名の規則を変えるときは `preview.yaml` の判定を直す。
+- 作業ブランチは `dev/<小文字英数字とハイフン>`（54 文字以内）、`main` 向けの修正は `fix/<小文字英数字とハイフン>`（50 文字以内）。`dev/**`・`fix/**` への push でプレビューが作られる。ブランチ名の規則を変えるときは `preview.yaml` の判定を直す。
 
 ### 5.4 main への取り込み前のアンケート除去
 

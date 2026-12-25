@@ -125,7 +125,7 @@ describe("preview workflow survey environment", () => {
     const previewJob = job(code, "preview")
 
     it("keeps the existing preview trigger, concurrency and workflow permissions", () => {
-        expect(code).toContain('branches: ["dev/**"]')
+        expect(code).toContain('branches: ["dev/**", "fix/**"]')
         expect(code).toContain("group: preview-${{ github.ref }}")
         expect(code).toContain("cancel-in-progress: true")
         expect(code).toContain("permissions:\n  contents: read")

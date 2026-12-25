@@ -1,9 +1,10 @@
-# dev/** ブランチへの push で、Cloudflare Workers の Preview を作成・更新する（本番・develop のデプロイ済みバージョンは変えない）。
+# dev/**・fix/** ブランチへの push で、Cloudflare Workers の Preview を作成・更新する（本番・develop のデプロイ済みバージョンは変えない）。
 #
 # - Preview は develop の Worker（skyshare-develop）に作る
 # - ブランチ名から決めた Preview 名を付けるため、同じブランチに再 push しても
 #   プレビューURL（https://<名前>.develop.<SITE_HOST>）は変わらず、中身だけ最新になる
-# - ブランチ名はdev/XXXX（XXXX は小文字英数字とハイフン）で 54 文字以内のものだけを対象とし、Preview 名には XXXX を使う
+# - ブランチ名は dev/XXXX・fix/XXXX（XXXX は小文字英数字とハイフン）で、Preview 名が 50 文字以内のものだけを対象とする
+#   Preview 名は、dev/XXXX では XXXX、fix/XXXX では fix-XXXX（同名の dev/XXXX のプレビューを上書きしないため）
 # - URL は develop の独自ドメイン（生成する wrangler.jsonc の previews_enabled）で配信される。ジョブの Summary に出力する
 #
 # 必要な Secrets / Variables は deploy.yaml と共通（docs/DEVELOP.md の「CI/CD（GitHub Actions）」を参照）。
@@ -14,7 +15,7 @@ name: preview
 
 on:
   push:
-    branches: ["dev/**"]
+    branches: ["dev/**", "fix/**"]
 
 # 同じブランチでは最新の push だけ反映するため、古い実行を中断する。
 concurrency:
@@ -67,17 +68,18 @@ jobs:
           cache: npm
       - run: npm ci
 
-      # ブランチ名から Preview 名を作る（先頭の dev/ を除き、"/" を "-" にする）。ブランチ名の規則（dev/XXXX・54 文字以内）に合わなければスキップする
+      # ブランチ名から Preview 名を作る（先頭の dev/ を除き、"/" を "-" にする。fix/XXXX は fix-XXXX になる）。ブランチ名の規則（dev/XXXX・fix/XXXX、Preview 名は 50 文字以内）に合わなければスキップする
       - name: Resolve preview alias
         id: alias
         env:
           BRANCH_NAME: ${{ github.ref_name }}
         run: |
-          if printf '%s' "$BRANCH_NAME" | grep -Eq '^dev/[a-z0-9]+(-[a-z0-9]+)*$' && [ "${#BRANCH_NAME}" -le 54 ]; then
+          name="${BRANCH_NAME#dev/}"
+          alias="${name//\//-}"
+          if printf '%s' "$BRANCH_NAME" | grep -Eq '^(dev|fix)/[a-z0-9]+(-[a-z0-9]+)*$' && [ "${#alias}" -le 50 ]; then
             echo "valid=true" >> "$GITHUB_OUTPUT"
-            name="${BRANCH_NAME#dev/}"
-            echo "alias=${name//\//-}" >> "$GITHUB_OUTPUT"
-            echo "Preview 名: ${name//\//-}"
+            echo "alias=$alias" >> "$GITHUB_OUTPUT"
+            echo "Preview 名: $alias"
           else
             echo "valid=false" >> "$GITHUB_OUTPUT"
             echo "::warning::ブランチ名 '$BRANCH_NAME' は命名規則に合わないため、プレビューをスキップします"

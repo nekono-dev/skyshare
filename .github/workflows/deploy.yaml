@@ -4,7 +4,7 @@
 # 配備先とブランチの対応（下の resolve ジョブが正本）:
 # - production: release/**（手動実行のみ）→ 本番の Worker（skyshare、SITE_HOST のドメイン）
 # - develop: develop → develop 用の別の Worker（skyshare-develop、develop.<SITE_HOST>）。Cron が動く確認用の環境で、
-#   D1・R2 も develop 専用。dev/* のプレビュー（preview.yaml）はこの Worker に作られる
+#   D1・R2 も develop 専用。dev/*・fix/* のプレビュー（preview.yaml）はこの Worker に作られる
 #
 # 配備先と同じ名前の GitHub Environment の SURVEY_CONFIG を使い、共有設定が残っていれば環境なしの門番で配備を止める。
 # verify・e2e と門番のすべてが成功した場合だけ配備する。verify は unit・component・route・render と型検査を実行し、E2E は e2e ジョブで実行する。
