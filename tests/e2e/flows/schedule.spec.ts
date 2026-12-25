@@ -19,6 +19,9 @@ test.describe("schedule flow", () => {
         page,
     }) => {
         await loginWithAppPassword(page)
+        // The server keeps the authorization from an interrupted attempt, so reset it to retry from the start.
+        const reset = await page.request.delete("/v2/schedules/credential/")
+        expect(reset.ok()).toBe(true)
         const before = (await fakeRequestPaths()).length
 
         // The fake Bluesky skips the OAuth consent screen and redirects back to enable scheduling.
