@@ -2,7 +2,7 @@
  * 設定画面で予約投稿の認可状態と有効・無効を操作する。
  *
  * - 資格情報はサーバー側で管理し、実行中の予約がある場合は削除 API の拒否を表示して有効状態を保つ。
- * - 取得前・失敗時やゲスト表示中は操作できない。
+ * - 取得前・失敗時やゲスト表示中は操作できない。その間も、最後に分かっている登録状態（ヒント cookie）で ON/OFF を表示する。
  * - 登録状態の取得が 401 なら、セッションの期限切れとしてログインページへ移す（アカウント一覧の API は期限切れを検知しないため）。
  */
 import { useEffect, useState } from "react"
@@ -21,6 +21,7 @@ import ui from "@/styles/ui.module.css"
 import { isGuestModeRequested } from "@/lib/guestMode"
 import { useT } from "@/components/i18n/useTranslation"
 import { deferMessage, type DeferredMessage } from "@/lib/i18n/translate"
+import { readScheduleHint } from "@/lib/schedule/availabilityHint"
 import { scheduleErrorKey } from "@/lib/schedule/scheduleErrorKey"
 import {
   notifyScheduleCredentialChange,
@@ -35,6 +36,13 @@ export const Component = () => {
   useEffect(() => {
     if (unauthorized) window.location.href = "/login/"
   }, [unauthorized])
+  // 登録状態の取得前・失敗時に表示する値。サーバー描画と食い違わないよう初期値は固定し、
+  // ヒント cookie はマウント後に読む
+  const [hintRegistered, setHintRegistered] = useState(false)
+  useEffect(() => {
+    if (guestMode || registered !== null) return
+    setHintRegistered(readScheduleHint(document.cookie)?.registered ?? false)
+  }, [guestMode, registered])
   const [credentialOpen, setCredentialOpen] = useState(false)
   const [disableCount, setDisableCount] = useState<{
     pending: number
@@ -153,7 +161,7 @@ export const Component = () => {
                 />
               ),
             }),
-            checked: registered === true,
+            checked: !guestMode && (registered ?? hintRegistered),
             disabled: guestMode || registered === null || busy,
             onCheckedChange: next => {
               if (next) {

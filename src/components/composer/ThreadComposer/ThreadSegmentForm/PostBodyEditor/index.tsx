@@ -14,6 +14,8 @@ import {
 import type { CounterSpec } from "@/components/common/input/CountedTextInput"
 import {
   extractPlainText,
+  getPlainTextSelection,
+  measureIndexPixelPosition,
   resolveAnchorAwareDeleteText,
 } from "../../rules/contentEditableModel"
 import {
@@ -92,6 +94,25 @@ const computeCounterCellWidthCh = (spec: CounterSpec): number => {
 }
 
 /**
+ * カーソルが本文欄の表示範囲から外れていれば、見える位置まで最小限だけ欄内をスクロールする。
+ * 改行はブラウザの既定の動作を止めて自前で挿入しており、自動ではカーソルへ追従しないため。
+ *
+ * Input:
+ * - `root`: 本文欄の要素。フォーカスが無ければ何もしない
+ */
+const scrollCaretIntoView = (root: HTMLElement): void => {
+  if (document.activeElement !== root) return
+  const selection = getPlainTextSelection(root)
+  if (!selection) return
+  const caret = measureIndexPixelPosition(root, selection.end)
+  if (!caret) return
+  const caretBottom = caret.top + caret.height
+  if (caret.top < 0) root.scrollTop += caret.top
+  else if (caretBottom > root.clientHeight)
+    root.scrollTop += caretBottom - root.clientHeight
+}
+
+/**
  * 投稿本文欄本体を描画する。
  *
  * Input:
@@ -165,6 +186,9 @@ const Component: React.FC<Props> = ({
       lineHeightPx,
       verticalExtraPx,
     )
+    // 縮小も検知できるよう高さを一旦リセットする。この間に欄内のスクロール位置が
+    // 先頭へ戻るため、控えておいて高さの確定後に戻す
+    const previousScrollTop = root.scrollTop
     root.style.height = "auto"
     const { heightPx, overflowY } = clampAutoGrowHeightPx(
       root.scrollHeight,
@@ -173,6 +197,8 @@ const Component: React.FC<Props> = ({
     )
     root.style.height = `${heightPx}px`
     root.style.overflowY = overflowY
+    root.scrollTop = previousScrollTop
+    scrollCaretIntoView(root)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, autoGrow, rows, maxRows])
 

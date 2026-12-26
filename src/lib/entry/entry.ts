@@ -154,6 +154,8 @@ const toSourceImages = (
  *
  * 処理の趣旨:
  * - `app.bsky.embed.images`（1〜4枚）と `app.bsky.embed.gallery`（5枚以上）を同一形式に正規化する。
+ * - `app.bsky.embed.recordWithMedia`（引用に画像などを添えた投稿）は、添えた `media` から抽出する。
+ *   引用元の投稿の画像は含めない。
  * - gallery の items のうち未知の `$type`（将来追加されるメディア種別）は除外する。
  * - 未対応の `$type` は空配列を返す。
  *
@@ -188,6 +190,11 @@ export const extractEmbedImages = (
                 repoDid,
             )
         }
+        case "app.bsky.embed.recordWithMedia":
+            return extractEmbedImages(
+                (embed as { media?: AppBskyFeedPost.Main["embed"] }).media,
+                repoDid,
+            )
         default:
             return []
     }
