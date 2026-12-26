@@ -69,6 +69,7 @@ jobs:
       - run: npm ci
 
       # ブランチ名から Preview 名を作る（先頭の dev/ を除き、"/" を "-" にする。fix/XXXX は fix-XXXX になる）。ブランチ名の規則（dev/XXXX・fix/XXXX、Preview 名は 50 文字以内）に合わなければスキップする
+      # 規則を変えるときは、PR の本文の検査（scripts/git/check-pr-preview-url.mjs）も揃える
       - name: Resolve preview alias
         id: alias
         env:

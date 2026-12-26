@@ -92,7 +92,7 @@ const Component = ({ request, keepOpenOnSelect = false, onClose }: Props) => {
     )
     const url = buildIntentUrl(target, text, { instanceDomain })
     if (url) {
-      openIntentPopup(url)
+      void openIntentPopup(url)
     }
     if (!keepOpenOnSelect) {
       onClose()

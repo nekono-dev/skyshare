@@ -3,7 +3,10 @@
  *
  * - 投稿 API などの非同期処理の後に URL が確定する場合は、ユーザー操作の直後に繋ぎページ（`/jump/`）を
  *   `preOpenPopupWindow` で先に開き、URL の確定後にそこへ遷移させる。
+ * - iOS の PWA では繋ぎページを使わず、URL の確定後に Safari 本体で直接開く。Safari に渡した画面は
+ *   PWA から遷移させられず、投稿の途中で Safari に切り替わると投稿処理が止まる恐れもあるため。
  */
+import { openInSafari, shouldOpenInSafari } from "@/lib/platform/iosPwaBrowser"
 
 /**
  * ユーザー操作に応じて、繋ぎページ（`/jump/`）を表示するポップアップウィンドウを
@@ -24,10 +27,13 @@
  *   ことを示す簡易な待機画面（`src/pages/jump.astro`）を開く。
  *
  * Output:
- * - 開いたポップアップウィンドウ（ブロックされた場合は`null`）
+ * - 開いたポップアップウィンドウ（ブロックされた場合と、繋ぎページを使わない iOS の PWA では`null`）
  */
 export const preOpenPopupWindow = (): Window | null => {
     if (typeof window === "undefined") {
+        return null
+    }
+    if (shouldOpenInSafari()) {
         return null
     }
 
@@ -62,6 +68,7 @@ export const preOpenPopupWindow = (): Window | null => {
  *
  * Output:
  * - ウィンドウオープン（または遷移）に成功したら `true`
+ *   （iOS の PWA では Safari へ切り替わったかを待って判断するため `Promise` で返す）
  *
  * 例:
  * - 入力: "https://x.com/intent/post?text=hello"
@@ -70,9 +77,12 @@ export const preOpenPopupWindow = (): Window | null => {
 export const openIntentPopup = (
     url: string,
     preOpenedWindow?: Window | null,
-): boolean => {
+): boolean | Promise<boolean> => {
     if (typeof window === "undefined") {
         return false
+    }
+    if (shouldOpenInSafari()) {
+        return openInSafari(url)
     }
 
     try {

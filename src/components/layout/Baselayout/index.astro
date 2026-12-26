@@ -96,6 +96,11 @@ const bodyClass = hasNav ? `${ui.root} ${ui["with-nav"]}` : ui.root
             void activateWebFont()
         </script>
         <script>
+            // iOS の PWA では、別ウィンドウで開くリンクを Safari 本体で開く。
+            import { installSafariLinks } from "@/lib/platform/iosPwaBrowser"
+            installSafariLinks()
+        </script>
+        <script>
             /**
              * Entry一覧/ホーム/設定/アカウント切り替えをFooterNavの表示順で横一列
              * （Entry一覧=左, ホーム, 設定, アカウント切り替え=右）とみなし、

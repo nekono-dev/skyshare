@@ -256,6 +256,7 @@ gh variable list -R <owner>/<repo> # 登録できたか確認する
 
 - `dev/**`・`fix/**` への push で `.github/workflows/preview.yaml` が develop 用の Worker の Preview を作る（`wrangler preview`。Preview 名は 50 文字以内。develop が一度配備済みであること）。同じブランチへ再 push しても URL は変わらない。
 - `dev/**`・`fix/**` のプレビューは `develop` の環境の設定を使う。`develop` の環境の配備ブランチに両方を許可しておく（無いとジョブが拒否される）。
+- `dev/**`・`fix/**` の PR は、本文にそのブランチのプレビュー URL を書く。無いと `.github/workflows/pr-preview-url.yaml` が失敗し、書くべき URL を表示する。本文を直すと自動で再検査する（コマンドなら `gh api -X PATCH repos/<owner>/<repo>/pulls/<番号> -F body=@<ファイル>`。`gh pr edit` は gh の版によって失敗する）。
 - `fix/XXXX` と `dev/fix-XXXX` は同じ Preview 名になるため、同時に使わない。
 - ブランチと配備先の Worker・ドメインの対応は、`deploy.yaml` の `resolve` ジョブ（ブランチ名の規則）と `scripts/config/render-deploy-config.mjs`（Worker 名・ドメイン）にある（5.3）。変えるときは両方を直す。
 - `release/**` はすべて同じ本番の Worker・D1・R2 に配備するため、配備は直列化している。古いリリースのブランチを選んだ手動実行で本番を巻き戻さないよう、新しい名前でリリースを切る。本番へのリリースは明示的な依頼に基づいて行う。
@@ -278,7 +279,7 @@ gh variable list -R <owner>/<repo> # 登録できたか確認する
 - 作業ブランチの作成・取り込みの手順と、ブランチの種類ごとの規則（直接変更の可否・親・PR）は [branch-rule_ja.md](./branch-rule_ja.md) にある。
 - 配備先は `deploy.yaml` の `resolve` ジョブが決める（`release/**` → `production`、`develop` → `develop`）。Worker 名と独自ドメインは `scripts/config/render-deploy-config.mjs` が `<SITE_HOST>`（GitHub の Variables）から作るため、リポジトリに運用者のドメインを書かない。
 - Preview は develop の Worker に作られ、URL は `https://<名前>.develop.<SITE_HOST>` になる（`preview.yaml`）。
-- 作業ブランチは `dev/<小文字英数字とハイフン>`（54 文字以内）、`main` 向けの修正は `fix/<小文字英数字とハイフン>`（50 文字以内）。`dev/**`・`fix/**` への push でプレビューが作られる。ブランチ名の規則を変えるときは `preview.yaml` の判定を直す。
+- 作業ブランチは `dev/<小文字英数字とハイフン>`（54 文字以内）、`main` 向けの修正は `fix/<小文字英数字とハイフン>`（50 文字以内）。`dev/**`・`fix/**` への push でプレビューが作られる。ブランチ名の規則を変えるときは `preview.yaml` の判定と `scripts/git/check-pr-preview-url.mjs` を直す。
 
 ### 5.4 main への取り込み前のアンケート除去
 

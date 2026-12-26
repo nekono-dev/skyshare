@@ -23,7 +23,10 @@ import { toShareFile } from "@/lib/share/webShareData"
  */
 export type ShareBrowserApi = {
     /** `components/share/IntentShareDialog/openIntentPopup` の `openIntentPopup` と同じ形 */
-    openIntentPopup: (url: string, preOpenedWindow?: Window | null) => boolean
+    openIntentPopup: (
+        url: string,
+        preOpenedWindow?: Window | null,
+    ) => boolean | Promise<boolean>
     /** `components/share/IntentShareDialog/webShare` の `canShareWithWebApi` と同じ形 */
     canShareWithWebApi: (shareData?: ShareData) => boolean
     /** `components/share/IntentShareDialog/webShare` の `shareWithWebApi` と同じ形 */
@@ -247,7 +250,7 @@ export const runShareDispatch = async (
             { instanceDomain },
         )
         const opened = autoPopupUrl
-            ? browser.openIntentPopup(autoPopupUrl, popupWindow)
+            ? await browser.openIntentPopup(autoPopupUrl, popupWindow)
             : false
 
         if (opened) {
@@ -336,7 +339,9 @@ export const runShareDispatch = async (
 
     // URL が組み立てられなければ開かない（X は必ず URL になる）
     const xIntentUrl = buildIntentUrl("x", buildTextFor("x"))
-    const opened = xIntentUrl ? browser.openIntentPopup(xIntentUrl) : false
+    const opened = xIntentUrl
+        ? await browser.openIntentPopup(xIntentUrl)
+        : false
     if (opened) {
         return {
             status: tr =>
