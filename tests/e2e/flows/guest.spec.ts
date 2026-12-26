@@ -67,6 +67,48 @@ const openList = (page: Page, href: "/" | "/entries/") =>
     page.locator(`[data-nav] a[href="${href}?guest=1"]:visible`).click()
 
 test.describe("guest demo", () => {
+    test("hands new windows to Safari in the iOS home screen app", async ({
+        page,
+    }) => {
+        await page.addInitScript(() => {
+            Object.defineProperty(navigator, "standalone", { value: true })
+            Object.defineProperty(navigator, "maxTouchPoints", { value: 5 })
+        })
+        const handedOver: string[] = []
+        page.on("request", request => {
+            if (request.url().startsWith("x-safari-"))
+                handedOver.push(request.url())
+        })
+        const popups: string[] = []
+        page.on("popup", popup => popups.push(popup.url()))
+
+        await openComposer(page, "PWA からの投稿")
+        const button = page.getByTestId("composer-submit")
+        await expect(button).toBeEnabled({ timeout: 15_000 })
+        await button.click()
+
+        // Safari へ切り替わらなければ、投稿先を選ぶダイアログから開き直せる
+        await expect(
+            page.getByRole("button", { name: "X に投稿", exact: true }),
+        ).toBeVisible({ timeout: 10_000 })
+        expect(handedOver[0]).toMatch(
+            /^x-safari-https:\/\/x\.com\/intent\/tweet\?text=/,
+        )
+
+        // 別ウィンドウのリンク（entry など）も、共通レイアウトの処理で Safari に渡る
+        await page.evaluate(() => {
+            const link = document.createElement("a")
+            link.href = "/entries/sample/"
+            link.target = "_blank"
+            document.body.append(link)
+            link.click()
+        })
+        await expect
+            .poll(() => handedOver.at(-1))
+            .toMatch(/^x-safari-https:\/\/localhost:\d+\/entries\/sample\/$/)
+        expect(popups).toEqual([])
+    })
+
     test("goes from the login page to the demo and back to login", async ({
         page,
     }) => {

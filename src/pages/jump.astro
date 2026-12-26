@@ -5,6 +5,7 @@
  * - PostForm が投稿 API の await 前（ユーザー操作と同期のコールスタック内）にこのページを開いておき
  *   （`preOpenPopupWindow`）、投稿完了後に呼び出し元が `location.href` で intent URL へ遷移させる。
  *   遷移先はこのページでは分からない（`src/components/share/IntentShareDialog/openIntentPopup.ts`）。
+ * - iOS の PWA ではこのページを使わず、投稿の完了後に intent URL を Safari 本体で直接開く。
  * - about:blank のまま数秒待たせると利用者が不安になるため待機画面を出す。スピナーは共通の `Loading` を使う。
  */
 export const prerender = true

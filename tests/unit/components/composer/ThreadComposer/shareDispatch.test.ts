@@ -50,6 +50,27 @@ describe("runShareDispatch destination dispatch", () => {
         expect(result.forcedAutoPopupTarget).toBeNull()
     })
 
+    it.each([
+        [true, false, null],
+        [false, true, "ask"],
+    ] as const)(
+        "waits for an asynchronous open result (%s)",
+        async (opened, openShareDialog, forcedAutoPopupTarget) => {
+            const result = await runShareDispatch(
+                baseParams({
+                    autoPopupTarget: "x",
+                    browser: {
+                        ...unusedBrowser,
+                        openIntentPopup: async () => opened,
+                    },
+                }),
+            )
+
+            expect(result.openShareDialog).toBe(openShareDialog)
+            expect(result.forcedAutoPopupTarget).toBe(forcedAutoPopupTarget)
+        },
+    )
+
     it("closes the received post window when asking for a destination", async () => {
         const close = vi.fn()
         await runShareDispatch(
