@@ -40,6 +40,12 @@
     position: sticky;
     top: 0;
     align-self: start;
+    /* 一覧を送ると、サイドバーが投稿とページ移動の唯一の手段になる。画面が低くて収まらないときも
+       すべての項目に届くよう、中だけを送れるようにする。 */
+    max-height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
     background: transparent;
   }
 
@@ -85,11 +91,15 @@
   .item {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-3);
     justify-content: flex-start;
     text-align: left;
-    padding: var(--space-2) var(--space-3);
+    min-height: 48px;
+    box-sizing: border-box;
+    padding: var(--space-2) var(--space-4);
     border-radius: var(--radius-pill);
+    font-weight: 600;
+    transition: background-color 0.15s ease;
   }
 
   .item:hover,
@@ -97,10 +107,16 @@
     background: var(--color-gray-hover);
   }
 
-  /* フルサイドバーのみ: 現在開いているページはラベル文字色をbluesky色にする
-     (背景は変更しない。アイコン自体の色切り替えは640px以上の共通ルールを継承)。 */
-  .item[aria-current="page"] {
-    color: var(--color-accent-text);
+  /* フルサイドバーのみ: 現在開いているページは、淡い青の面と青い文字で示す
+     (アイコン自体の色切り替えは640px以上の共通ルールを継承)。 */
+  .item[aria-current="page"],
+  .item[aria-current="page"]:hover {
+    background: var(--surface-muted);
+    color: var(--color-info-soft-text);
+  }
+
+  .item[data-nav-key="accounts"] {
+    padding-inline: var(--space-2);
   }
 
   /* ミニサイドバー段階の丸ボタンchrome(固定40pxサイズ/円形border/背景)を打ち消し、
@@ -132,16 +148,6 @@
   .item-label {
     display: block;
   }
-
-  /* /accounts: アバターは他の項目と同じく左揃え(.item の共通レイアウトをそのまま使う)。
-     ラベルは常時表示せず、hover/focus時にのみ「アカウントの切り替え」を表示する。 */
-  .item[data-nav-key="accounts"] .item-label {
-    display: none;
-  }
-
-  .item[data-nav-key="accounts"]:focus .item-label {
-    display: block;
-  }
 }
 
 /* 表示を切り替える :hover はホバーできる端末に限る(上のクロスフェードの注記を参照)。 */
@@ -152,11 +158,5 @@
 
   .item:hover [data-nav-icon="muted"] {
     opacity: 0;
-  }
-}
-
-@media (min-width: 848px) and (hover: hover) {
-  .item[data-nav-key="accounts"]:hover .item-label {
-    display: block;
   }
 }
