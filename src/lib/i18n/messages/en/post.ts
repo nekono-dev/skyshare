@@ -33,7 +33,7 @@ export const post = {
     "post.threadExpand_one": "Expand thread ({count} reply)",
     "post.threadExpand_other": "Expand thread ({count} replies)",
     "post.threadCollapse": "Collapse",
-    "post.suggest.trending": "Trending",
+    "post.suggest.search": "From posts",
 
     "post.timeline.loadFailed": "Failed to load posts.",
     "post.timeline.initializing": "Initializing...",

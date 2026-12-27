@@ -59,8 +59,7 @@ export type UseThreadSubmitParams = {
  * 投稿確定後、本文中のハッシュタグをローカル履歴（`hashtagHistorySettings.ts`）へ記録する。
  *
  * 処理の趣旨:
- * - 候補機能（`useSuggest`）のハッシュタグ候補は、Bluesky公開APIのグローバルなトレンドだけでは
- *   賄えないため、このブラウザで過去に自分が使ったタグを補う目的でここに記録する。
+ * - ハッシュタグの候補（`useSuggest`）で、自分が使ったタグを先に出すために記録する。
  * - facet抽出に失敗しても投稿フロー自体は継続させたいため、例外を握りつぶす。
  *
  * Input:

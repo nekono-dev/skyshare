@@ -2,7 +2,8 @@
  * 本文中のメンションとハッシュタグ候補の取得・選択状態を管理する。
  *
  * - 候補取得は入力から 200ms 待って開始する。
- * - IME 変換中は評価とキー操作の処理を行わない。
+ * - 文字の変換中（Android の標準キーボードでは英字の入力も含む）も候補を出す。変換中は `text` が古いため、
+ *   画面の文字を直接読む。キー操作は変換の操作と重なるため、変換中は受け取らない。
  * - 取得失敗は候補なしとして扱い、本文入力と投稿を継続できる。
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react"
@@ -11,12 +12,20 @@ import {
     type SuggestTrigger,
 } from "../rules/suggestTrigger"
 import {
+    extractPlainText,
     getPlainTextSelection,
     measureIndexPixelPosition,
     setPlainTextCaret,
 } from "../rules/contentEditableModel"
-import { searchMentionSuggestions } from "@/lib/atproto/suggest"
-import { getHashtagCandidates } from "../rules/suggestHashtags"
+import {
+    searchMentionSuggestions,
+    searchTagSuggestions,
+} from "@/lib/atproto/suggest"
+import {
+    appendTagCandidates,
+    getHistoryTagCandidates,
+    type HashtagCandidate,
+} from "../rules/suggestHashtags"
 import type { SuggestCandidate } from "../rules/suggestCandidate"
 
 type UseSuggestParams = {
@@ -93,11 +102,17 @@ export const useSuggest = ({
     const requestSeqRef = useRef(0)
     const abortControllerRef = useRef<AbortController | null>(null)
 
+    const candidatesRef = useRef(candidates)
+
+    candidatesRef.current = candidates
     disabledRef.current = disabled
     hashtagSuggestEnabledRef.current = hashtagSuggestEnabled
     mentionSuggestEnabledRef.current = mentionSuggestEnabled
 
     const close = () => {
+        // 閉じた後に届いた結果で候補が戻らないよう、取得も打ち切る
+        requestSeqRef.current++
+        abortControllerRef.current?.abort()
         triggerRef.current = null
         setTrigger(null)
         setCandidates([])
@@ -122,6 +137,10 @@ export const useSuggest = ({
         })
     }
 
+    // 変換中の文字は、確定するまで `text` に反映されない。変換中だけ画面の文字を読む
+    const readCurrentText = (el: HTMLElement): string =>
+        isComposingRef.current ? extractPlainText(el) : text
+
     const evaluateTrigger = () => {
         if (disabledRef.current) {
             close()
@@ -129,7 +148,7 @@ export const useSuggest = ({
         }
 
         const el = editorRef.current
-        if (!el || isComposingRef.current) return
+        if (!el) return
 
         const selection = getPlainTextSelection(el)
         if (!selection || selection.start !== selection.end) {
@@ -137,7 +156,10 @@ export const useSuggest = ({
             return
         }
 
-        const nextTrigger = detectSuggestTrigger(text, selection.start)
+        const nextTrigger = detectSuggestTrigger(
+            readCurrentText(el),
+            selection.start,
+        )
         if (!nextTrigger) {
             close()
             return
@@ -231,18 +253,29 @@ export const useSuggest = ({
                 setCandidates(
                     results.map(item => ({ kind: "mention" as const, item })),
                 )
+                setActiveIndex(0)
             } else {
-                const results = await getHashtagCandidates({
-                    prefix: t.query,
+                const history = getHistoryTagCandidates(t.query, accountDid)
+                // 検索を待つ間も、前の検索で見つかったタグのうち、まだ当てはまるものは出しておく
+                const previous = candidatesRef.current.flatMap(c =>
+                    c.kind === "hashtag" && c.item.source === "search"
+                        ? [c.item]
+                        : [],
+                )
+                const showTags = (items: HashtagCandidate[]) =>
+                    setCandidates(
+                        items.map(item => ({ kind: "hashtag" as const, item })),
+                    )
+                const shown = appendTagCandidates(t.query, history, previous)
+                showTags(shown)
+                setActiveIndex(0)
+
+                const found = await searchTagSuggestions(t.query, {
                     signal: controller.signal,
-                    accountDid,
                 })
                 if (mySeq !== requestSeqRef.current) return
-                setCandidates(
-                    results.map(item => ({ kind: "hashtag" as const, item })),
-                )
+                showTags(appendTagCandidates(t.query, shown, found))
             }
-            setActiveIndex(0)
         } catch (err) {
             if ((err as Error)?.name === "AbortError") return
             console.warn("useSuggest: failed to fetch suggestions", err)
@@ -252,14 +285,20 @@ export const useSuggest = ({
     const handleSelect = (index: number) => {
         const currentTrigger = triggerRef.current
         const candidate = candidates[index]
-        if (!currentTrigger || !candidate) return
+        const el = editorRef.current
+        if (!currentTrigger || !candidate || !el) return
+
+        const currentText = readCurrentText(el)
+        // 変換中のまま本文を置き換えると、後から届く変換の確定で元の文字に戻ってしまう。
+        // フォーカスを外して変換を終わらせる（置き換えの後、カーソルの復元でフォーカスも戻る）
+        if (isComposingRef.current) el.blur()
 
         const insertText =
             candidate.kind === "mention"
                 ? `@${candidate.item.handle}`
                 : `#${candidate.item.tag}`
-        const before = text.slice(0, currentTrigger.startIndex)
-        const after = text.slice(
+        const before = currentText.slice(0, currentTrigger.startIndex)
+        const after = currentText.slice(
             currentTrigger.startIndex + 1 + currentTrigger.query.length,
         )
         const nextText = `${before}${insertText} ${after}`
@@ -308,15 +347,13 @@ export const useSuggest = ({
         isComposingRef.current = true
     }
 
-    // ここでevaluateTriggerを同期的に呼ばないのは、この時点ではまだ`PostBodyEditor`側の
-    // onChangeによるReact stateの更新（=このフックの`text`引数の更新）が反映されておらず、
-    // 古いtextを見て誤判定するため。isComposingRef解除後は、`text`変化を検知する
-    // 下記useLayoutEffectが再評価を担う。
+    // ここで evaluateTrigger を呼ばない。確定した文字がまだ `text` に反映されておらず、古い文字で
+    // 判定してしまうため。反映されると、`text` の変化を見る上の useLayoutEffect が判定し直す。
     const handleCompositionEnd = () => {
         isComposingRef.current = false
     }
 
-    // クリック/キー操作によるキャレット移動を検知して再評価する（onClick/onKeyUpに接続する）。
+    // クリック・キー操作でのカーソル移動と、変換中の入力で判定し直す（`PostBodyEditor` の onCaretMove に接続する）。
     const handleCaretMove = () => evaluateTrigger()
 
     const isOpen = trigger !== null && candidates.length > 0
