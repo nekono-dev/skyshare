@@ -26,7 +26,7 @@
   padding: 0 var(--space-2);
   border: 1px solid var(--color-bluesky);
   border-radius: 999px;
-  color: var(--color-bluesky);
+  color: var(--color-accent-text);
   font-size: var(--font-size-xs);
   font-weight: 600;
   line-height: 1.6;

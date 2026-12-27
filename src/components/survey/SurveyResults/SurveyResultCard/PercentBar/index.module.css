@@ -15,7 +15,7 @@
   min-height: 2rem;
   align-items: center;
   overflow: hidden;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-xs);
   background: var(--color-gray);
 }
 
@@ -28,7 +28,7 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-xs);
   background: var(--color-gray-hover);
   color: var(--color-text);
   white-space: nowrap;

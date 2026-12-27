@@ -36,7 +36,7 @@
   flex: 0 0 auto;
   font-size: var(--font-size-xs);
   white-space: nowrap;
-  color: var(--color-bluesky);
+  color: var(--color-accent-text);
   text-decoration: none;
 }
 

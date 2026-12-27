@@ -25,7 +25,7 @@
 }
 
 .highlight {
-  color: var(--color-bluesky);
+  color: var(--color-accent-text);
 }
 
 .counters {

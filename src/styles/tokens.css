@@ -31,9 +31,11 @@
   --width-xs: min(300px, calc(100vw - var(--mobile-edge-margin) * 2));
 
   /* Radii */
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 12px;
+  /* xs は小さな印（チェックボックス・割合の棒）、sm は画像、md は入力欄・カード、lg は重ねる画面に使う */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
   /* ピル形（カプセル形）を作る際に使用する。100% では幅≠高さの要素が楕円になるため、
      十分大きな固定値を使って常に半円端を保証する。 */
   --radius-pill: 9999px;
@@ -98,6 +100,8 @@
   --color-white-hover: rgb(204, 225, 255);
 
   /* Utility */
+  /* 一覧の上に浮かべるもの（新規投稿のボタン）の影 */
+  --shadow-floating: 0 6px 20px rgba(0, 0, 0, 0.24);
   --border-button: 1px solid transparent;
   --border-card: 1px solid var(--color-border);
   --border-color-muted: transparent;
@@ -106,6 +110,10 @@
   --color-bg: #ffffff;
   --color-text: #000000;
   --color-text-muted: rgba(0, 0, 0, 0.62);
+  /* 青い文字・アイコン。白地ではブランドの青だと薄いため、濃い方を使う（ダークでは元の青） */
+  --color-accent-text: var(--color-bluesky-hover);
+  /* 入力欄・プルダウンの面。枠線の代わりに、面の色で範囲を示す */
+  --color-field-bg: var(--color-gray);
   /* 無効・対象外の文字。控えめな文字（muted）よりさらに一段下げ、操作できないことを示す */
   --color-text-disabled: rgba(0, 0, 0, 0.38);
   /* 無効のボタン・入力欄の面。カードより一段沈んだ色にする（浮いた面は強調に見えるため） */
@@ -208,6 +216,7 @@
     --color-bg: #131417;
     --color-text: #e8eaed;
     --color-text-muted: rgba(232, 234, 237, 0.64);
+    --color-accent-text: var(--color-bluesky);
     --color-text-disabled: rgba(232, 234, 237, 0.36);
     /* ダークではグレー（#2a2d31）だとカードより明るく浮くため、ほぼ面を持たない色にする */
     --color-disabled-bg: rgba(255, 255, 255, 0.03);
@@ -265,6 +274,7 @@
   --color-bg: #131417;
   --color-text: #e8eaed;
   --color-text-muted: rgba(232, 234, 237, 0.64);
+  --color-accent-text: var(--color-bluesky);
   --color-text-disabled: rgba(232, 234, 237, 0.36);
   /* ダークではグレー（#2a2d31）だとカードより明るく浮くため、ほぼ面を持たない色にする */
   --color-disabled-bg: rgba(255, 255, 255, 0.03);

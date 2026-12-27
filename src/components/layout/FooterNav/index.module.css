@@ -31,12 +31,12 @@
 
 .item:hover,
 .item:focus {
-  color: var(--color-bluesky);
+  color: var(--color-accent-text);
   text-decoration: none;
 }
 
 .item[aria-current="page"] {
-  color: var(--color-bluesky);
+  color: var(--color-accent-text);
   font-weight: 600;
 }
 
