@@ -2,6 +2,7 @@
  * スレッドのセグメント生成・変換・投稿可否判定を行う純粋関数群。
  * 先頭セグメントはスレッドの起点のため削除できない。
  */
+import { countGraphemes } from "@/lib/share/textCount"
 import type {
     CreateEntryBodySelfLabels,
     ScheduleDetail,
@@ -256,6 +257,13 @@ export const hasVideoSegment = (segments: SegmentState[]): boolean =>
 export const areAllSegmentsPostable = (segments: SegmentState[]): boolean =>
     segments.length > 0 &&
     segments.every((segment, index) => isSegmentPostable(segment))
+
+/** Bluesky の本文の上限（書記素で数える） */
+export const MAX_POST_GRAPHEMES = 300
+
+/** 本文が上限を超えた投稿が 1 件でもあるか。画面の残り文字数と同じ数え方をする。 */
+export const hasOverlongPost = (segments: SegmentState[]): boolean =>
+    segments.some(({ text }) => countGraphemes(text) > MAX_POST_GRAPHEMES)
 
 /**
  * セグメント配列を下書きAPI（`POST`/`PUT /v2/bsky/drafts`）の`posts`配列へ変換する。

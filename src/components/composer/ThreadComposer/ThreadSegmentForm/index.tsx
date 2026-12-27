@@ -54,6 +54,7 @@ import PostBodyEditor from "@/components/composer/ThreadComposer/ThreadSegmentFo
 import { useKeyboardRows } from "@/components/composer/ThreadComposer/hooks/useKeyboardRows"
 import { useSuggest } from "@/components/composer/ThreadComposer/hooks/useSuggest"
 import {
+  MAX_POST_GRAPHEMES,
   revokeImageEntry,
   revokeVideoEntry,
   type SegmentState,
@@ -82,7 +83,7 @@ type Props = {
   onActivate: () => void
   /** 末尾へセグメントを追加できるか（上限到達時はfalse） */
   canAddSegment: boolean
-  /** 投稿ボタンが押せない理由（動画のアップロード待ち等）。無ければ null */
+  /** 投稿ボタンが押せない理由（動画のアップロード待ち・文字数の超過など）。無ければ null */
   submitBlockedReason: PlainMessageKey | null
   onAddSegment: () => void
   /** スレッドに追加のボタンの左に置く、予約の日時の指定のボタン（編集中のセグメントだけに渡す） */
@@ -118,7 +119,6 @@ type Props = {
   onThumbnailPendingChange?: (pending: boolean) => void
 }
 
-const bskyMaxCount = 300
 const xWarnCount = 140
 const taittsuuWarnCount = 140
 
@@ -174,8 +174,8 @@ const buildTextCounters = (
     key: "bsky",
     label: "Bluesky",
     count: countGraphemes,
-    maxAssumed: bskyMaxCount,
-    errorAt: bskyMaxCount,
+    maxAssumed: MAX_POST_GRAPHEMES,
+    errorAt: MAX_POST_GRAPHEMES,
   })
   return specs
 }

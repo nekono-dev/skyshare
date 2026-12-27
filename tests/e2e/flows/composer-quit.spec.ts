@@ -28,6 +28,17 @@ test.describe("composer quit", () => {
         await page.keyboard.insertText("え".repeat(300))
         const over = page.getByText("Bluesky -3")
         await expect(over).toHaveAttribute("data-state", "error")
+
+        // 超えている間は、理由を出して投稿を止める
+        const submit = page.getByTestId("composer-submit")
+        const reason = page.getByText(
+            "300文字を超えた本文があるため、投稿できません",
+        )
+        await expect(submit).toBeDisabled()
+        await expect(reason).toBeVisible()
+        for (let i = 0; i < 3; i++) await page.keyboard.press("Backspace")
+        await expect(submit).toBeEnabled()
+        await expect(reason).toHaveCount(0)
     })
 
     test("キャンセルのすぐ下に確認が開き、続けることも、破棄することもできる", async ({

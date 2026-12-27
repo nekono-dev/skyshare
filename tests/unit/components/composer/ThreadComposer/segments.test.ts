@@ -6,6 +6,7 @@ import { MAX_THREAD_POST_COUNT } from "@/lib/atproto/post"
 import {
     addSegment,
     areAllSegmentsPostable,
+    hasOverlongPost,
     canRemoveSegment,
     createEmptySegment,
     removeSegment,
@@ -68,5 +69,16 @@ describe("postability across all segments", () => {
         expect(areAllSegmentsPostable([withText("a"), withText("")])).toBe(
             false,
         )
+    })
+})
+
+describe("hasOverlongPost", () => {
+    it("300 文字ちょうどは送れ、1 文字でも超えた投稿があれば止める", () => {
+        // 複数の符号からなる絵文字も 1 文字と数える
+        const exact = withText("👨‍👩‍👧".repeat(300))
+        expect(hasOverlongPost([exact, withText("a")])).toBe(false)
+        expect(
+            hasOverlongPost([withText("a"), withText("あ".repeat(301))]),
+        ).toBe(true)
     })
 })

@@ -5,10 +5,9 @@
  * - SSR と hydration の一致のため、設定値はマウント後に反映する。
  */
 import { useLocale, useT } from "@/components/i18n/useTranslation"
-import { renderSlots } from "@/components/i18n/renderSlots"
 import { uploadGuestVideo } from "@/lib/guest"
 import { type DeferredMessage } from "@/lib/i18n/translate"
-import React, {
+import {
   forwardRef,
   useEffect,
   useId,
@@ -16,10 +15,7 @@ import React, {
   useRef,
   useState,
 } from "react"
-import DraftListPanel from "@/components/composer/ThreadComposer/DraftListPanel"
-import InlineIcon from "@/components/common/InlineIcon"
 import Loading from "@/components/common/Loading"
-import Overlay from "@/components/common/dialog/Overlay"
 import { MAX_THREAD_POST_COUNT } from "@/lib/atproto/post"
 import {
   readPostGateDefaultSetting,
@@ -35,25 +31,15 @@ import {
   readHashtagSuggestEnabledSetting,
   readMentionSuggestEnabledSetting,
 } from "@/lib/settings/suggestSettings"
-import IntentShareDialog, {
-  type IntentShareRequest,
-} from "@/components/share/IntentShareDialog"
-import ChoiceDialog from "@/components/common/dialog/ChoiceDialog"
-import TabButtons, {
-  panelId,
-  tabId,
-} from "@/components/common/section/TabButtons"
+import type { IntentShareRequest } from "@/components/share/IntentShareDialog"
 import RunAtPicker from "@/components/composer/ThreadComposer/RunAtPicker"
-import ScheduleList from "@/components/composer/ThreadComposer/ScheduleList"
 import { formatRunAtLabel } from "@/lib/schedule/runAtInput"
 import {
   runAtOf,
   submitLabelKey,
   submitTarget,
 } from "@/lib/schedule/scheduleMode"
-import { submitSchedule } from "@/lib/schedule/submitSchedule"
 import { useScheduleAvailability } from "@/components/schedule/ScheduleSetting/useScheduleAvailability"
-import { submitThread } from "./rules/submitThread"
 import { useShareToggles } from "@/components/settings/Settings/useShareToggles"
 import ShareTargetSelect from "@/components/common/select/ShareTargetSelect"
 import ComposerOptions from "./ComposerOptions"
@@ -69,6 +55,7 @@ import ThreadSegmentForm from "./ThreadSegmentForm"
 import {
   addSegment,
   areAllSegmentsPostable,
+  hasOverlongPost,
   canRemoveSegment,
   createEmptySegment,
   hasVideoSegment,
@@ -258,14 +245,12 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
       runAtPickerOpen,
       setRunAtPickerOpen,
       pendingCount,
-      setPendingCount,
       editChoiceOpen,
       setEditChoiceOpen,
       editChoiceBusy,
       setEditChoiceBusy,
       scheduleLoading,
       setScheduleLoading,
-      restoredFailedId,
       setRestoredFailedId,
       setupGuideOpen,
       setSetupGuideOpen,
@@ -282,25 +267,18 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
       draftItems,
       setDraftItems,
       draftListLoading,
-      setDraftListLoading,
       draftListError,
-      setDraftListError,
       loadedDraft,
       setLoadedDraft,
       draftSaveConfirmOpen,
       setDraftSaveConfirmOpen,
-      pendingNavigation,
       setPendingNavigation,
       isSavingDraft,
-      setIsSavingDraft,
       resetInputFields,
       openDraftPicker,
       applyDraftToForm,
       deleteDraftSilently,
-      hasUnsavedDraftChanges,
       closeForm,
-      goTo,
-      finishAfterDraftConfirm,
       requestNavigation,
       goToPendingNavigation,
       handleSaveDraftAndClose,
@@ -413,8 +391,12 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
     const videoPending = pendingVideoState(segments)
     // サムネの加工を作り直している間は、古いサムネで投稿しないよう待たせる
     const maskPending = pendingMaskSegmentIds.length > 0
+    const overlong = hasOverlongPost(segments)
     const canSubmit =
-      areAllSegmentsPostable(segments) && videoPending === null && !maskPending
+      areAllSegmentsPostable(segments) &&
+      videoPending === null &&
+      !maskPending &&
+      !overlong
     // 動画は予約に含められない（動画を含む間はカレンダーのボタンを無効にし、
     // 予約の日時の設定中は動画のボタンを無効にする）
     const hasVideo = hasVideoSegment(segments)
@@ -636,7 +618,9 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
                       ? "video.submit.removeFailed"
                       : maskPending
                         ? "image.submit.waitMask"
-                        : null
+                        : overlong
+                          ? "post.submit.overlong"
+                          : null
                 }
                 onAddSegment={handleAddSegment}
                 onRemove={() => handleRemoveSegment(index)}

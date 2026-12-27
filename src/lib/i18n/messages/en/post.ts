@@ -139,6 +139,8 @@ export const post = {
     "post.settings.language": "Language",
     "post.settings.manualImageAttachNote": "No Skyshare URL is issued.",
 
+    "post.submit.overlong":
+        "You can't post while a post is over 300 characters",
     "post.submit.postFailed": "Failed to post to Bluesky.",
     "post.submit.entryCreateFailed":
         "Posted to Bluesky, but failed to create the Skyshare record.",

@@ -139,6 +139,7 @@ export const post = {
     "post.settings.language": "言語",
     "post.settings.manualImageAttachNote": "SkyshareのURLを発行しません。",
 
+    "post.submit.overlong": "300文字を超えた本文があるため、投稿できません",
     "post.submit.postFailed": "Blueskyへの投稿に失敗しました。",
     "post.submit.entryCreateFailed":
         "Blueskyへの投稿は成功しましたが、SkyShareレコード作成に失敗しました。",
