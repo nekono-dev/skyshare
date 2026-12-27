@@ -119,6 +119,12 @@ type Props = {
    * 常時表示のフォームでは、表示しただけで画面が動いたりスマホのキーボードが出たりしないよう渡さない。
    */
   autoFocus?: boolean
+  /**
+   * 真のとき、フォームを閉じても内容を残す（既定は偽）。固定表示のフォームと新規投稿の画面で同じフォームを使い、
+   * 閉じた後も固定表示の側に内容が見えている場合に指定する。画面を閉じる操作（背景・Esc）で確認を出さない。
+   * 「キャンセル」は、これまでどおり確認してから内容を消す。
+   */
+  keepOnClose?: boolean
 }
 
 /**
@@ -150,6 +156,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
       onPinnedFormDisabledChange,
       guestMode = false,
       autoFocus = false,
+      keepOnClose = false,
     },
     ref,
   ) {
@@ -359,7 +366,12 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
         ?.focus({ preventScroll: true })
     }, [autoFocus])
 
-    useImperativeHandle(ref, () => ({ requestClose }))
+    useImperativeHandle(ref, () => ({
+      requestClose: () => {
+        if (variant === "dialog" && keepOnClose) onClose?.()
+        else requestClose()
+      },
+    }))
 
     /**
      * 「スレッドに追加」導線。末尾に空のセグメントを追加し、それを編集対象にする。

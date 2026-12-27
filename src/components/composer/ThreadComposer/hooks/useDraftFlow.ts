@@ -250,15 +250,12 @@ export const useDraftFlow = ({
     }
 
     /**
-     * フォームを閉じる。dialog では `onClose` に委ね、常時表示の page では
-     * 閉じられないため入力内容（返信/引用設定は維持）をクリアする。
+     * 入力内容（返信/引用設定は維持）を空にし、dialog では `onClose` で画面も閉じる。
      */
     const closeForm = () => {
-        if (variant === "dialog") {
-            onClose?.()
-            return
-        }
+        // 固定表示のフォームと新規投稿の画面は同じフォームのため、閉じるだけでは内容が残る
         resetInputFields(segments[0].postGate)
+        if (variant === "dialog") onClose?.()
     }
 
     /**

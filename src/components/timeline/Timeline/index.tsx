@@ -15,7 +15,17 @@ import type {
 import { useInfiniteScrollController } from "@/components/common/list/ComponentList"
 import InfiniteScrollSentinel from "@/components/common/list/InfiniteScrollSentinel"
 import ThreadCard from "@/components/timeline/Timeline/ThreadCard"
-import ThreadComposer from "@/components/composer/ThreadComposer"
+import {
+  MovableContent,
+  MovableSlot,
+  useMovableHost,
+} from "@/components/common/section/MovableContent"
+import ThreadComposer, {
+  type ThreadComposerHandle,
+} from "@/components/composer/ThreadComposer"
+import IntentShareDialog, {
+  type IntentShareRequest,
+} from "@/components/share/IntentShareDialog"
 import PostSearch from "@/components/timeline/Timeline/PostSearch"
 import { replaceThreadEntry } from "@/components/timeline/Timeline/PostSearch/usePostSearch"
 import PostLauncher from "@/components/timeline/Timeline/PostLauncher"
@@ -80,6 +90,14 @@ const Component = ({ avatarUrl }: Props) => {
   }, [])
   // 一覧を隠す場合は投稿フォームを常に固定表示する。
   const showPinnedForm = !pinnedFormDisabled || timelineHidden === true
+  // 投稿フォームは 1 つだけ動かし、固定表示の場所と新規投稿の画面の間で移す（書きかけの内容を共有するため）。
+  const [launcherOpen, setLauncherOpen] = useState(false)
+  const composerHost = useMovableHost()
+  const composerRef = useRef<ThreadComposerHandle>(null)
+  // 投稿に成功すると新規投稿の画面が閉じるため、投稿先を選ぶダイアログはフォームの外に置く。
+  const [shareRequest, setShareRequest] = useState<IntentShareRequest | null>(
+    null,
+  )
   const [resolvedAvatarUrl, setResolvedAvatarUrl] = useState<string | null>(
     avatarUrl ?? null,
   )
@@ -229,6 +247,7 @@ const Component = ({ avatarUrl }: Props) => {
    * - `reloadKey` 更新により ComponentList が先頭ページを再読込する。
    */
   const handlePosted = () => {
+    setLauncherOpen(false)
     setReloadKey(prev => prev + 1)
   }
 
@@ -290,32 +309,51 @@ const Component = ({ avatarUrl }: Props) => {
     )
   }, [items, loading, resolvedDid])
 
+  const composer = (
+    <ErrorBoundary>
+      <ThreadComposer
+        ref={composerRef}
+        variant={launcherOpen ? "dialog" : "page"}
+        avatarUrl={resolvedAvatarUrl}
+        accountDid={resolvedDid}
+        onClose={() => setLauncherOpen(false)}
+        onPosted={handlePosted}
+        onShareRequest={setShareRequest}
+        onPinnedFormDisabledChange={setPinnedFormDisabled}
+        guestMode={guestMode}
+        autoFocus={launcherOpen}
+        keepOnClose={showPinnedForm}
+      />
+    </ErrorBoundary>
+  )
+
   return (
     <section>
+      {(showPinnedForm || launcherOpen) && (
+        <MovableContent host={composerHost}>{composer}</MovableContent>
+      )}
       {showPinnedForm && (
-        <div>
-          <ErrorBoundary>
-            <ThreadComposer
-              variant="page"
-              avatarUrl={resolvedAvatarUrl}
-              accountDid={resolvedDid}
-              onPosted={handlePosted}
-              onPinnedFormDisabledChange={setPinnedFormDisabled}
-              guestMode={guestMode}
-            />
-          </ErrorBoundary>
-        </div>
+        <MovableSlot
+          host={composerHost}
+          active={!launcherOpen}
+          serverContent={composer}
+        />
       )}
       {!guestMode && <SurveyGate />}
       {timelineHidden !== true && (
         <PostLauncher
-          avatarUrl={resolvedAvatarUrl}
-          accountDid={resolvedDid}
-          onPosted={handlePosted}
-          onPinnedFormDisabledChange={setPinnedFormDisabled}
-          guestMode={guestMode}
-        />
+          open={launcherOpen}
+          onOpen={() => setLauncherOpen(true)}
+          onRequestClose={() => composerRef.current?.requestClose()}
+        >
+          <MovableSlot host={composerHost} />
+        </PostLauncher>
       )}
+      <IntentShareDialog
+        request={shareRequest}
+        keepOpenOnSelect
+        onClose={() => setShareRequest(null)}
+      />
 
       {timelineHidden !== true && (
         <>

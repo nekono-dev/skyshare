@@ -117,7 +117,9 @@ export const useKeyboardRows = ({
         return nonKeyboardFixedRows
     }
 
-    const [rows, setRows] = useState<number | undefined>(computeInitialRows)
+    // 固定表示と新規投稿の画面の間で、`enabled` は途中で変わる。初期値は使う時点で求める。
+    const [measuredRows, setRows] = useState<number | undefined>(undefined)
+    const rows = enabled ? (measuredRows ?? computeInitialRows()) : undefined
     // フォーカス解除でリセットされない、キーボード計測による最大行数の記憶。
     const [keyboardMaxRows, setKeyboardMaxRows] = useState<number | undefined>(
         computeInitialRows,
@@ -198,7 +200,7 @@ export const useKeyboardRows = ({
 
     return {
         rows,
-        keyboardMaxRows,
+        keyboardMaxRows: enabled ? keyboardMaxRows : undefined,
         handleTextareaFocus,
         handleTextareaBlur,
         isKeyboardPlatform,
