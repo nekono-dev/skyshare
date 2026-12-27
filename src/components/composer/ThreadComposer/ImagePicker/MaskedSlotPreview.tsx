@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react"
 import { loadImage } from "@/lib/image/postImageProcessing"
 import {
   drawMaskedImage,
+  isMaskActive,
   releaseCanvas,
   type ThumbnailMask,
 } from "@/lib/image/thumbnailMask"
@@ -20,7 +21,7 @@ type Props = {
   crop: Area | null
   /** スロットの縦横比（幅 / 高さ） */
   aspect: number
-  mask: ThumbnailMask
+  mask: ThumbnailMask | null | undefined
 }
 
 const PREVIEW_LONG_SIDE = 480
@@ -70,8 +71,15 @@ export const MaskedSlotPreview = ({ objectUrl, crop, aspect, mask }: Props) => {
   const height =
     aspect >= 1 ? Math.round(PREVIEW_LONG_SIDE / aspect) : PREVIEW_LONG_SIDE
 
+  const isActive = isMaskActive(mask)
+  // 一度もぼかしていない投稿では、原寸画像の読み込みをしない
+  const [isNeeded, setIsNeeded] = useState(isActive)
+  if (isActive && !isNeeded) setIsNeeded(true)
+  const [isDrawn, setIsDrawn] = useState(false)
+
   // 画像・切り抜き範囲が変わったときだけ、原寸画像から小さい絵を作る
   useEffect(() => {
+    if (!isNeeded) return
     let cancelled = false
     loadImage(objectUrl)
       .then(image => {
@@ -93,14 +101,22 @@ export const MaskedSlotPreview = ({ objectUrl, crop, aspect, mask }: Props) => {
     return () => {
       cancelled = true
     }
-  }, [objectUrl, crop])
+  }, [objectUrl, crop, isNeeded])
 
-  // 加工設定が変わったら、小さい絵を加工して描く（連続した変更は1フレームにまとめる）
+  const latestRef = useRef({ source, mask })
+  latestRef.current = { source, mask }
+  const frameRef = useRef(0)
+
+  // 加工設定が変わったら、小さい絵を加工して描く。連続した変更は1フレームにまとめ、
+  // 描く時点の最新の設定を使う（変更のたびに予約し直すと、動かしている間ずっと描けない）
   useEffect(() => {
-    const canvas = canvasRef.current
-    const context = canvas?.getContext("2d")
-    if (!canvas || !context || !source) return
-    const frame = window.requestAnimationFrame(() => {
+    if (!source || !isMaskActive(mask) || frameRef.current !== 0) return
+    frameRef.current = window.requestAnimationFrame(() => {
+      frameRef.current = 0
+      const canvas = canvasRef.current
+      const context = canvas?.getContext("2d")
+      const { source, mask } = latestRef.current
+      if (!canvas || !context || !source || !isMaskActive(mask)) return
       context.clearRect(0, 0, canvas.width, canvas.height)
       try {
         drawMaskedImage(
@@ -113,19 +129,35 @@ export const MaskedSlotPreview = ({ objectUrl, crop, aspect, mask }: Props) => {
           canvas.height,
           mask,
         )
+        setIsDrawn(true)
       } catch (error) {
         console.error(error)
       }
     })
-    return () => window.cancelAnimationFrame(frame)
   }, [source, mask, width, height])
+  useEffect(
+    () => () => {
+      window.cancelAnimationFrame(frameRef.current)
+      frameRef.current = 0
+    },
+    [],
+  )
 
+  // 切り抜いた画像（`<img>`）の上に重ねて置く。強さが 0 の間と、最初の絵ができるまでは隠して下の画像を
+  // 見せる。スライダーが 0 を通るたびに作り直すと画面がちらつくため、消さずに隠すだけにする
   return (
     <canvas
       ref={canvasRef}
       width={width}
       height={height}
-      style={{ display: "block", width: "100%", height: "100%" }}
+      style={{
+        position: "absolute",
+        inset: 0,
+        display: "block",
+        width: "100%",
+        height: "100%",
+        visibility: isActive && isDrawn ? "visible" : "hidden",
+      }}
       data-testid="masked-slot-preview"
     />
   )

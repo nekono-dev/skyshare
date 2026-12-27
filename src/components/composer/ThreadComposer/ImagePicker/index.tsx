@@ -37,11 +37,7 @@ import {
 import type { ImageEntry } from "@/components/composer/ThreadComposer/rules/entries"
 import { computeCroppedImageStyle } from "./croppedImageStyle"
 import MaskedSlotPreview from "./MaskedSlotPreview"
-import {
-  isMaskActive,
-  maskKey,
-  type ThumbnailMask,
-} from "@/lib/image/thumbnailMask"
+import { maskKey, type ThumbnailMask } from "@/lib/image/thumbnailMask"
 import ui from "@/styles/ui.module.css"
 import styles from "./index.module.css"
 import pic from "@/images/image.svg"
@@ -632,22 +628,21 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
           onEditAlt={() => setAltDialogIndex(index)}
           disabled={disabled}
         >
-          {isMaskActive(mask) && !isExcluded ? (
+          <img
+            src={slot.objectUrl}
+            alt=""
+            style={computeCroppedImageStyle(
+              slot.cropState.cropPixels,
+              slot.naturalWidth,
+              slot.naturalHeight,
+            )}
+          />
+          {!isExcluded && (
             <MaskedSlotPreview
               objectUrl={slot.objectUrl}
               crop={slot.cropState.cropPixels}
               aspect={slotAspect(index)}
               mask={mask}
-            />
-          ) : (
-            <img
-              src={slot.objectUrl}
-              alt=""
-              style={computeCroppedImageStyle(
-                slot.cropState.cropPixels,
-                slot.naturalWidth,
-                slot.naturalHeight,
-              )}
             />
           )}
           {isExcluded && (

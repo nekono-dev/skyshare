@@ -235,6 +235,7 @@ const Component: React.FC<Props> = ({
   const imagePickerRef = useRef<ImagePickerHandle>(null)
   // 画像か動画を添付しているか（サムネの調整とぼかしの操作を出す条件）
   const hasMedia = !!segment.imageEntry || !!segment.videoEntry
+  const isMaskReason = submitBlockedReason === "image.submit.waitMask"
   const [maskPending, setMaskPending] = useState({ image: false, video: false })
   const pendingChangeRef = useRef(onThumbnailPendingChange)
   pendingChangeRef.current = onThumbnailPendingChange
@@ -653,7 +654,7 @@ const Component: React.FC<Props> = ({
               </span>
             </div>
           )}
-          {submitBlockedReason && (
+          {submitBlockedReason && !isMaskReason && (
             <p
               role="status"
               data-testid="video-submit-reason"
@@ -671,7 +672,19 @@ const Component: React.FC<Props> = ({
                 ogpFetch.clearOgpStatus()
               }}
             />
-            <div ref={imagePreviewContainerRef} />
+            <div className={styles["media-preview"]}>
+              <div ref={imagePreviewContainerRef} />
+              {/* 強さを変えるたびに出入りするため、行を取らず画像に重ねて画面の上下動を防ぐ */}
+              {isMaskReason && (
+                <p
+                  role="status"
+                  data-testid="mask-submit-reason"
+                  className={styles["mask-reason"]}
+                >
+                  {t(submitBlockedReason)}
+                </p>
+              )}
+            </div>
           </div>
         </div>
 

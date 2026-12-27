@@ -3,6 +3,8 @@
  *
  * - 種類はプルダウンで選ぶ。種類を変えると、強さはその種類の初期値になる。
  * - 強さ 0 が「ぼかしなし」。プルダウンの「ぼかしなし」も強さ 0 として扱う。
+ * - 種類の名前の長さで幅や折り返しが変わらないようにする。動かしている最中にスライダーの位置が
+ *   ずれると、指の下の値が飛び続けるため。
  */
 import React from "react"
 import { useT } from "@/components/i18n/useTranslation"
@@ -45,21 +47,22 @@ export const ThumbnailMaskControl: React.FC<Props> = ({
   }
   return (
     <div className={styles.root} data-testid="thumbnail-mask-control">
-      <Dropdown
-        id="thumbnail-mask-mode"
-        value={isMaskActive(mask) ? mask.mode : NONE}
-        options={[
-          { value: NONE, label: t("image.mask.none") },
-          ...THUMBNAIL_MASK_MODES.map(mode => ({
-            value: mode,
-            label: t(`image.mask.${mode}`),
-          })),
-        ]}
-        onChange={handleModeChange}
-        disabled={disabled}
-        autoWidth
-        ariaLabel={t("image.mask.modeAria")}
-      />
+      <div className={styles.mode}>
+        <Dropdown
+          id="thumbnail-mask-mode"
+          value={isMaskActive(mask) ? mask.mode : NONE}
+          options={[
+            { value: NONE, label: t("image.mask.none") },
+            ...THUMBNAIL_MASK_MODES.map(mode => ({
+              value: mode,
+              label: t(`image.mask.${mode}`),
+            })),
+          ]}
+          onChange={handleModeChange}
+          disabled={disabled}
+          ariaLabel={t("image.mask.modeAria")}
+        />
+      </div>
       <Slider
         className={styles.slider}
         min={0}
