@@ -125,3 +125,22 @@
   color: var(--color-text-muted);
   text-align: right;
 }
+
+.media-preview {
+  position: relative;
+}
+
+/* 画像の左上に重ねる。右上は削除、右下は ALT のボタンがある */
+.mask-reason {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-1);
+  max-width: calc(100% - 4rem);
+  margin: 0;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+  color: #fff;
+  background: rgb(0 0 0 / 55%);
+  pointer-events: none;
+}

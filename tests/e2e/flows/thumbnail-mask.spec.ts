@@ -121,4 +121,87 @@ test.describe("thumbnail mask flow", () => {
         await expect(kind).toHaveText("周辺を暗く")
         expect(pageErrors).toEqual([])
     })
+
+    test("スマホの幅でスライダーを0まで往復しても、スライダーも画像も位置が動かない", async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width: 390, height: 844 })
+        await loginWithAppPassword(page)
+        await page.goto("/post/")
+        await page.waitForLoadState("networkidle")
+        await page
+            .locator('input[type="file"][accept="image/*"]')
+            .first()
+            .setInputFiles(IMAGE)
+        await expect(page.getByTestId("image-thumb").first()).toBeVisible()
+        await page
+            .getByRole("combobox", { name: "サムネのぼかしの種類" })
+            .click()
+        await page.getByRole("option", { name: "玉ぼけ", exact: true }).click()
+        await expect(page.getByTestId("masked-slot-preview")).toBeVisible()
+
+        // 操作中の毎フレーム、位置と、待ち表示の有無を記録する
+        await page.evaluate(() => {
+            const log = {
+                positions: [] as string[],
+                reasons: 0,
+                values: [] as string[],
+            }
+            ;(window as unknown as { __log: typeof log }).__log = log
+            const place = (el: Element) => {
+                const box = el.getBoundingClientRect()
+                return [box.x, box.y + window.scrollY, box.width, box.height]
+                    .map(Math.round)
+                    .join(",")
+            }
+            const record = () => {
+                const slider = document.querySelector<HTMLInputElement>(
+                    '[data-testid="thumbnail-mask-control"] input',
+                )!
+                const thumb = document.querySelector(
+                    '[data-testid="image-thumb"]',
+                )!
+                const key = `${place(slider)} / ${place(thumb)}`
+                if (!log.positions.includes(key)) log.positions.push(key)
+                if (!log.values.includes(slider.value))
+                    log.values.push(slider.value)
+                if (
+                    document.querySelector('[data-testid="mask-submit-reason"]')
+                )
+                    log.reasons++
+                requestAnimationFrame(record)
+            }
+            record()
+        })
+
+        const box = (await page.getByRole("slider").first().boundingBox())!
+        const y = box.y + box.height / 2
+        await page.mouse.move(box.x + box.width / 2, y)
+        await page.mouse.down()
+        for (const target of [0, 0.5, 0, 0.9]) {
+            await page.mouse.move(box.x + box.width * target, y, { steps: 10 })
+            await page.waitForTimeout(400)
+        }
+        await page.mouse.up()
+        await page.waitForTimeout(800)
+
+        const log = await page.evaluate(
+            () =>
+                (
+                    window as unknown as {
+                        __log: {
+                            positions: string[]
+                            reasons: number
+                            values: string[]
+                        }
+                    }
+                ).__log,
+        )
+        expect(log.values).toContain("0")
+        expect(log.reasons).toBeGreaterThan(0)
+        expect(log.positions).toHaveLength(1)
+        await expect(page.getByTestId("mask-submit-reason")).toHaveCount(0)
+        if (process.env.MASK_SHOT)
+            await page.screenshot({ path: process.env.MASK_SHOT })
+    })
 })
