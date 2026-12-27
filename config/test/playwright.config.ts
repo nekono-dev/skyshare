@@ -8,6 +8,8 @@ import { defineConfig, devices } from "@playwright/test"
 export default defineConfig({
     // Run the six guest user flows; live account checks use a separate configuration.
     testDir: "../../tests/e2e/flows",
+    // 開発サーバーの最初の変換を、テストの時間に含めない
+    globalSetup: "./playwright.warmup.ts",
     // 失敗時の出力（スクリーンショット・トレース）は生成物のキャッシュへ書く
     outputDir: "../../.cache/test-results",
     // Astro dev サーバー(Vite)はオンデマンドコンパイルのため、並列ワーカーから
