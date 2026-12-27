@@ -100,7 +100,7 @@
   /* フルサイドバーのみ: 現在開いているページはラベル文字色をbluesky色にする
      (背景は変更しない。アイコン自体の色切り替えは640px以上の共通ルールを継承)。 */
   .item[aria-current="page"] {
-    color: var(--color-bluesky);
+    color: var(--color-accent-text);
   }
 
   /* ミニサイドバー段階の丸ボタンchrome(固定40pxサイズ/円形border/背景)を打ち消し、

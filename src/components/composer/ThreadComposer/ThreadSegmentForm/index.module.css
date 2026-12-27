@@ -80,7 +80,7 @@
   flex: 0 0 auto;
   width: 32px;
   height: 32px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   object-fit: cover;
 }
 
@@ -115,7 +115,7 @@
 
 .gate-button-active {
   border-color: var(--color-bluesky);
-  color: var(--color-bluesky);
+  color: var(--color-accent-text);
 }
 
 /* 投稿ボタンが押せない理由。ツールバーとプレビューの間に、控えめな文字サイズで右寄せ表示する */

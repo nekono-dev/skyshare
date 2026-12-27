@@ -6,7 +6,7 @@
   position: fixed;
   right: var(--space-4);
   bottom: calc(var(--nav-bar-height) + var(--space-4));
-  box-shadow: var(--shadow-primary);
+  box-shadow: var(--shadow-floating);
   z-index: 55;
 }
 

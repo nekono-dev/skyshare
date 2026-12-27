@@ -51,7 +51,7 @@
 
   /* リンク色をトークンから指定（グローバル） */
   :global(a) {
-    color: var(--color-bluesky);
+    color: var(--color-accent-text);
     text-decoration: none;
   }
 
@@ -59,7 +59,6 @@
      :where は、ほかのリンクでの優先度を変えないために使う */
   :global(a:hover):not(:where(.base-button)),
   :global(a:focus):not(:where(.base-button)) {
-    color: var(--color-bluesky-hover);
     text-decoration: underline;
   }
 

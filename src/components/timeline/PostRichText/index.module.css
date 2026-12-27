@@ -3,12 +3,12 @@
   /* 引用の枠（PostQuote）の全体を覆うリンクより手前に出し、本文のリンクを押せるようにする */
   position: relative;
   z-index: 1;
-  color: var(--color-link, var(--color-bluesky));
+  color: var(--color-link, var(--color-accent-text));
 }
 
 /* 検索した語に一致した部分 */
 .highlight {
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-xs);
   background: var(--color-warning-soft-bg);
   color: var(--color-warning-soft-text);
 }
