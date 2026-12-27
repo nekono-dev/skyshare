@@ -88,6 +88,9 @@ export default defineConfig({
   security: {
     checkOrigin: !isDevServer,
   },
+  // 画面のテストの間は、開発用のバーを出さない。画面下のフッターに重なり、ボタンを押せなくなるため
+  // （E2E_FAKE_BLUESKY_ORIGIN は scripts/e2e/run-e2e.mjs だけが渡す）
+  devToolbar: { enabled: !process.env.E2E_FAKE_BLUESKY_ORIGIN },
   trailingSlash: "always",
   session: {
     driver: sessionDrivers.lruCache({
