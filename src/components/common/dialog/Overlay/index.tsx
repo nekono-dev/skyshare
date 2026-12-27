@@ -9,6 +9,7 @@ import React, { useEffect, useRef } from "react"
 import { createPortal } from "react-dom"
 import { acquireScrollLock, releaseScrollLock } from "./rules/scrollLock"
 import { attachSheetDrag } from "./rules/sheetDrag"
+import { attachVisibleArea } from "./rules/visibleArea"
 import styles from "./index.module.css"
 
 /**
@@ -27,8 +28,9 @@ import styles from "./index.module.css"
  *   下書き保存確認やクロップダイアログなど Overlay が入れ子になっても、
  *   一番外側が保存したスクロール位置だけを基準に正しく復元されるようにする。
  * - ブラウザ環境では `createPortal` で `document.body` 配下へ描画する。
- * - `sheet` を指定すると、スマホ幅では画面の下側に置き、中身のどこからでも下に引いて閉じられる。
- *   それより広い画面では中央に置く。
+ * - `mobile` で、スマホ幅での置き方を選ぶ。どちらも、中身のどこからでも下に引いて閉じられる。
+ *   `sheet` は画面の下側に置く。`full` は上端に固定して画面いっぱいに広げ、キーボードの上に収める。
+ *   それより広い画面では、どちらも中央に置く。
  */
 
 type Props = {
@@ -38,12 +40,12 @@ type Props = {
   backdropClassName?: string
   contentClassName?: string
   contentStyle?: React.CSSProperties
-  /** スマホ幅で画面の下側に置き、下に引いて閉じられるようにする（既定は偽） */
-  sheet?: boolean
+  /** スマホ幅での置き方。指定しなければ、広い画面と同じく中央に置く */
+  mobile?: "sheet" | "full"
 }
 
-/** 画面の下側に置く幅。index.module.css の境界と揃える */
-const SHEET_QUERY = "(max-width: 639px)"
+/** スマホ幅の置き方を使う幅。index.module.css の境界と揃える */
+const MOBILE_QUERY = "(max-width: 639px)"
 
 // 表示中の Overlay インスタンスを開いた順に積む共有スタック。
 // Esc キーは最前面（末尾）のインスタンスだけが処理する。
@@ -58,7 +60,7 @@ const openOverlayStack: symbol[] = []
  * - `children`: 表示する内容
  * - `backdropClassName`: 背景領域に追加するクラス名（内容の配置位置調整などに使用）
  * - `contentClassName`: 内容領域に追加するクラス名
- * - `sheet`: スマホ幅で画面の下側に置くか
+ * - `mobile`: スマホ幅での置き方
  *
  * Output:
  * - `open=false` の場合 `null`
@@ -75,7 +77,7 @@ const Overlay: React.FC<Props> = ({
   backdropClassName,
   contentClassName,
   contentStyle,
-  sheet = false,
+  mobile,
 }) => {
   const contentRef = useRef<HTMLDivElement>(null)
   const pressedOnBackdrop = useRef(false)
@@ -109,10 +111,12 @@ const Overlay: React.FC<Props> = ({
 
   useEffect(() => {
     const content = contentRef.current
-    if (!open || !sheet || !content) return
-    if (!window.matchMedia(SHEET_QUERY).matches) return
-    return attachSheetDrag(content, () => onCloseRef.current())
-  }, [open, sheet])
+    if (!open || !mobile || !content) return
+    if (!window.matchMedia(MOBILE_QUERY).matches) return
+    const detach = [attachSheetDrag(content, () => onCloseRef.current())]
+    if (mobile === "full") detach.push(attachVisibleArea(content))
+    return () => detach.forEach(fn => fn())
+  }, [open, mobile])
 
   if (!open) return null
 
@@ -129,7 +133,7 @@ const Overlay: React.FC<Props> = ({
 
   const overlay = (
     <div
-      className={[styles.backdrop, sheet && styles.sheet, backdropClassName]
+      className={[styles.backdrop, mobile && styles[mobile], backdropClassName]
         .filter(Boolean)
         .join(" ")}
       onMouseDown={handleBackdropMouseDown}
@@ -138,6 +142,7 @@ const Overlay: React.FC<Props> = ({
     >
       <div
         ref={contentRef}
+        data-overlay-content
         className={[styles.content, contentClassName].filter(Boolean).join(" ")}
         style={contentStyle}
       >

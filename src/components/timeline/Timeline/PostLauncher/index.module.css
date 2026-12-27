@@ -8,6 +8,11 @@
   bottom: calc(var(--nav-bar-height) + var(--space-4));
   box-shadow: var(--shadow-floating);
   z-index: 55;
+  transition:
+    opacity 0.15s ease,
+    visibility 0.15s,
+    background-color 0.15s ease,
+    transform 0.12s ease;
 }
 
 /* デスクトップ(サイドバーレイアウト)専用ボタン。Sidebar の #sidebar-action へ
@@ -21,16 +26,22 @@
   display: none;
 }
 
-/* スマホレイアウト時、PostForm は画面上部に固定配置する。
-   Overlay の backdrop は既定で align-items: center のため、フォームの領域が
-   （画像添付や詳細オプション展開などで）拡大すると上下均等に広がり、上端が
-   上方向へ動いてしまう。align-items: flex-start に切り替えて上端を固定し、
-   領域拡大が下方向にのみ起こるようにする。 */
-@media (max-width: 639px) {
-  .postform-backdrop {
-    align-items: flex-start;
-    padding-top: 0;
-  }
+/* 固定表示のフォームと重なる間。visibility で、押すことも読み上げることもできなくする */
+.launcher-covered {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-1) var(--space-1) 0 var(--space-3);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-lg);
 }
 
 /* アイコンのみサイドバー段階(Sidebar側の640px境界と対応):

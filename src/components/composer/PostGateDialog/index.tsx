@@ -263,7 +263,7 @@ export const PostGateDialog = ({
     <Overlay
       open={open}
       onClose={onClose}
-      sheet
+      mobile="sheet"
       contentClassName={ui["width-sm"]}
     >
       <div

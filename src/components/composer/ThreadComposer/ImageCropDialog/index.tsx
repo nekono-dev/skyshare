@@ -199,7 +199,7 @@ export const Component: React.FC<Props> = ({
     <Overlay
       open
       onClose={isProcessing ? () => {} : onCancel}
-      sheet
+      mobile="sheet"
       contentClassName={ui["width-xl"]}
     >
       {isProcessing && <Loading overlay message={t("image.crop.processing")} />}
