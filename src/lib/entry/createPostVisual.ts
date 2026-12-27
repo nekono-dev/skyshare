@@ -15,7 +15,7 @@ import type { SourceImage } from "@/lib/image/sourceImage"
 export type PostVisualSource = {
     images: SourceImage[]
     video?: SourceVideo
-    /** 投稿の自己ラベル。先頭のラベルに保存済みの加工設定（ぼかし・モザイク）でサムネを加工する */
+    /** 投稿の自己ラベル。先頭のラベルに保存済みの設定でサムネをぼかす。無ければぼかさない */
     selfLabels?: string[]
 }
 import { VISUAL_IMAGE_COUNT } from "@/lib/image/postImageLimits"

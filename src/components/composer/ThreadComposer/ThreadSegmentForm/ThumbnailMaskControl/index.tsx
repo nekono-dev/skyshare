@@ -1,15 +1,18 @@
 /**
- * セルフラベル付き投稿のサムネ加工（ぼかし/モザイク）の操作部品。
+ * 投稿のサムネをぼかす設定の操作部品。
  *
- * - スライダーだけで強さを決める。0 は加工なし（トグルは持たない）。
- * - 方式（ぼかし/モザイク）はプルダウンで選ぶ。
+ * - 種類はプルダウンで選ぶ。種類を変えると、強さはその種類の初期値になる。
+ * - 強さ 0 が「ぼかしなし」。プルダウンの「ぼかしなし」も強さ 0 として扱う。
  */
 import React from "react"
 import { useT } from "@/components/i18n/useTranslation"
 import Dropdown from "@/components/common/select/Dropdown"
 import Slider from "@/components/common/input/Slider"
 import {
+  isMaskActive,
+  MASK_INITIAL_STRENGTH,
   MASK_STRENGTH_MAX,
+  THUMBNAIL_MASK_MODES,
   type ThumbnailMask,
   type ThumbnailMaskMode,
 } from "@/lib/image/thumbnailMask"
@@ -21,24 +24,38 @@ type Props = {
   disabled?: boolean
 }
 
+/** プルダウンの「ぼかしなし」の値 */
+const NONE = "none"
+
 export const ThumbnailMaskControl: React.FC<Props> = ({
   mask,
   onChange,
   disabled = false,
 }) => {
   const { t } = useT()
+  const handleModeChange = (value: string) => {
+    if (value === NONE) {
+      onChange({ ...mask, strength: 0 })
+      return
+    }
+    const mode = value as ThumbnailMaskMode
+    // 選択中の種類をもう一度選んだだけなら、調整した強さを保つ
+    if (isMaskActive(mask) && mode === mask.mode) return
+    onChange({ mode, strength: MASK_INITIAL_STRENGTH[mode] })
+  }
   return (
     <div className={styles.root} data-testid="thumbnail-mask-control">
       <Dropdown
         id="thumbnail-mask-mode"
-        value={mask.mode}
+        value={isMaskActive(mask) ? mask.mode : NONE}
         options={[
-          { value: "blur", label: t("image.mask.blur") },
-          { value: "mosaic", label: t("image.mask.mosaic") },
+          { value: NONE, label: t("image.mask.none") },
+          ...THUMBNAIL_MASK_MODES.map(mode => ({
+            value: mode,
+            label: t(`image.mask.${mode}`),
+          })),
         ]}
-        onChange={mode =>
-          onChange({ ...mask, mode: mode as ThumbnailMaskMode })
-        }
+        onChange={handleModeChange}
         disabled={disabled}
         autoWidth
         ariaLabel={t("image.mask.modeAria")}
