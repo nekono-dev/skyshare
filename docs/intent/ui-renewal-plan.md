@@ -38,7 +38,7 @@
 | [x] | **7. 新規投稿の開き方**            | スマホは上端に固定して画面いっぱいに開き、キーボードと重ならない。新規投稿ボタンは、フォームと重なる間だけ隠れる       | `PostLauncher`・`PostPage`                                        | 4・6             |
 | [x] | **8. 共有先を 1 列の 6 択にする**  | 今の 2 つの設定値との対応が、読み書きの両方で単体テストにある。設定画面も同じ部品になる                                | `AutoPopupTargetSelect` の置き換え・`ComposerOptions`・`Settings` | 3                |
 | [x] | **9. 投稿の設定をまとめる**        | 返信・引用・ラベル・言語・共有の設定が 1 つの画面に入り、押すたびに反映される。初期値の保存は今と同じ                  | `PostGateDialog`・`ThreadSegmentForm`・`ComposerOptions`          | 3・4             |
-| [ ] | **10. 文字数・キャンセル・下書き** | 残り文字数を数字と円で出す。書きかけをやめる操作がその場で開く                                                         | `CountedTextInput`・`DraftSaveConfirmDialog`・`ComposerDialogs`   | 3・4             |
+| [x] | **10. 文字数・キャンセル・下書き** | 残り文字数を数字と円で出す。書きかけをやめる操作がその場で開く                                                         | `CountedTextInput`・`DraftSaveConfirmDialog`・`ComposerDialogs`   | 3・4             |
 
 **確認 B**: 投稿・スレッド・下書き・予約・共有を、本物のアカウントで一通り試す。
 

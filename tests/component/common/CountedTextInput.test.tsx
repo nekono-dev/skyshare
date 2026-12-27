@@ -43,12 +43,12 @@ describe("CountedTextInput", () => {
     expect(onChange).toHaveBeenLastCalledWith("abc")
   })
 
-  it("shows the count of the current text", () => {
+  it("shows how many characters are left", () => {
     render(<Harness onChange={() => {}} />)
     fireEvent.change(screen.getByPlaceholderText("本文"), {
       target: { value: "abcd" },
     })
-    expect(screen.getByText(/4/)).toBeTruthy()
+    expect(screen.getByText("6")).toBeTruthy()
   })
 
   it("starts each render with an empty input after cleanup from the previous test", () => {

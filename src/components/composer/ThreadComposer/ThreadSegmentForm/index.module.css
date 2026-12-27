@@ -113,23 +113,40 @@
   z-index: 5;
 }
 
+/* 文字数の行。左に「キャンセル」を置く。出入りしても高さが変わらないよう、ボタンの高さを取る */
+.counter-row,
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 44px;
+}
+
 /* 今の投稿の設定をまとめて示し、押すと設定の画面を開く */
 .settings-button {
-  align-self: flex-start;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
   max-width: 100%;
   min-height: 44px;
-  padding: 0 var(--space-2);
+  padding: 0 var(--space-1) 0 0;
   border: none;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-accent-text);
   font: inherit;
   font-size: var(--font-size-sm);
   font-weight: 600;
   cursor: pointer;
+}
+
+/* 狭い画面でも「誰でも反応可能・日本語」が省略されず、「下書き・予約」と並ぶ大きさ */
+@media (max-width: 639px) {
+  .settings-row {
+    --font-size-sm: 0.875rem;
+  }
 }
 
 .settings-button::after {

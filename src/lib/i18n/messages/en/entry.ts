@@ -30,7 +30,7 @@ export const entry = {
     "entry.draft.thread_one": "Thread ({count} post)",
     "entry.draft.thread_other": "Thread ({count} posts)",
     "entry.draft.empty": "No drafts.",
-    "entry.draft.saveConfirmAria": "Confirm saving draft",
+    "entry.draft.saveConfirm": "Save this post as a draft?",
     "entry.draft.saving": "Saving draft...",
     "entry.draft.save": "Save draft",
     "entry.draft.discard": "Discard",

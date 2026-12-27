@@ -6,9 +6,8 @@
  */
 import { useT } from "@/components/i18n/useTranslation"
 import { useEffect, useId, useState } from "react"
-import CountedTextInput, {
-  type CounterSpec,
-} from "@/components/common/input/CountedTextInput"
+import type { CounterSpec } from "@/components/common/input/CharacterCounters"
+import CountedTextInput from "@/components/common/input/CountedTextInput"
 import Overlay from "@/components/common/dialog/Overlay"
 import { countGraphemes } from "@/lib/share/textCount"
 import ui from "@/styles/ui.module.css"

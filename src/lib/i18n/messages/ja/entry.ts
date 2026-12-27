@@ -25,7 +25,7 @@ export const entry = {
     "entry.deletePosts.deleteAll": "全て削除",
     "entry.draft.thread_other": "スレッド({count}件)",
     "entry.draft.empty": "下書きがありません。",
-    "entry.draft.saveConfirmAria": "下書き保存確認",
+    "entry.draft.saveConfirm": "書きかけの投稿を下書きに保存しますか？",
     "entry.draft.saving": "下書きを保存中...",
     "entry.draft.save": "下書きを保存",
     "entry.draft.discard": "破棄",

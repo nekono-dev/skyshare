@@ -16,9 +16,7 @@ import React, {
   useRef,
   useState,
 } from "react"
-import Collapsible from "@/components/common/section/Collapsible"
 import DraftListPanel from "@/components/composer/ThreadComposer/DraftListPanel"
-import DraftSaveConfirmDialog from "@/components/composer/ThreadComposer/DraftSaveConfirmDialog"
 import InlineIcon from "@/components/common/InlineIcon"
 import Loading from "@/components/common/Loading"
 import Overlay from "@/components/common/dialog/Overlay"
@@ -59,6 +57,7 @@ import { submitThread } from "./rules/submitThread"
 import { useShareToggles } from "@/components/settings/Settings/useShareToggles"
 import ShareTargetSelect from "@/components/common/select/ShareTargetSelect"
 import ComposerOptions from "./ComposerOptions"
+import QuitPanel from "@/components/composer/ThreadComposer/QuitPanel"
 import ComposerDialogs from "./ComposerDialogs"
 import { useDraftFlow } from "./hooks/useDraftFlow"
 import { useScheduleEdit } from "./hooks/useScheduleEdit"
@@ -77,8 +76,8 @@ import {
   removeSegment,
   type SegmentState,
 } from "./rules/segments"
-import styles from "./index.module.css"
 import ui from "@/styles/ui.module.css"
+import styles from "./index.module.css"
 
 type Props = {
   /**
@@ -458,28 +457,119 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
         deleteRestoredFailedSilently,
       })
 
+    const textButton = `${ui["base-button"]} ${ui["text-button"]} ${ui["compact-button"]}`
+    const formActions = {
+      // 固定表示のフォームでは、消すものが無い間は出さない
+      cancel: (variant === "dialog" || hasTextInput) && (
+        <button
+          type="button"
+          className={styles["plain-button"]}
+          disabled={isSubmitting}
+          aria-expanded={draftSaveConfirmOpen || editChoiceOpen}
+          onClick={requestClose}
+        >
+          {t("common.cancel")}
+        </button>
+      ),
+      quitPanel: editChoiceOpen ? (
+        <QuitPanel
+          title={t("schedule.editCancel.title")}
+          busy={editChoiceBusy}
+          discard={{
+            label: t("schedule.editCancel.cancelSchedule"),
+            onClick: () => void handleCancelScheduleAndClose(),
+          }}
+          keep={{
+            label: t("schedule.editCancel.keep"),
+            onClick: () => {
+              setEditChoiceOpen(false)
+              closeForm()
+              goToPendingNavigation()
+            },
+          }}
+          back={{
+            label: t("schedule.editCancel.continue"),
+            onClick: () => {
+              setEditChoiceOpen(false)
+              setPendingNavigation(null)
+            },
+          }}
+        />
+      ) : draftSaveConfirmOpen ? (
+        <QuitPanel
+          title={t("entry.draft.saveConfirm")}
+          busy={isSavingDraft}
+          discard={{
+            label: t("entry.draft.discard"),
+            onClick: handleDiscardDraftAndClose,
+          }}
+          keep={{
+            label: t(isSavingDraft ? "entry.draft.saving" : "entry.draft.save"),
+            onClick: () => void handleSaveDraftAndClose(),
+          }}
+          back={{
+            label: t("entry.draft.keepEditing"),
+            onClick: () => {
+              setDraftSaveConfirmOpen(false)
+              setPendingNavigation(null)
+            },
+          }}
+        />
+      ) : null,
+      drafts: (
+        <button
+          type="button"
+          className={`${styles["plain-button"]} ${styles["accent-button"]}`}
+          disabled={isSubmitting}
+          onClick={() => {
+            void openDraftPicker()
+          }}
+        >
+          {t("post.composer.drafts")}
+        </button>
+      ),
+      shareTarget: (
+        <ShareTargetSelect
+          value={shareToggles.shareTarget}
+          onChange={shareToggles.onShareTargetChange}
+          disabled={isSubmitting || scheduledRunAt !== null}
+          note={
+            scheduledRunAt !== null
+              ? t("post.shareTarget.scheduled")
+              : undefined
+          }
+        />
+      ),
+      submit: (
+        <button
+          className={`${textButton} ${ui["blue-button"]}`}
+          type="submit"
+          disabled={isSubmitting || !canSubmitNow}
+          data-testid="composer-submit"
+          title={
+            guestMode
+              ? t("post.composer.guestSubmitNotice")
+              : target.kind !== "post" && hasVideo
+                ? t("schedule.unavailableVideo")
+                : undefined
+          }
+        >
+          {t(submitLabelKey(scheduleMode, isThread))}
+        </button>
+      ),
+    }
+
     return (
       <>
         <ComposerDialogs
           applyDraftToForm={applyDraftToForm}
-          closeForm={closeForm}
           draftItems={draftItems}
           draftListError={draftListError}
           draftListLoading={draftListLoading}
           draftModalOpen={draftModalOpen}
           setDraftModalOpen={setDraftModalOpen}
-          draftSaveConfirmOpen={draftSaveConfirmOpen}
-          setDraftSaveConfirmOpen={setDraftSaveConfirmOpen}
-          goToPendingNavigation={goToPendingNavigation}
-          handleSaveDraftAndClose={handleSaveDraftAndClose}
-          handleDiscardDraftAndClose={handleDiscardDraftAndClose}
-          isSavingDraft={isSavingDraft}
-          setPendingNavigation={setPendingNavigation}
           setDraftItems={setDraftItems}
           requestNavigation={requestNavigation}
-          editChoiceOpen={editChoiceOpen}
-          setEditChoiceOpen={setEditChoiceOpen}
-          editChoiceBusy={editChoiceBusy}
           scheduleLoading={scheduleLoading}
           setupGuideOpen={setupGuideOpen}
           setSetupGuideOpen={setSetupGuideOpen}
@@ -489,7 +579,6 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
           setDraftTab={setDraftTab}
           scheduleRegistered={scheduleRegistered}
           applyScheduleToForm={applyScheduleToForm}
-          handleCancelScheduleAndClose={handleCancelScheduleAndClose}
           shareRequest={shareRequest}
           setShareRequest={setShareRequest}
         />
@@ -507,53 +596,6 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
               }
             />
           )}
-          <div
-            className={`${ui["base-component"]} ${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-between"]}`}
-          >
-            <div className={`${ui["base-component"]}`}>
-              {/* page表示では入力が空のとき（クリア対象がないため）非表示にする */}
-              {(variant === "dialog" || hasTextInput) && (
-                <button
-                  type="button"
-                  className={`${ui["base-button"]} ${ui["text-button"]} ${ui["white-button"]} ${ui["compact-button"]}`}
-                  aria-label={t("common.cancel")}
-                  disabled={isSubmitting}
-                  onClick={requestClose}
-                >
-                  {t("common.cancel")}
-                </button>
-              )}
-            </div>
-            <div className={`${ui["base-component"]}`}>
-              <button
-                type="button"
-                className={`${ui["base-button"]} ${ui["text-button"]} ${ui["white-button"]} ${ui["compact-button"]}`}
-                disabled={isSubmitting}
-                onClick={() => {
-                  void openDraftPicker()
-                }}
-              >
-                {t("post.composer.drafts")}
-              </button>
-              <button
-                form={entryFormId}
-                className={`${ui["base-button"]} ${ui["text-button"]} ${ui["blue-button"]} ${ui["compact-button"]}`}
-                type="submit"
-                disabled={isSubmitting || !canSubmitNow}
-                data-testid="composer-submit"
-                title={
-                  guestMode
-                    ? t("post.composer.guestSubmitNotice")
-                    : target.kind !== "post" && hasVideo
-                      ? t("schedule.unavailableVideo")
-                      : undefined
-                }
-              >
-                {t(submitLabelKey(scheduleMode, isThread))}
-              </button>
-            </div>
-          </div>
-
           <form
             id={entryFormId}
             ref={entryFormRef}
@@ -642,6 +684,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
                   ) : undefined
                 }
                 scheduled={scheduledRunAt !== null}
+                formActions={formActions}
                 sharedSettings={
                   <ComposerOptions
                     disabled={isSubmitting}
@@ -681,16 +724,6 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
               </div>
             )}
 
-            <ShareTargetSelect
-              value={shareToggles.shareTarget}
-              onChange={shareToggles.onShareTargetChange}
-              disabled={isSubmitting || scheduledRunAt !== null}
-              note={
-                scheduledRunAt !== null
-                  ? t("post.shareTarget.scheduled")
-                  : undefined
-              }
-            />
             {status !== null && (
               <div
                 id="status"

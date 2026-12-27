@@ -8,7 +8,9 @@ import { useT } from "@/components/i18n/useTranslation"
 import type { PlainMessageKey } from "@/lib/i18n/translate"
 import React, { useEffect, useRef, useState } from "react"
 import Avatar from "@/components/common/media/Avatar"
-import { type CounterSpec } from "@/components/common/input/CountedTextInput"
+import CharacterCounters, {
+  type CounterSpec,
+} from "@/components/common/input/CharacterCounters"
 import ImagePicker, {
   type ImagePickerHandle,
 } from "@/components/composer/ThreadComposer/ImagePicker"
@@ -87,6 +89,19 @@ type Props = {
   runAtPicker?: React.ReactNode
   /** 予約の実行日時が設定されているか。設定中は動画を添付できない */
   scheduled?: boolean
+  /** フォーム全体の操作。編集中のセグメントの中に、決まった場所で出す */
+  formActions: {
+    /** 文字数の左: 書きかけをやめる */
+    cancel: React.ReactNode
+    /** 文字数のすぐ下: やめる前の確認（開いているときだけ） */
+    quitPanel: React.ReactNode
+    /** 投稿の設定の右: 下書きを開く */
+    drafts: React.ReactNode
+    /** 道具の行の上: 投稿後に開く共有先 */
+    shareTarget: React.ReactNode
+    /** 道具の行の右端: 投稿する */
+    submit: React.ReactNode
+  }
   /** 「投稿の設定」の画面の最後に置く、スレッド全体に共通の設定 */
   sharedSettings?: React.ReactNode
   onRemove: () => void
@@ -211,6 +226,7 @@ const Component: React.FC<Props> = ({
   onAddSegment,
   runAtPicker,
   scheduled = false,
+  formActions,
   sharedSettings,
   onRemove,
   onChange,
@@ -494,7 +510,6 @@ const Component: React.FC<Props> = ({
                 onCompositionEnd={suggest.handleCompositionEnd}
                 onCaretMove={suggest.handleCaretMove}
                 disabled={disabled}
-                counters={textCounters}
                 wrapperClassName={styles["text-input-wrapper"]}
                 editorRef={editorRef}
               />
@@ -510,19 +525,27 @@ const Component: React.FC<Props> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            className={styles["settings-button"]}
-            disabled={disabled}
-            aria-haspopup="dialog"
-            aria-expanded={settingsOpen}
-            onClick={() => setSettingsOpen(true)}
-          >
-            <img src={globeIcon.src} width={18} height={18} alt="" />
-            <span className={styles["settings-summary"]}>
-              {settingsSummary}
-            </span>
-          </button>
+          <div className={styles["counter-row"]}>
+            <div>{isActive && formActions.cancel}</div>
+            <CharacterCounters value={segment.text} counters={textCounters} />
+          </div>
+          {isActive && formActions.quitPanel}
+          <div className={styles["settings-row"]}>
+            <button
+              type="button"
+              className={styles["settings-button"]}
+              disabled={disabled}
+              aria-haspopup="dialog"
+              aria-expanded={settingsOpen}
+              onClick={() => setSettingsOpen(true)}
+            >
+              <img src={globeIcon.src} width={18} height={18} alt="" />
+              <span className={styles["settings-summary"]}>
+                {settingsSummary}
+              </span>
+            </button>
+            {isActive && formActions.drafts}
+          </div>
           <SettingsDialog
             open={settingsOpen}
             title={t("post.settings.title")}
@@ -563,9 +586,10 @@ const Component: React.FC<Props> = ({
             {sharedSettings}
           </SettingsDialog>
 
+          {isActive && formActions.shareTarget}
           <div
             ref={toolboxRef}
-            className={`${ui["base-component"]} ${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-between"]} ${ui["toolbar-wrap"]}`}
+            className={`${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-between"]} ${ui["toolbar-wrap"]}`}
           >
             <div
               className={`${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-left"]} ${ui["toolbar-wrap"]} ${ui["toolbar-auto-width"]}`}
@@ -614,11 +638,6 @@ const Component: React.FC<Props> = ({
                   setMaskPending(prev => ({ ...prev, video }))
                 }
               />
-            </div>
-
-            <div
-              className={`${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-right"]} ${ui["toolbar-wrap"]} ${ui["toolbar-auto-width"]}`}
-            >
               {runAtPicker}
               <button
                 type="button"
@@ -640,6 +659,7 @@ const Component: React.FC<Props> = ({
                 />
               </button>
             </div>
+            {isActive && formActions.submit}
           </div>
           {/* 添付に応じて現れる追加操作は、現れたときに上の行の並びを崩さないよう別の行に置く */}
           {(hasMedia || ogpFetch.detectedUrl) && (

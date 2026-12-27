@@ -46,7 +46,7 @@ test.describe("post launcher", () => {
             await expect(buttonOf(page)).toBeVisible()
 
             // フォームがボタンの高さまで届く、背の低い画面にする
-            await page.setViewportSize({ width: 390, height: 480 })
+            await page.setViewportSize({ width: 390, height: 400 })
             await expect(buttonOf(page)).toBeHidden()
             await page.evaluate(() => window.scrollTo(0, 600))
             await expect(buttonOf(page)).toBeVisible()

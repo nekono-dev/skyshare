@@ -1,0 +1,27 @@
+.anchor {
+  margin: var(--space-1) 0 var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--color-gray);
+  outline: none;
+  scroll-margin: var(--space-4);
+}
+
+.back {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--space-3) var(--space-2);
+  border: none;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.back:focus-visible {
+  outline: 2px solid var(--color-bluesky);
+  outline-offset: -4px;
+  border-radius: var(--radius-md);
+}
