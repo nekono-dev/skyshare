@@ -3,7 +3,7 @@ export const nav = {
     "nav.main": "メインナビゲーション",
     "nav.entries": "Entry一覧",
     "nav.post": "Post一覧",
-    "nav.accounts": "アカウントの切り替え",
+    "nav.accounts": "アカウント",
     "nav.accountsAria": "アカウント切り替え",
     "nav.settings": "設定",
     "pageTitle.home": "{service}",

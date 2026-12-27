@@ -41,13 +41,14 @@ test.describe("navigation", () => {
         await page.goto("/?guest=1")
         await page.waitForLoadState("networkidle")
         const sidebar = nav(page, "sidebar")
-        const top = async () => Math.round((await sidebar.boundingBox())!.y)
-        const before = await top()
         await page.evaluate(() => window.scrollTo(0, 900))
         await expect
             .poll(() => page.evaluate(() => scrollY))
             .toBeGreaterThan(300)
-        expect(await top()).toBe(before)
+        for (const name of ["Post一覧", "Entry一覧", "設定"])
+            await expect(sidebar.getByRole("link", { name })).toBeInViewport({
+                ratio: 1,
+            })
 
         await sidebar.getByRole("button", { name: "新規投稿" }).click()
         const dialog = page.getByRole("dialog", { name: "投稿フォーム" })
