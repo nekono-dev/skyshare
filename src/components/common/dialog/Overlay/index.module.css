@@ -46,3 +46,43 @@
     max-width: 640px;
   }
 }
+
+/* スマホ幅では画面の下側に置く。上端の短い線は、下に引けることの目印。
+   幅と余白は、共通UI（ui.width-* など）より優先させる。 */
+@media (max-width: 639px) {
+  .sheet {
+    align-items: flex-end;
+  }
+
+  .sheet .content {
+    width: 100%;
+    max-width: none;
+    max-height: calc(100dvh - 48px);
+    padding: 0 var(--space-1) calc(var(--space-2) + env(safe-area-inset-bottom));
+    border: none;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    animation: sheet-in 0.28s cubic-bezier(0.2, 0.9, 0.25, 1);
+  }
+
+  .sheet .content::before {
+    content: "";
+    display: block;
+    width: 40px;
+    height: 5px;
+    margin: var(--space-2) auto var(--space-1);
+    border-radius: var(--radius-pill);
+    background: var(--color-gray-hover);
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet .content {
+    animation: none;
+  }
+}

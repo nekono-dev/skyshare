@@ -260,12 +260,16 @@ export const PostGateDialog = ({
   }
 
   return (
-    <Overlay open={open} onClose={onClose} contentClassName={ui["width-sm"]}>
+    <Overlay
+      open={open}
+      onClose={onClose}
+      sheet
+      contentClassName={ui["width-sm"]}
+    >
       <div
         className={`${ui["base-card"]} ${ui["dialog-card"]} ${ui["base-padding"]}`}
         role="dialog"
         aria-label={t("post.gate.title")}
-        style={{ maxHeight: "80vh", overflow: "auto" }}
       >
         <h2 className={ui.subject}>{t("post.gate.title")}</h2>
 

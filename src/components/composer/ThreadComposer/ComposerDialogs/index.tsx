@@ -113,7 +113,7 @@ const ComposerDialogs = (props: Props) => {
       <Overlay
         open={draftModalOpen}
         onClose={() => setDraftModalOpen(false)}
-        backdropClassName={styles["draft-list-backdrop"]}
+        sheet
         contentClassName={`${ui["width-lg"]} ${styles["draft-list-overlay"]}`}
       >
         <div

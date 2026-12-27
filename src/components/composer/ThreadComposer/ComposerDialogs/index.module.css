@@ -1,10 +1,7 @@
-.draft-list-backdrop {
-  align-items: flex-start;
-  padding-top: 0;
-}
-
 .draft-list-body {
   padding: var(--space-2) var(--space-1);
+  /* 件数やタブの切り替えで画面の高さが動かないよう、少ないときの高さも決める */
+  min-height: min(20rem, 40vh);
   max-height: 60vh;
   overflow-y: auto;
 }

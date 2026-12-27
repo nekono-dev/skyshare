@@ -199,15 +199,21 @@ export const Component: React.FC<Props> = ({
     <Overlay
       open
       onClose={isProcessing ? () => {} : onCancel}
+      sheet
       contentClassName={ui["width-xl"]}
     >
       {isProcessing && <Loading overlay message={t("image.crop.processing")} />}
-      <div className={`${ui["base-card"]} ${ui["dialog-card"]}`}>
+      <div
+        className={`${ui["base-card"]} ${ui["dialog-card"]}`}
+        role="dialog"
+        aria-label={t("image.crop.title")}
+      >
         <h3 className={styles.title}>{t("image.crop.title")}</h3>
         <p className={styles.caption}>{t("image.crop.caption")}</p>
 
         <div
           className={`${styles["composite-area"]} ${styles[`layout${count}`]}`}
+          data-no-sheet-drag
         >
           {slotDefs.map((def, i) => (
             <div
