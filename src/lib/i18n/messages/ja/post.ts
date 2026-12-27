@@ -34,7 +34,7 @@ export const post = {
     "post.stats.quote": "引用",
     "post.threadExpand_other": "スレッドを展開（{count}件）",
     "post.threadCollapse": "折りたたむ",
-    "post.suggest.trending": "トレンド",
+    "post.suggest.search": "みんなの投稿から",
 
     "post.timeline.loadFailed": "投稿一覧の取得に失敗しました。",
     "post.timeline.initializing": "初期化中...",

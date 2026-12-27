@@ -41,7 +41,7 @@ type Props = {
   onKeyDown?: (e: React.KeyboardEvent<HTMLDivElement>) => void
   onCompositionStart?: () => void
   onCompositionEnd?: () => void
-  /** クリック/キー操作によるキャレット移動の通知（サジェスト機能のトリガー再評価に使う） */
+  /** クリック・キー操作でのカーソル移動と、変換中の入力の通知（候補を出すかの判定に使う） */
   onCaretMove?: () => void
   counters?: CounterSpec[]
   wrapperClassName?: string
@@ -203,7 +203,11 @@ const Component: React.FC<Props> = ({
   }, [value, autoGrow, rows, maxRows])
 
   const handleInput = () => {
-    if (isComposingRef.current) return
+    if (isComposingRef.current) {
+      // 変換中の文字は onChange で伝えない（表示の同期が変換を中断させるため）。位置が動いたことだけ伝える
+      onCaretMove?.()
+      return
+    }
     const root = editorRef.current
     if (!root) return
     onChange(extractPlainText(root))

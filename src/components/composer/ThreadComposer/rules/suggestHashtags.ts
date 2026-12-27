@@ -1,56 +1,48 @@
 /**
- * ハッシュタグ候補（トレンド＋ローカル履歴）のマージ・重複排除・プレフィックス絞込。
+ * ハッシュタグの候補（自分が使ったタグと、投稿の検索で見つかったタグ）の組み立て。
  *
- * 責務と処理概要:
- * - Bluesky公開APIにはハッシュタグの「#プレフィックス検索」typeahead APIが存在せず、
- *   `app.bsky.unspecced.getTrendingTopics`（クエリ非対応・グローバルなトレンド上位のみ）しかない。
- * - この制約を補うため、このブラウザで過去に自分が使ったタグの履歴
- *   （`src/lib/settings/hashtagHistorySettings.ts`）を優先的に候補へ混ぜる。
+ * - 自分が使ったタグ（`src/lib/settings/hashtagHistorySettings.ts`）は通信せずに得られるため、先に出す。
+ *   検索の結果（`src/lib/atproto/suggest.ts`）は後から下に足し、先に出した候補の位置は変えない。
  */
 import { readHashtagHistory } from "@/lib/settings/hashtagHistorySettings"
-import { getTrendingTagSuggestions } from "@/lib/atproto/suggest"
+import type { TagSuggestion } from "@/lib/atproto/suggest"
 
-export type HashtagCandidate = { tag: string; source: "history" | "trending" }
+export type HashtagCandidate = { tag: string; source: "history" | "search" }
 
 const HASHTAG_SUGGEST_LIMIT = 5
 
+/** 自分が使ったタグのうち、前方が一致するものを新しい順に返す。`accountDid` が未解決なら空配列。 */
+export const getHistoryTagCandidates = (
+    prefix: string,
+    accountDid?: string | null,
+): HashtagCandidate[] =>
+    readHashtagHistory(accountDid)
+        .filter(e => e.tag.toLowerCase().startsWith(prefix.toLowerCase()))
+        .slice(0, HASHTAG_SUGGEST_LIMIT)
+        .map(e => ({ tag: e.tag, source: "history" }))
+
 /**
- * プレフィックスに一致するハッシュタグ候補を、ローカル履歴優先＋トレンド補完で返す。
- *
- * 処理の趣旨:
- * - 履歴（使用時刻の新しい順）を先に並べ、トレンドは履歴に無いもの（大文字小文字無視で比較）だけを
- *   後ろに追加する。
+ * 既に出している候補の下に、検索で見つかったタグを足す。
  *
  * Input:
- * - `prefix`: 絞り込み対象のプレフィックス文字列（"#"は含まない、空文字可）
- * - `signal`: トレンド取得用の AbortSignal
- * - `accountDid`: 履歴を分離するアカウントの識別子。未解決なら履歴は空扱い
+ * - `prefix`: 入力中のタグ（"#"は含まない）
+ * - `current`: 既に出している候補
+ * - `found`: 検索で見つかったタグ
  *
  * Output:
- * - 候補の配列（最大 `HASHTAG_SUGGEST_LIMIT` 件）
+ * - 候補の配列（最大 `HASHTAG_SUGGEST_LIMIT` 件）。前方が一致しないものと、大文字・小文字だけが違う重複は除く
  */
-export const getHashtagCandidates = async ({
-    prefix,
-    signal,
-    accountDid,
-}: {
-    prefix: string
-    signal?: AbortSignal
-    accountDid?: string | null
-}): Promise<HashtagCandidate[]> => {
-    const lowerPrefix = prefix.toLowerCase()
-
-    const history = readHashtagHistory(accountDid)
-        .filter(e => e.tag.toLowerCase().startsWith(lowerPrefix))
-        .map(e => ({ tag: e.tag, source: "history" as const }))
-
-    const trending = (await getTrendingTagSuggestions({ signal }))
-        .filter(t => t.tag.toLowerCase().startsWith(lowerPrefix))
-        .filter(
-            t =>
-                !history.some(h => h.tag.toLowerCase() === t.tag.toLowerCase()),
-        )
-        .map(t => ({ tag: t.tag, source: "trending" as const }))
-
-    return [...history, ...trending].slice(0, HASHTAG_SUGGEST_LIMIT)
+export const appendTagCandidates = (
+    prefix: string,
+    current: HashtagCandidate[],
+    found: TagSuggestion[],
+): HashtagCandidate[] => {
+    const result = [...current]
+    for (const { tag } of found) {
+        const key = tag.toLowerCase()
+        if (!key.startsWith(prefix.toLowerCase())) continue
+        if (result.some(c => c.tag.toLowerCase() === key)) continue
+        result.push({ tag, source: "search" })
+    }
+    return result.slice(0, HASHTAG_SUGGEST_LIMIT)
 }
