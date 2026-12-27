@@ -12,7 +12,8 @@ import { getSession } from "@/client/openapi/client"
 import InlineIcon from "@/components/common/InlineIcon"
 import LocaleSelect from "@/components/common/select/LocaleSelect"
 import ThemeModeSelect from "@/components/common/select/ThemeModeSelect"
-import PostGateDialog from "@/components/composer/PostGateDialog"
+import SettingsDialog from "@/components/common/dialog/SettingsDialog"
+import PostGateFields from "@/components/composer/PostGateFields"
 import ScheduleSetting from "@/components/schedule/ScheduleSetting"
 import SettingList, {
   type SettingListItem,
@@ -390,17 +391,20 @@ export const Settings = () => {
         <SettingList items={crossPostItems} />
       </section>
 
-      <PostGateDialog
+      <SettingsDialog
         open={gateDialogOpen}
+        title={t("settings.gate.label")}
         onClose={() => setGateDialogOpen(false)}
-        value={defaultGate}
-        accountDid={accountDid}
-        onChange={next => {
-          setDefaultGate(next)
-          writePostGateDefaultSetting(next)
-          setGateDialogOpen(false)
-        }}
-      />
+      >
+        <PostGateFields
+          value={defaultGate}
+          accountDid={accountDid}
+          onChange={next => {
+            setDefaultGate(next)
+            writePostGateDefaultSetting(next)
+          }}
+        />
+      </SettingsDialog>
     </div>
   )
 }

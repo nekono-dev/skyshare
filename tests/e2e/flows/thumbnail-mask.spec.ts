@@ -44,8 +44,10 @@ test.describe("thumbnail mask flow", () => {
             .locator('input[type="file"][accept="image/*"]')
             .first()
             .setInputFiles(IMAGE)
+        await page.getByRole("button", { name: "誰でも反応可能" }).click()
         await page.getByRole("combobox", { name: "コンテンツラベル" }).click()
         await page.getByRole("option").nth(1).click()
+        await page.keyboard.press("Escape")
 
         const slider = page.getByRole("slider").first()
         await expect(slider).toBeVisible()

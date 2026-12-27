@@ -93,7 +93,9 @@ export const post = {
     "post.shareDialog.mastodon": "Post to Mastodon",
     "post.shareDialog.misskey": "Post to Misskey",
 
-    "post.gate.title": "Reply and quote settings",
+    "post.gate.audience": "Who can reply",
+    "post.gate.or": "Limit who can reply",
+    "post.gate.orWithLimit": "Or limit who can reply (up to {max})",
     "post.gate.mentioned": "People you mention",
     "post.gate.follower": "Your followers",
     "post.gate.following": "People you follow",
@@ -103,7 +105,6 @@ export const post = {
     "post.gate.listsLoading": "Loading lists...",
     "post.gate.listsLoadFailed": "Failed to load your lists.",
     "post.gate.listsEmpty": "You have no lists.",
-    "post.gate.limit": "You can select up to {max}.",
     "post.gate.allowQuote": "Allow quoting",
 
     "post.segment.dropMedia": "Drop an image or video to attach",
@@ -132,11 +133,11 @@ export const post = {
         "This is a demo post. Nothing is posted to Bluesky",
     "post.composer.submitAll": "Post all",
     "post.composer.submit": "Post",
-    "post.composer.manualImageAttach": "Attach images manually (no URL)",
-    "post.composer.linkCardPriority": "Prefer the Skyshare link card",
     "post.composer.counterLabel.taittsuu": "Taittsuu",
-    "post.composer.truncateIntentText": "Truncate long text when sharing",
-    "post.composer.moreOptions": "More options",
+    "post.settings.title": "Post settings",
+    "post.settings.label": "Label",
+    "post.settings.language": "Language",
+    "post.settings.manualImageAttachNote": "No Skyshare URL is issued.",
 
     "post.submit.postFailed": "Failed to post to Bluesky.",
     "post.submit.entryCreateFailed":

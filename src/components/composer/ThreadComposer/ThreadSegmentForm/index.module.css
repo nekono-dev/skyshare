@@ -113,9 +113,68 @@
   z-index: 5;
 }
 
-.gate-button-active {
-  border-color: var(--color-bluesky);
+/* 今の投稿の設定をまとめて示し、押すと設定の画面を開く */
+.settings-button {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
   color: var(--color-accent-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.settings-button::after {
+  content: "";
+  flex: none;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-top: -0.2rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.settings-button:focus-visible {
+  outline: 2px solid var(--color-bluesky);
+  outline-offset: -2px;
+}
+
+.settings-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.settings-summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ラベルと言語を横に並べる */
+.settings-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.settings-select {
+  width: 100%;
+}
+
+.settings-label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
 }
 
 /* 投稿ボタンが押せない理由。ツールバーとプレビューの間に、控えめな文字サイズで右寄せ表示する */

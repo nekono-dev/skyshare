@@ -22,10 +22,15 @@ import VideoPicker, {
   type VideoUpload,
 } from "@/components/composer/ThreadComposer/ThreadSegmentForm/VideoPicker"
 import ThumbnailAdjustButton from "@/components/composer/ThreadComposer/ThreadSegmentForm/ThumbnailAdjustButton"
-import LanguageSelect from "@/components/composer/ThreadComposer/ThreadSegmentForm/LanguageSelect"
-import PostGateDialog from "@/components/composer/PostGateDialog"
+import LanguageSelect, {
+  postLanguageName,
+} from "@/components/composer/ThreadComposer/ThreadSegmentForm/LanguageSelect"
+import SettingsDialog from "@/components/common/dialog/SettingsDialog"
+import PostGateFields from "@/components/composer/PostGateFields"
 import ThumbnailMaskControl from "@/components/composer/ThreadComposer/ThreadSegmentForm/ThumbnailMaskControl"
-import SelfLabelsSelect from "@/components/composer/ThreadComposer/SelfLabelsSelect"
+import SelfLabelsSelect, {
+  selfLabelNameKey,
+} from "@/components/composer/ThreadComposer/SelfLabelsSelect"
 import SuggestPopover from "@/components/composer/ThreadComposer/ThreadSegmentForm/SuggestPopover"
 import {
   defaultThumbnailMask,
@@ -54,6 +59,7 @@ import {
 import { resolveVideoMimeType } from "@/lib/video/probeVideo"
 import styles from "./index.module.css"
 import ui from "@/styles/ui.module.css"
+import globeIcon from "@/images/globe.svg"
 import plusIcon from "@/images/plus.svg"
 
 type Props = {
@@ -81,6 +87,8 @@ type Props = {
   runAtPicker?: React.ReactNode
   /** 予約の実行日時が設定されているか。設定中は動画を添付できない */
   scheduled?: boolean
+  /** 「投稿の設定」の画面の最後に置く、スレッド全体に共通の設定 */
+  sharedSettings?: React.ReactNode
   onRemove: () => void
   onChange: (next: SegmentState) => void
   onRequestSubmit: () => void
@@ -203,6 +211,7 @@ const Component: React.FC<Props> = ({
   onAddSegment,
   runAtPicker,
   scheduled = false,
+  sharedSettings,
   onRemove,
   onChange,
   onRequestSubmit,
@@ -230,7 +239,18 @@ const Component: React.FC<Props> = ({
     },
     t("post.composer.counterLabel.taittsuu"),
   )
-  const [postGateDialogOpen, setPostGateDialogOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  // 今の設定を、ボタンに「誰でも反応可能・日本語」のようにまとめて出す
+  const labelNameKey = selfLabelNameKey(segment.selfLabel)
+  const settingsSummary = [
+    isDefaultPostGateValue(segment.postGate)
+      ? t("post.segment.gateOpen")
+      : t("post.segment.gateRestricted"),
+    labelNameKey && t(labelNameKey),
+    postLanguageName(segment.languageCode),
+  ]
+    .filter(Boolean)
+    .join("・")
   const [isDraggingMedia, setIsDraggingMedia] = useState(false)
   const imagePickerRef = useRef<ImagePickerHandle>(null)
   // 画像か動画を添付しているか（サムネの調整とぼかしの操作を出す条件）
@@ -490,44 +510,58 @@ const Component: React.FC<Props> = ({
             </div>
           </div>
 
-          <div
-            className={`${ui["base-component"]} ${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-left"]} ${ui["toolbar-wrap"]}`}
-          >
-            <button
-              type="button"
-              className={`${ui["base-button"]} ${ui["text-button"]} ${ui["gray-button"]} ${!isDefaultPostGateValue(segment.postGate) ? styles["gate-button-active"] : ""}`}
-              disabled={disabled}
-              aria-label={
-                isDefaultPostGateValue(segment.postGate)
-                  ? t("post.segment.gateOpen")
-                  : t("post.segment.gateRestricted")
-              }
-              onClick={() => setPostGateDialogOpen(true)}
-            >
-              {isDefaultPostGateValue(segment.postGate)
-                ? t("post.segment.gateOpen")
-                : t("post.segment.gateRestricted")}
-            </button>
-            <SelfLabelsSelect
-              id={`thread-segment-${index}-self-label`}
-              value={segment.selfLabel}
-              onChange={selfLabel => update({ selfLabel })}
-              disabled={disabled}
-              autoWidth
-            />
-          </div>
-
-          <PostGateDialog
-            open={postGateDialogOpen}
-            onClose={() => setPostGateDialogOpen(false)}
-            value={segment.postGate}
-            accountDid={accountDid}
+          <button
+            type="button"
+            className={styles["settings-button"]}
             disabled={disabled}
-            onChange={next => {
-              update({ postGate: next })
-              setPostGateDialogOpen(false)
-            }}
-          />
+            aria-haspopup="dialog"
+            aria-expanded={settingsOpen}
+            onClick={() => setSettingsOpen(true)}
+          >
+            <img src={globeIcon.src} width={18} height={18} alt="" />
+            <span className={styles["settings-summary"]}>
+              {settingsSummary}
+            </span>
+          </button>
+          <SettingsDialog
+            open={settingsOpen}
+            title={t("post.settings.title")}
+            onClose={() => setSettingsOpen(false)}
+          >
+            <PostGateFields
+              value={segment.postGate}
+              accountDid={accountDid}
+              disabled={disabled}
+              onChange={postGate => update({ postGate })}
+            />
+            <div className={styles["settings-pair"]}>
+              <div>
+                <span className={styles["settings-label"]} aria-hidden>
+                  {t("post.settings.label")}
+                </span>
+                <SelfLabelsSelect
+                  id={`thread-segment-${index}-self-label`}
+                  className={styles["settings-select"]}
+                  value={segment.selfLabel}
+                  onChange={selfLabel => update({ selfLabel })}
+                  disabled={disabled}
+                />
+              </div>
+              <div>
+                <span className={styles["settings-label"]} aria-hidden>
+                  {t("post.settings.language")}
+                </span>
+                <LanguageSelect
+                  id={`thread-segment-${index}-language`}
+                  className={styles["settings-select"]}
+                  value={segment.languageCode}
+                  onChange={languageCode => update({ languageCode })}
+                  disabled={disabled}
+                />
+              </div>
+            </div>
+            {sharedSettings}
+          </SettingsDialog>
 
           <div
             ref={toolboxRef}
@@ -605,13 +639,6 @@ const Component: React.FC<Props> = ({
                   alt=""
                 />
               </button>
-              <LanguageSelect
-                id={`thread-segment-${index}-language`}
-                value={segment.languageCode}
-                onChange={languageCode => update({ languageCode })}
-                disabled={disabled}
-                autoWidth
-              />
             </div>
           </div>
           {/* 添付に応じて現れる追加操作は、現れたときに上の行の並びを崩さないよう別の行に置く */}

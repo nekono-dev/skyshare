@@ -57,6 +57,7 @@ import { submitSchedule } from "@/lib/schedule/submitSchedule"
 import { useScheduleAvailability } from "@/components/schedule/ScheduleSetting/useScheduleAvailability"
 import { submitThread } from "./rules/submitThread"
 import { useShareToggles } from "@/components/settings/Settings/useShareToggles"
+import ShareTargetSelect from "@/components/common/select/ShareTargetSelect"
 import ComposerOptions from "./ComposerOptions"
 import ComposerDialogs from "./ComposerDialogs"
 import { useDraftFlow } from "./hooks/useDraftFlow"
@@ -641,6 +642,24 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
                   ) : undefined
                 }
                 scheduled={scheduledRunAt !== null}
+                sharedSettings={
+                  <ComposerOptions
+                    disabled={isSubmitting}
+                    shareToggles={shareToggles}
+                    syncGateDefaultAfterPost={syncGateDefaultAfterPost}
+                    onSyncGateDefaultAfterPostChange={next => {
+                      setSyncGateDefaultAfterPost(next)
+                      writeSyncGateDefaultAfterPostSetting(next)
+                    }}
+                    effectivePinnedFormDisabled={effectivePinnedFormDisabled}
+                    timelineHidden={timelineHidden}
+                    onPinnedFormDisabledChange={next => {
+                      setPinnedFormDisabled(next)
+                      writePinnedFormDisabledSetting(next)
+                      onPinnedFormDisabledChange?.(next)
+                    }}
+                  />
+                }
                 counterTargets={counterTargets}
                 estimatedEntryUrl={estimatedEntryUrl}
               />
@@ -662,22 +681,15 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
               </div>
             )}
 
-            <ComposerOptions
-              isSubmitting={isSubmitting}
-              scheduled={scheduledRunAt !== null}
-              shareToggles={shareToggles}
-              syncGateDefaultAfterPost={syncGateDefaultAfterPost}
-              onSyncGateDefaultAfterPostChange={next => {
-                setSyncGateDefaultAfterPost(next)
-                writeSyncGateDefaultAfterPostSetting(next)
-              }}
-              effectivePinnedFormDisabled={effectivePinnedFormDisabled}
-              timelineHidden={timelineHidden}
-              onPinnedFormDisabledChange={next => {
-                setPinnedFormDisabled(next)
-                writePinnedFormDisabledSetting(next)
-                onPinnedFormDisabledChange?.(next)
-              }}
+            <ShareTargetSelect
+              value={shareToggles.shareTarget}
+              onChange={shareToggles.onShareTargetChange}
+              disabled={isSubmitting || scheduledRunAt !== null}
+              note={
+                scheduledRunAt !== null
+                  ? t("post.shareTarget.scheduled")
+                  : undefined
+              }
             />
             {status !== null && (
               <div

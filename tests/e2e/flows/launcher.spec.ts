@@ -31,8 +31,8 @@ test.describe("post launcher", () => {
                 .poll(() => content.boundingBox())
                 .toEqual({ x: 0, y: 0, width: 390, height: 844 })
             const top = (await heading.boundingBox())!.y
-            await dialog.getByRole("button", { name: "詳細オプション" }).click()
             await page.keyboard.type("本文")
+            await dialog.getByRole("button", { name: "スレッドに追加" }).click()
             expect((await heading.boundingBox())!.y).toBe(top)
 
             await dialog.getByRole("button", { name: "閉じる" }).click()

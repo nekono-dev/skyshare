@@ -183,12 +183,7 @@ test.describe("shared composer", () => {
             const heading = page.getByRole("heading", { name: "投稿一覧" })
             const top = async () => Math.round((await heading.boundingBox())!.y)
             const before = await top()
-            // スマホ幅のボタンは名前を持たないため、開閉の状態を持つボタンとして探す
-            await page
-                .locator("button[aria-expanded=false]:has(img)")
-                .filter({ visible: true })
-                .first()
-                .click()
+            await openLauncher(page)
             await expect(dialogOf(page)).toBeVisible()
             expect(await top()).toBe(before)
             await page.keyboard.press("Escape")
