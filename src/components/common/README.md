@@ -6,7 +6,7 @@
 
 役割で分ける。部品を探すときは、役割の名前のフォルダを開く。分類フォルダは部品フォルダを持たず、直下に部品を置かない。
 
-- `dialog/`: 重ねて表示する部品。`Overlay`（全画面の土台）、`FloatingBox`（アンカー追従）、`ChoiceDialog`、`ConfirmDialog`。
+- `dialog/`: 重ねて表示する部品。`Overlay`（全画面の土台。`sheet` を指定すると、スマホ幅では下側に開き、下に引いて閉じられる）、`FloatingBox`（アンカー追従）、`ChoiceDialog`、`ConfirmDialog`。
 - `select/`: 選択肢から選ぶ部品。`Dropdown`（プルダウン）が土台で、`LocaleSelect`・`ThemeModeSelect`・`AutoPopupTargetSelect` がそれを使う。選択肢行は `ListboxOption`。`ChoiceQuestion` は単一・複数の選択肢を並べる。
 - `input/`: 値を入力・切り替える部品。`CountedTextInput`・`ToggleSwitch`・`Checkbox`・`RadioButton`・`Slider`（つまみが丸型のスライダー）。
 - `list/`: 一覧を並べる部品。`ComponentList`（反復描画）、`NavigationBar`（前後の移動）、`InfiniteScrollSentinel`。

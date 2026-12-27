@@ -8,6 +8,7 @@
 import React, { useEffect, useRef } from "react"
 import { createPortal } from "react-dom"
 import { acquireScrollLock, releaseScrollLock } from "./rules/scrollLock"
+import { attachSheetDrag } from "./rules/sheetDrag"
 import styles from "./index.module.css"
 
 /**
@@ -26,6 +27,8 @@ import styles from "./index.module.css"
  *   下書き保存確認やクロップダイアログなど Overlay が入れ子になっても、
  *   一番外側が保存したスクロール位置だけを基準に正しく復元されるようにする。
  * - ブラウザ環境では `createPortal` で `document.body` 配下へ描画する。
+ * - `sheet` を指定すると、スマホ幅では画面の下側に置き、中身のどこからでも下に引いて閉じられる。
+ *   それより広い画面では中央に置く。
  */
 
 type Props = {
@@ -35,7 +38,12 @@ type Props = {
   backdropClassName?: string
   contentClassName?: string
   contentStyle?: React.CSSProperties
+  /** スマホ幅で画面の下側に置き、下に引いて閉じられるようにする（既定は偽） */
+  sheet?: boolean
 }
+
+/** 画面の下側に置く幅。index.module.css の境界と揃える */
+const SHEET_QUERY = "(max-width: 639px)"
 
 // 表示中の Overlay インスタンスを開いた順に積む共有スタック。
 // Esc キーは最前面（末尾）のインスタンスだけが処理する。
@@ -50,6 +58,7 @@ const openOverlayStack: symbol[] = []
  * - `children`: 表示する内容
  * - `backdropClassName`: 背景領域に追加するクラス名（内容の配置位置調整などに使用）
  * - `contentClassName`: 内容領域に追加するクラス名
+ * - `sheet`: スマホ幅で画面の下側に置くか
  *
  * Output:
  * - `open=false` の場合 `null`
@@ -66,7 +75,9 @@ const Overlay: React.FC<Props> = ({
   backdropClassName,
   contentClassName,
   contentStyle,
+  sheet = false,
 }) => {
+  const contentRef = useRef<HTMLDivElement>(null)
   const pressedOnBackdrop = useRef(false)
   const instanceIdRef = useRef<symbol | undefined>(undefined)
   if (!instanceIdRef.current) instanceIdRef.current = Symbol("overlay")
@@ -96,6 +107,13 @@ const Overlay: React.FC<Props> = ({
     }
   }, [open])
 
+  useEffect(() => {
+    const content = contentRef.current
+    if (!open || !sheet || !content) return
+    if (!window.matchMedia(SHEET_QUERY).matches) return
+    return attachSheetDrag(content, () => onCloseRef.current())
+  }, [open, sheet])
+
   if (!open) return null
 
   const handleBackdropMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -111,12 +129,15 @@ const Overlay: React.FC<Props> = ({
 
   const overlay = (
     <div
-      className={[styles.backdrop, backdropClassName].filter(Boolean).join(" ")}
+      className={[styles.backdrop, sheet && styles.sheet, backdropClassName]
+        .filter(Boolean)
+        .join(" ")}
       onMouseDown={handleBackdropMouseDown}
       onMouseUp={handleBackdropMouseUp}
       role="presentation"
     >
       <div
+        ref={contentRef}
         className={[styles.content, contentClassName].filter(Boolean).join(" ")}
         style={contentStyle}
       >
