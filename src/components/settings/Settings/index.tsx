@@ -49,7 +49,7 @@ import {
 } from "@/lib/settings/themeSettings"
 import type { MessageKey } from "@/lib/i18n/translate"
 import { useShareToggles } from "./useShareToggles"
-import AutoPopupTargetSelect from "@/components/common/select/AutoPopupTargetSelect"
+import ShareTargetSelect from "@/components/common/select/ShareTargetSelect"
 import { isValidInstanceDomain } from "@/lib/share/intent"
 import ui from "@/styles/ui.module.css"
 import styles from "./index.module.css"
@@ -308,39 +308,18 @@ export const Settings = () => {
   // リンクカード優先・長文省略は「画像を自分で添付する」がONの間は操作不能になるため、その後ろに置く。
   const crossPostItems: SettingListItem[] = [
     {
-      key: "popupIntentInsteadOfWebshare",
-      label: rich("settings.popupIntent.label"),
-      description: rich("settings.popupIntent.description"),
-      checked: shareToggles.popupIntentInsteadOfWebshare,
-      onCheckedChange: shareToggles.onPopupIntentInsteadOfWebshareChange,
+      key: "shareTarget",
+      label: t("post.shareTarget.label"),
+      description: t("settings.shareTarget.description"),
+      controlBelow: true,
+      renderControl: ({ disabled }) => (
+        <ShareTargetSelect
+          value={shareToggles.shareTarget}
+          disabled={disabled}
+          onChange={shareToggles.onShareTargetChange}
+        />
+      ),
     },
-    // 「WebShareの代わりにポップアップを開く」がONのときだけ、自動ポップアップ先を選べる。
-    ...(shareToggles.popupIntentInsteadOfWebshare
-      ? [
-          {
-            key: "autoPopupTarget",
-            label: t("post.autoPopupTarget.label"),
-            description: t("settings.autoPopupTarget.description"),
-            renderControl: ({
-              id,
-              ariaLabel,
-              disabled,
-            }: {
-              id: string
-              ariaLabel?: string
-              disabled?: boolean
-            }) => (
-              <AutoPopupTargetSelect
-                id={id}
-                value={shareToggles.autoPopupTarget}
-                disabled={disabled}
-                ariaLabel={ariaLabel}
-                onChange={shareToggles.onAutoPopupTargetChange}
-              />
-            ),
-          },
-        ]
-      : []),
     {
       key: "manualImageAttach",
       label: t("settings.manualImageAttach.label"),

@@ -26,8 +26,8 @@ graph TD
   Dropdown --> ComponentList
   LocaleSelect --> Dropdown
   ThemeModeSelect --> SegmentedControl
-  AutoPopupTargetSelect --> Dropdown
-  AutoPopupTargetSelect --> InlineIcon
+  ShareTargetSelect --> SegmentedControl
+  ShareTargetSelect --> InlineIcon
   ChoiceQuestion --> Checkbox
   ChoiceQuestion --> RadioButton
 ```

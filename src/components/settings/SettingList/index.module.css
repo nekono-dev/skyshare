@@ -24,6 +24,12 @@
   gap: var(--space-3);
 }
 
+.stacked-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
 /* 右端の操作部(プルダウン・トグル)は内容幅を保ち、縮むのは説明文側だけにする。
    縮めると操作部の中身がカードからはみ出して切れる。
    操作部を持たない行(renderControl が null)では説明文側が末尾要素になるため除外する。 */

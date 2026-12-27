@@ -68,6 +68,10 @@ test.describe("schedule flow", () => {
         await page.locator('input[type="datetime-local"]').fill(runAtInput())
         await page.getByRole("button", { name: "設定", exact: true }).click()
         await expect(page.getByTestId("schedule-run-at-label")).toBeVisible()
+        // 予約では共有画面を開かないため、共有先は選べない
+        await expect(
+            page.getByRole("radio", { name: "共有メニュー" }),
+        ).toBeDisabled()
 
         const scheduled = page.waitForResponse(
             res =>

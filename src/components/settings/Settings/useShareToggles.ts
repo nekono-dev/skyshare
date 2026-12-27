@@ -29,11 +29,18 @@ import {
     writeTruncateIntentTextSetting,
 } from "@/lib/settings/shareSettings"
 import type { AutoPopupTarget } from "@/lib/share/autoPopupTarget"
+import {
+    fromShareTarget,
+    toShareTarget,
+    type ShareTarget,
+} from "@/lib/share/shareTarget"
 import { isValidInstanceDomain } from "@/lib/share/intent"
 
 export type UseShareTogglesResult = {
     popupIntentInsteadOfWebshare: boolean
     autoPopupTarget: AutoPopupTarget
+    /** 投稿後に開く共有先。上の 2 つの値を 1 つの選択として見せたもの */
+    shareTarget: ShareTarget
     manualImageAttach: boolean
     /** X/タイッツー向け共有文の長文省略。manualImageAttachがtrueの間は常にfalse */
     truncateIntentText: boolean
@@ -47,6 +54,7 @@ export type UseShareTogglesResult = {
     misskeyInstanceDomain: string
     onPopupIntentInsteadOfWebshareChange: (next: boolean) => void
     onAutoPopupTargetChange: (next: AutoPopupTarget) => void
+    onShareTargetChange: (next: ShareTarget) => void
     onManualImageAttachChange: (next: boolean) => void
     onTruncateIntentTextChange: (next: boolean) => void
     onPreferSkyshareLinkCardChange: (next: boolean) => void
@@ -89,6 +97,15 @@ export const useShareToggles = (): UseShareTogglesResult => {
     const onAutoPopupTargetChange = (next: AutoPopupTarget) => {
         setAutoPopupTarget(next)
         writeAutoPopupTargetSetting(next)
+    }
+
+    const onShareTargetChange = (next: ShareTarget) => {
+        const settings = fromShareTarget(next)
+        onPopupIntentInsteadOfWebshareChange(
+            settings.popupIntentInsteadOfWebshare,
+        )
+        if (settings.autoPopupTarget !== undefined)
+            onAutoPopupTargetChange(settings.autoPopupTarget)
     }
 
     /**
@@ -228,6 +245,10 @@ export const useShareToggles = (): UseShareTogglesResult => {
     return {
         popupIntentInsteadOfWebshare,
         autoPopupTarget,
+        shareTarget: toShareTarget({
+            popupIntentInsteadOfWebshare,
+            autoPopupTarget,
+        }),
         manualImageAttach,
         truncateIntentText,
         preferSkyshareLinkCard,
@@ -237,6 +258,7 @@ export const useShareToggles = (): UseShareTogglesResult => {
         misskeyInstanceDomain,
         onPopupIntentInsteadOfWebshareChange,
         onAutoPopupTargetChange,
+        onShareTargetChange,
         onManualImageAttachChange,
         onTruncateIntentTextChange,
         onPreferSkyshareLinkCardChange,

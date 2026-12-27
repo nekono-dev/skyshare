@@ -29,8 +29,9 @@
   justify-content: center;
   gap: var(--space-1);
   min-height: calc(var(--size-button-md) - 6px);
-  /* 狭い画面では詰めて、同じ行の見出しが折り返さないようにする */
-  padding: 0 clamp(4px, 2.2vw, var(--space-3));
+  /* 狭い画面では詰めて、同じ行の見出しが折り返さないようにする。選択肢が多いときは、使う側が
+     --segment-padding で詰める */
+  padding: 0 var(--segment-padding, clamp(4px, 2.2vw, var(--space-3)));
   border-radius: calc(var(--radius-md) - 3px);
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);

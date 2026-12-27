@@ -20,9 +20,6 @@ export const settings = {
     "settings.pinnedFormDisabled.label": "投稿フォームを固定表示しない",
     "settings.pinnedFormDisabled.description":
         "オンにすると、投稿フォームが画面上部に固定表示されなくなります。投稿フォームはサイドバーまたはフローティングの新規投稿ボタンを押して表示してください。",
-    "settings.popupIntent.label": "{share}の代わりにポップアップを開く",
-    "settings.popupIntent.description":
-        "{share}（共有メニュー）の代わりに{popup}（ポップアップ）を開きます。X等をアプリでなくブラウザで使ってる場合に設定してください。",
     "settings.manualImageAttach.label": "画像を自分で添付する",
     "settings.manualImageAttach.description":
         "オンにすると、SkyshareのURLを発行しません。投稿インテント（{popup}ポップアップ） を使う場合は、対象SNSの投稿フォーム側で画像を設定してください。",
@@ -45,8 +42,8 @@ export const settings = {
     "settings.syncGate.label": "返信・引用オプションを保存する",
     "settings.syncGate.description":
         "オンにすると、投稿時に指定した返信・引用の設定が次回以降のデフォルト値になります。オフの場合、投稿後は本オプションで保存されたデフォルト値に戻ります。",
-    "settings.autoPopupTarget.description":
-        "投稿後に投稿画面を自動で開くSNSを選びます。「投稿時に選択する」の場合は、投稿後に投稿先を選ぶダイアログを表示します。",
+    "settings.shareTarget.description":
+        "投稿した後に、続けて開く共有先を選びます。Xなどをアプリではなくブラウザで使っている場合は、「共有メニュー」以外を選んでください。",
     "settings.mastodon.instance.label": "Mastodon{mastodon}のインスタンス",
     "settings.mastodon.instance.description":
         "Mastodon への共有で使うインスタンスのドメインです。未設定の場合は mastodon.social を使います。",
