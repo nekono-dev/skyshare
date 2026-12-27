@@ -35,9 +35,9 @@
   text-decoration: none;
 }
 
+/* 現在地はアイコンの色だけで示す（背景は付けない）。 */
 .item[aria-current="page"] {
   color: var(--color-accent-text);
-  font-weight: 600;
 }
 
 .item-icon {
@@ -80,6 +80,13 @@
 .item:focus [data-nav-icon="muted"],
 .item[aria-current="page"] [data-nav-icon="muted"] {
   opacity: 0;
+}
+
+/* accounts は写真のため色を変えられない。代わりに青い輪で現在地を示す。 */
+.item[data-nav-key="accounts"][aria-current="page"] [data-nav-icon-root] {
+  box-shadow:
+    0 0 0 2px var(--color-card-bg),
+    0 0 0 4px var(--color-accent-text);
 }
 
 .item-label {
