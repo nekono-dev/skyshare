@@ -129,7 +129,7 @@ Git 管理外のファイル（`node_modules`・`src/client/`・`wrangler.jsonc`
 ### 4.1 E2E（Playwright）
 
 ```sh
-npm run test:e2e                      # scripts/e2e/run-e2e.mjs: 開発サーバーの起動 → Playwright → 後始末
+npm run test:e2e                      # scripts/e2e/run-e2e.mjs: 開発サーバーの起動 → 主なページの準備 → Playwright → 後始末
 npm run test:e2e -- --project=firefox # 引数は Playwright に渡す
 ```
 
