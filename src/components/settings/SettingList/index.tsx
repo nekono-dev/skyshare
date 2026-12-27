@@ -30,6 +30,8 @@ export type SettingListItem = {
     ariaLabel?: string
     disabled?: boolean
   }) => React.ReactNode
+  /** true の場合、コントロールを説明文の右ではなく下に、行の幅いっぱいで置く（横に長いもの用） */
+  controlBelow?: boolean
   /** 現在の ON/OFF 値（`renderControl` を使わない場合に使用） */
   checked?: boolean
   /** 値が変化した後に呼ばれるコールバック（`renderControl` を使わない場合に使用） */
@@ -105,7 +107,11 @@ const SettingListRow = ({ item }: SettingListRowProps) => {
         item.description ? styles.row : `${styles.row} ${styles["no-border"]}`
       }
     >
-      <div className={styles["toggle-row"]}>
+      <div
+        className={
+          item.controlBelow ? styles["stacked-row"] : styles["toggle-row"]
+        }
+      >
         <div className={styles.text}>
           <span id={labelId} className={styles.label}>
             {item.label}

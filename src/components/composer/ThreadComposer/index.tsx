@@ -40,7 +40,6 @@ import {
 import IntentShareDialog, {
   type IntentShareRequest,
 } from "@/components/share/IntentShareDialog"
-import AutoPopupTargetSelect from "@/components/common/select/AutoPopupTargetSelect"
 import ChoiceDialog from "@/components/common/dialog/ChoiceDialog"
 import TabButtons, {
   panelId,
@@ -667,8 +666,8 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
             )}
 
             <ComposerOptions
-              entryFormId={entryFormId}
               isSubmitting={isSubmitting}
+              scheduled={scheduledRunAt !== null}
               shareToggles={shareToggles}
               syncGateDefaultAfterPost={syncGateDefaultAfterPost}
               onSyncGateDefaultAfterPostChange={next => {

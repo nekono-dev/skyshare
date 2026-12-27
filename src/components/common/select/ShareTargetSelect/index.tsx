@@ -1,0 +1,92 @@
+/**
+ * 投稿後に開く共有先を選ぶ、横 1 列の切り替えボタン。
+ *
+ * - 狭い場所ではアイコンだけを、広い場所では名前も並べる。画面の幅ではなく、置いた場所の幅で決める。
+ * - 値の保存は呼び出し側が行う。
+ */
+import InlineIcon, { type InlineIconName } from "@/components/common/InlineIcon"
+import SegmentedControl from "@/components/common/input/SegmentedControl"
+import { useT } from "@/components/i18n/useTranslation"
+import type { PlainMessageKey } from "@/lib/i18n/translate"
+import { SHARE_TARGETS, type ShareTarget } from "@/lib/share/shareTarget"
+import styles from "./index.module.css"
+
+const TARGETS: Record<
+  ShareTarget,
+  { icon: InlineIconName; name: PlainMessageKey; next: PlainMessageKey }
+> = {
+  menu: {
+    icon: "share",
+    name: "post.shareTarget.menu",
+    next: "post.shareTarget.next.menu",
+  },
+  ask: {
+    icon: "choose",
+    name: "post.shareTarget.ask",
+    next: "post.shareTarget.next.ask",
+  },
+  x: {
+    icon: "x",
+    name: "post.shareTarget.x",
+    next: "post.shareTarget.next.x",
+  },
+  taittsuu: {
+    icon: "taittsuu",
+    name: "post.shareTarget.taittsuu",
+    next: "post.shareTarget.next.taittsuu",
+  },
+  mastodon: {
+    icon: "mastodon",
+    name: "post.shareTarget.mastodon",
+    next: "post.shareTarget.next.mastodon",
+  },
+  misskey: {
+    icon: "misskey",
+    name: "post.shareTarget.misskey",
+    next: "post.shareTarget.next.misskey",
+  },
+}
+
+type Props = {
+  value: ShareTarget
+  onChange: (next: ShareTarget) => void
+  disabled?: boolean
+  /** 上に出す説明。既定は、選んでいる共有先で次に起きること（「投稿後にXを開く」など） */
+  note?: string
+}
+
+/** 例: `<ShareTargetSelect value="x" onChange={fn} />` → 上に「投稿後にXを開く」、下に 6 つのボタン */
+const ShareTargetSelect = ({
+  value,
+  onChange,
+  disabled = false,
+  note,
+}: Props) => {
+  const { t } = useT()
+  return (
+    <div className={styles.container}>
+      <p className={styles.note}>{note ?? t(TARGETS[value].next)}</p>
+      <SegmentedControl
+        value={value}
+        options={SHARE_TARGETS.map(target => ({
+          value: target,
+          ariaLabel: t(TARGETS[target].name),
+          label: (
+            <>
+              <span className={target === "x" ? styles["dark-ink"] : undefined}>
+                <InlineIcon name={TARGETS[target].icon} />
+              </span>
+              <span className={styles.name}>{t(TARGETS[target].name)}</span>
+            </>
+          ),
+        }))}
+        onChange={onChange}
+        ariaLabel={t("post.shareTarget.label")}
+        disabled={disabled}
+        className={disabled ? styles.disabled : undefined}
+      />
+    </div>
+  )
+}
+
+export default ShareTargetSelect

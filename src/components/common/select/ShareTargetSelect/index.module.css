@@ -1,0 +1,31 @@
+.container {
+  --segment-padding: var(--space-1);
+  container-type: inline-size;
+  width: 100%;
+}
+
+.note {
+  margin: 0 0 var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.name {
+  display: none;
+  font-size: var(--font-size-xs);
+}
+
+.dark-ink {
+  filter: var(--filter-dark-ink);
+}
+
+.disabled {
+  opacity: 0.5;
+}
+
+/* 6 つの名前が 1 列に収まる幅 */
+@container (min-width: 520px) {
+  .name {
+    display: inline;
+  }
+}
