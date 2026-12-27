@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from "react"
 import { deleteSchedule, listSchedules } from "@/client/openapi/client"
 import type { ListSchedules200ItemsItem } from "@/client/openapi/model"
 import ConfirmDialog from "@/components/common/dialog/ConfirmDialog"
+import InfiniteScrollSentinel from "@/components/common/list/InfiniteScrollSentinel"
 import Loading from "@/components/common/Loading"
 import { formatDateTime } from "@/lib/i18n/format"
 import { useLocale, useT } from "@/components/i18n/useTranslation"
@@ -60,6 +61,11 @@ export const Component = ({ active, onSelect, onOpenSettings }: Props) => {
       setLoading(false)
     }
   }, [])
+
+  /** 続きを取得する。取得中と、続きが無いときは何もしない */
+  const loadMore = () => {
+    if (cursor && !loading) void load(cursor)
+  }
 
   useEffect(() => {
     if (!active) return
@@ -145,7 +151,7 @@ export const Component = ({ active, onSelect, onOpenSettings }: Props) => {
         {errorKey ? t(errorKey) : ""}
       </div>
 
-      {loadFailed && (
+      {loadFailed && items.length === 0 && (
         <div className={styles.error} role="alert">
           {t("schedule.list.loadFailed")}{" "}
           <button
@@ -226,15 +232,15 @@ export const Component = ({ active, onSelect, onOpenSettings }: Props) => {
         </>
       )}
 
-      {loading && <Loading />}
-      {cursor && !loading && (
-        <button
-          type="button"
-          className={btn("white")}
-          onClick={() => void load(cursor)}
-        >
-          {t("schedule.list.more")}
-        </button>
+      {items.length === 0 && loading && <Loading />}
+      {items.length > 0 && (
+        <InfiniteScrollSentinel
+          hasMore={cursor !== undefined}
+          loadingMore={loading}
+          onLoadMore={loadMore}
+          error={loadFailed ? t("schedule.list.loadFailed") : undefined}
+          onRetry={loadMore}
+        />
       )}
 
       <ConfirmDialog

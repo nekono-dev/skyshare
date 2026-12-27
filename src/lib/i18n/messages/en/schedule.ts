@@ -90,7 +90,6 @@ export const schedule = {
     "schedule.list.edit": "Edit this scheduled post",
     "schedule.list.deleteHistory": "Delete history",
     "schedule.list.restore": "Restore to form",
-    "schedule.list.more": "Show more",
     "schedule.list.reload": "Reload",
     "schedule.list.loadFailed": "Could not load the scheduled posts.",
     "schedule.list.deleteTitle": "Delete history",

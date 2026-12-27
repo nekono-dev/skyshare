@@ -88,7 +88,6 @@ export const schedule = {
     "schedule.list.edit": "この予約を編集する",
     "schedule.list.deleteHistory": "履歴を削除",
     "schedule.list.restore": "フォームに書き戻す",
-    "schedule.list.more": "さらに表示",
     "schedule.list.reload": "再読み込み",
     "schedule.list.loadFailed": "予約の一覧を取得できませんでした。",
     "schedule.list.deleteTitle": "履歴の削除",

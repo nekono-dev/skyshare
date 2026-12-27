@@ -98,6 +98,4 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  /* 下に続く設定の行（SettingList）と、左右の端をそろえる */
-  padding: 0 var(--space-0);
 }

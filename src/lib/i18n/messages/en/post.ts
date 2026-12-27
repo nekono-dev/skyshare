@@ -115,6 +115,7 @@ export const post = {
     "post.segment.addToThread": "Add to thread",
     "post.segment.emptyText": "(No text)",
     "post.segment.removeAria": "Delete this segment",
+    "post.segment.removeActive": "Delete this post",
     "post.segment.remove": "Delete",
 
     "post.composer.draftListLoadFailed": "Failed to load drafts.",
@@ -137,10 +138,8 @@ export const post = {
     "post.settings.title": "Post settings",
     "post.settings.label": "Label",
     "post.settings.language": "Language",
-    "post.settings.manualImageAttachNote": "No Skyshare URL is issued.",
 
-    "post.submit.overlong":
-        "You can't post while a post is over 300 characters",
+    "post.submit.overlong": "You can't post over 300 characters",
     "post.submit.postFailed": "Failed to post to Bluesky.",
     "post.submit.entryCreateFailed":
         "Posted to Bluesky, but failed to create the Skyshare record.",

@@ -14,7 +14,6 @@ import styles from "./index.module.css"
  * 無限スクロール方式の末尾トリガーを表示する。
  *
  * 責務と処理概要:
- * - `NavigationBar` の無限スクロール版に相当する純粋UI。
  * - 自身がビューポートに近づいたことを `IntersectionObserver` で検知し、
  *   `onLoadMore` を呼び出すだけで、取得ロジックやページング状態は保持しない。
  * - `hasMore` が `false` になった時点で、`showEndMessage` が `true` なら

@@ -51,7 +51,6 @@ import {
   type CounterTarget,
 } from "@/lib/share/counterReserve"
 import PostBodyEditor from "@/components/composer/ThreadComposer/ThreadSegmentForm/PostBodyEditor"
-import { useKeyboardRows } from "@/components/composer/ThreadComposer/hooks/useKeyboardRows"
 import { useSuggest } from "@/components/composer/ThreadComposer/hooks/useSuggest"
 import {
   MAX_POST_GRAPHEMES,
@@ -77,7 +76,6 @@ type Props = {
   uploadVideo?: VideoUpload
   disabled: boolean
   variant: "dialog" | "page"
-  formRef: React.RefObject<HTMLDivElement | null>
   hashtagSuggestEnabled: boolean
   mentionSuggestEnabled: boolean
   onActivate: () => void
@@ -103,8 +101,6 @@ type Props = {
     /** 道具の行の右端: 投稿する */
     submit: React.ReactNode
   }
-  /** 「投稿の設定」の画面の最後に置く、スレッド全体に共通の設定 */
-  sharedSettings?: React.ReactNode
   onRemove: () => void
   onChange: (next: SegmentState) => void
   onRequestSubmit: () => void
@@ -217,7 +213,6 @@ const Component: React.FC<Props> = ({
   uploadVideo,
   disabled,
   variant,
-  formRef,
   hashtagSuggestEnabled,
   mentionSuggestEnabled,
   onActivate,
@@ -227,7 +222,6 @@ const Component: React.FC<Props> = ({
   runAtPicker,
   scheduled = false,
   formActions,
-  sharedSettings,
   onRemove,
   onChange,
   onRequestSubmit,
@@ -306,8 +300,6 @@ const Component: React.FC<Props> = ({
   }
   const videoPickerRef = useRef<VideoPickerHandle>(null)
   const imagePreviewContainerRef = useRef<HTMLDivElement>(null)
-  const inputAreaRef = useRef<HTMLDivElement>(null)
-  const toolboxRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<HTMLDivElement>(null)
 
   const update = (partial: Partial<SegmentState>) =>
@@ -360,22 +352,6 @@ const Component: React.FC<Props> = ({
   })
 
   const autoGrowText = variant === "page"
-  const {
-    rows: keyboardRows,
-    keyboardMaxRows,
-    handleTextareaFocus,
-    handleTextareaBlur,
-    isKeyboardPlatform,
-  } = useKeyboardRows({
-    formRef,
-    inputAreaRef,
-    toolboxRef,
-    defaultRows: 12,
-    minRows: pageMinRows,
-    nonKeyboardFixedRows: pageMaxRows,
-    persistToStorage: variant === "dialog",
-    enabled: variant === "dialog",
-  })
 
   const handlePaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
     if (disabled) return
@@ -394,6 +370,13 @@ const Component: React.FC<Props> = ({
     // 動画を添付済みの segment には画像を追加できない（排他）
     if (segment.videoEntry) return
     void imagePickerRef.current?.addFiles(files)
+  }
+
+  /** スレッドからこの投稿を外す */
+  const removeSelf = () => {
+    revokeImageEntry(segment.imageEntry)
+    revokeVideoEntry(segment.videoEntry)
+    onRemove()
   }
 
   const handleTextareaKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -450,7 +433,10 @@ const Component: React.FC<Props> = ({
   )
 
   return (
-    <div className={styles.segment} data-testid={`thread-segment-${index}`}>
+    <div
+      className={`${styles.segment} ${variant === "dialog" && isActive ? styles.fill : ""}`}
+      data-testid={`thread-segment-${index}`}
+    >
       <>
         {/* isActiveで丸ごと出し分けず、両ブロックを常時マウントしたままhidden属性で
             表示/非表示を切り替える。ImagePicker等の重い入力コンポーネントをアンマウント
@@ -474,21 +460,10 @@ const Component: React.FC<Props> = ({
 
           <div className={styles.row}>
             {avatarCol}
-            <div className={styles.body} ref={inputAreaRef}>
+            <div className={styles.body}>
               <PostBodyEditor
-                rows={
-                  keyboardRows ??
-                  (variant === "page"
-                    ? pageMinRows
-                    : isKeyboardPlatform
-                      ? 6
-                      : pageMaxRows)
-                }
-                maxRows={
-                  autoGrowText && variant === "page"
-                    ? Math.max(pageMaxRows, keyboardMaxRows ?? pageMaxRows)
-                    : undefined
-                }
+                rows={variant === "page" ? pageMinRows : pageMaxRows}
+                maxRows={autoGrowText ? pageMaxRows : undefined}
                 autoGrow={autoGrowText}
                 placeholder={
                   index === 0
@@ -497,11 +472,7 @@ const Component: React.FC<Props> = ({
                 }
                 value={segment.text}
                 onChange={text => update({ text })}
-                onFocus={handleTextareaFocus}
-                onBlur={() => {
-                  suggest.handleBlur()
-                  handleTextareaBlur()
-                }}
+                onBlur={suggest.handleBlur}
                 onKeyDown={e => {
                   suggest.handleKeyDown(e)
                   handleTextareaKeyDown(e)
@@ -523,6 +494,17 @@ const Component: React.FC<Props> = ({
                 onDismiss={suggest.close}
               />
             </div>
+            {canRemove && (
+              <button
+                type="button"
+                className={styles["remove-text-button"]}
+                aria-label={t("post.segment.removeActive")}
+                disabled={disabled}
+                onClick={removeSelf}
+              >
+                {t("post.segment.remove")}
+              </button>
+            )}
           </div>
 
           <div className={styles["counter-row"]}>
@@ -564,7 +546,6 @@ const Component: React.FC<Props> = ({
                 </span>
                 <SelfLabelsSelect
                   id={`thread-segment-${index}-self-label`}
-                  className={styles["settings-select"]}
                   value={segment.selfLabel}
                   onChange={selfLabel => update({ selfLabel })}
                   disabled={disabled}
@@ -576,20 +557,17 @@ const Component: React.FC<Props> = ({
                 </span>
                 <LanguageSelect
                   id={`thread-segment-${index}-language`}
-                  className={styles["settings-select"]}
                   value={segment.languageCode}
                   onChange={languageCode => update({ languageCode })}
                   disabled={disabled}
                 />
               </div>
             </div>
-            {sharedSettings}
           </SettingsDialog>
 
           {isActive && formActions.shareTarget}
           <div
-            ref={toolboxRef}
-            className={`${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-between"]} ${ui["toolbar-wrap"]}`}
+            className={`${styles.tools} ${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-between"]} ${ui["toolbar-wrap"]}`}
           >
             <div
               className={`${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-left"]} ${ui["toolbar-wrap"]} ${ui["toolbar-auto-width"]}`}
@@ -784,9 +762,7 @@ const Component: React.FC<Props> = ({
                   aria-label={t("post.segment.removeAria")}
                   onClick={e => {
                     e.stopPropagation()
-                    revokeImageEntry(segment.imageEntry)
-                    revokeVideoEntry(segment.videoEntry)
-                    onRemove()
+                    removeSelf()
                   }}
                 >
                   {t("post.segment.remove")}

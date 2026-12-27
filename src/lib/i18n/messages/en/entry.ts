@@ -35,7 +35,6 @@ export const entry = {
     "entry.draft.save": "Save draft",
     "entry.draft.discard": "Discard",
     "entry.draft.keepEditing": "Keep editing",
-    "entry.draft.paginationAria": "Draft list pagination",
     "entry.list.loadFailed": "Failed to load Entries.",
     "entry.list.empty": "No Entries to show.",
     "entry.list.end": "You've reached the first Entry",

@@ -1,5 +1,5 @@
 /**
- * 返信・ラベル・言語・共有の設定を 1 つの画面で変え、押すたびに反映されることを確かめる。
+ * 返信・引用・ラベル・言語を 1 つの画面で変え、押すたびに反映されることを確かめる。
  */
 import { expect, test, type Page } from "@playwright/test"
 
@@ -30,10 +30,6 @@ test.describe("post settings", () => {
         await language.click()
         await language.fill("English")
         await page.getByRole("option", { name: "English" }).click()
-        // スイッチの本体は見えない入力のため、見えている方を押す
-        await dialog
-            .locator('label[for="setting-composer-truncateIntentText"]')
-            .click()
         await dialog.getByRole("button", { name: "閉じる" }).click()
         await expect(dialog).toHaveCount(0)
 
@@ -45,9 +41,8 @@ test.describe("post settings", () => {
         await expect(
             dialog.getByRole("button", { name: "フォロワー" }),
         ).toHaveAttribute("aria-pressed", "true")
-        await expect(
-            dialog.getByRole("switch", { name: "長文を省略して共有する" }),
-        ).toBeChecked()
+        // アプリ全体の設定は、ここには出さない
+        await expect(dialog.getByRole("switch")).toHaveCount(1)
 
         // 条件をすべて外すと「誰でも」に戻る
         await dialog.getByRole("button", { name: "フォロワー" }).click()

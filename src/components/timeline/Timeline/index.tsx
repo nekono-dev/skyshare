@@ -320,7 +320,6 @@ const Component = ({ avatarUrl }: Props) => {
         onClose={() => setLauncherOpen(false)}
         onPosted={handlePosted}
         onShareRequest={setShareRequest}
-        onPinnedFormDisabledChange={setPinnedFormDisabled}
         guestMode={guestMode}
         autoFocus={launcherOpen}
         keepOnClose={showPinnedForm}

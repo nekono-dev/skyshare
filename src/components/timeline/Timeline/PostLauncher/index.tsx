@@ -124,7 +124,11 @@ const PostLauncher: React.FC<{
         )}
 
       <Overlay open={open} onClose={onRequestClose} mobile="full">
-        <div role="dialog" aria-label={t("post.composer.formAria")}>
+        <div
+          role="dialog"
+          aria-label={t("post.composer.formAria")}
+          className={styles.dialog}
+        >
           <div className={styles.header}>
             <h2 className={styles.title}>{t("post.launcher.new")}</h2>
             <button
@@ -136,7 +140,7 @@ const PostLauncher: React.FC<{
               <img src={closeIcon.src} width={20} height={20} alt="" />
             </button>
           </div>
-          {children}
+          <div className={styles.body}>{children}</div>
         </div>
       </Overlay>
     </>

@@ -42,9 +42,3 @@ export {
     writePopupIntentInsteadOfWebshareSetting,
     writeTruncateIntentTextSetting,
 } from "./toggles"
-
-// テキストエリアの行数の設定
-export {
-    readTextareaRowsSetting,
-    writeTextareaRowsSetting,
-} from "./textareaRows"

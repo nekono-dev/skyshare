@@ -20,13 +20,7 @@ import { MAX_THREAD_POST_COUNT } from "@/lib/atproto/post"
 import {
   readPostGateDefaultSetting,
   readSyncGateDefaultAfterPostSetting,
-  writeSyncGateDefaultAfterPostSetting,
 } from "@/lib/settings/postGateSettings"
-import {
-  readPinnedFormDisabledSetting,
-  writePinnedFormDisabledSetting,
-} from "@/lib/settings/shareSettings"
-import { readTimelineHiddenSetting } from "@/lib/settings/timelineSettings"
 import {
   readHashtagSuggestEnabledSetting,
   readMentionSuggestEnabledSetting,
@@ -42,7 +36,6 @@ import {
 import { useScheduleAvailability } from "@/components/schedule/ScheduleSetting/useScheduleAvailability"
 import { useShareToggles } from "@/components/settings/Settings/useShareToggles"
 import ShareTargetSelect from "@/components/common/select/ShareTargetSelect"
-import ComposerOptions from "./ComposerOptions"
 import QuitPanel from "@/components/composer/ThreadComposer/QuitPanel"
 import ComposerDialogs from "./ComposerDialogs"
 import { useDraftFlow } from "./hooks/useDraftFlow"
@@ -86,12 +79,6 @@ type Props = {
   avatarUrl?: string | null
   /** ハッシュタグ履歴（`hashtagHistorySettings.ts`）をアカウント別に分けるための識別子 */
   accountDid?: string | null
-  /**
-   * 「投稿フォームを固定表示しない」設定が変更されたときに呼ばれる。
-   * タイムライン先頭の常時表示フォームとフローティングボタン側のモーダルフォームが
-   * 同一ページに同時に存在しうるため、片方での変更をもう片方の表示制御へ即時反映する用途。
-   */
-  onPinnedFormDisabledChange?: (next: boolean) => void
   /**
    * ログイン不要のゲスト用デモ表示。Bluesky認証セッションが要る予約は
    * 無効化する一方、投稿・動画のアップロード・下書きはブラウザ内の模擬（`@/lib/guest`）に差し替え、
@@ -139,7 +126,6 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
       onShareRequest,
       avatarUrl,
       accountDid,
-      onPinnedFormDisabledChange,
       guestMode = false,
       autoFocus = false,
       keepOnClose = false,
@@ -177,17 +163,6 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
     const estimatedEntryUrl = willCreateEntry
       ? estimateSkyshareEntryUrl(accountDid)
       : null
-    // SSRは常にfalseでレンダリングするため、初期stateもfalse固定にし、実際の設定値は
-    // マウント後のuseEffectで反映する（hydration mismatch対策）。
-    const [pinnedFormDisabled, setPinnedFormDisabled] = useState(false)
-    // 「タイムラインを表示しない」がONの間は投稿フォームが常に固定表示されるため、
-    // 「投稿フォームを固定表示しない」はOFF表示かつ操作不能にする（保存値は保持する）。
-    const [timelineHidden, setTimelineHidden] = useState(false)
-    useEffect(() => {
-      setPinnedFormDisabled(readPinnedFormDisabledSetting(false))
-      setTimelineHidden(readTimelineHiddenSetting(false))
-    }, [])
-    const effectivePinnedFormDisabled = pinnedFormDisabled && !timelineHidden
     const [hashtagSuggestEnabled] = useState(() =>
       readHashtagSuggestEnabledSetting(true),
     )
@@ -267,6 +242,8 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
       draftItems,
       setDraftItems,
       draftListLoading,
+      hasMoreDrafts,
+      loadMoreDrafts,
       draftListError,
       loadedDraft,
       setLoadedDraft,
@@ -331,7 +308,6 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
         reloadScheduleAvailability()
       }
     }, [draftModalOpen, draftTab, reloadScheduleAvailability])
-    const formRef = useRef<HTMLDivElement>(null)
     const entryFormRef = useRef<HTMLFormElement>(null)
     // マウント時だけ先頭の本文の入力欄へフォーカスする。入力欄が未描画なら何もしない。
     // スクロール位置を動かさない（preventScroll）のは、モーダルを開いた直後に背面や
@@ -548,6 +524,8 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
           draftItems={draftItems}
           draftListError={draftListError}
           draftListLoading={draftListLoading}
+          hasMoreDrafts={hasMoreDrafts}
+          loadMoreDrafts={loadMoreDrafts}
           draftModalOpen={draftModalOpen}
           setDraftModalOpen={setDraftModalOpen}
           setDraftItems={setDraftItems}
@@ -565,8 +543,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
           setShareRequest={setShareRequest}
         />
         <div
-          ref={formRef}
-          className={`${ui["base-card"]} ${ui["dialog-card"]} ${ui["base-padding"]}`}
+          className={`${ui["base-card"]} ${ui["dialog-card"]} ${ui["base-padding"]} ${variant === "dialog" ? styles.fill : ""}`}
         >
           {isSubmitting && (
             <Loading
@@ -581,7 +558,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
           <form
             id={entryFormId}
             ref={entryFormRef}
-            className={ui["dialog-body"]}
+            className={`${ui["dialog-body"]} ${variant === "dialog" ? styles.fill : ""}`}
             onSubmit={handleSubmit}
           >
             {segments.map((segment, index) => (
@@ -597,7 +574,6 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
                 uploadVideo={guestMode ? uploadGuestVideo : undefined}
                 disabled={isSubmitting}
                 variant={variant}
-                formRef={formRef}
                 hashtagSuggestEnabled={hashtagSuggestEnabled}
                 mentionSuggestEnabled={mentionSuggestEnabled}
                 onActivate={() => setActiveIndex(index)}
@@ -669,24 +645,6 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
                 }
                 scheduled={scheduledRunAt !== null}
                 formActions={formActions}
-                sharedSettings={
-                  <ComposerOptions
-                    disabled={isSubmitting}
-                    shareToggles={shareToggles}
-                    syncGateDefaultAfterPost={syncGateDefaultAfterPost}
-                    onSyncGateDefaultAfterPostChange={next => {
-                      setSyncGateDefaultAfterPost(next)
-                      writeSyncGateDefaultAfterPostSetting(next)
-                    }}
-                    effectivePinnedFormDisabled={effectivePinnedFormDisabled}
-                    timelineHidden={timelineHidden}
-                    onPinnedFormDisabledChange={next => {
-                      setPinnedFormDisabled(next)
-                      writePinnedFormDisabledSetting(next)
-                      onPinnedFormDisabledChange?.(next)
-                    }}
-                  />
-                }
                 counterTargets={counterTargets}
                 estimatedEntryUrl={estimatedEntryUrl}
               />

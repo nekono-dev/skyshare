@@ -115,6 +115,7 @@ export const post = {
     "post.segment.addToThread": "スレッドに追加",
     "post.segment.emptyText": "（本文未入力）",
     "post.segment.removeAria": "このセグメントを削除",
+    "post.segment.removeActive": "この投稿を削除",
     "post.segment.remove": "削除",
 
     "post.composer.draftListLoadFailed": "下書き一覧の取得に失敗しました。",
@@ -137,9 +138,8 @@ export const post = {
     "post.settings.title": "投稿の設定",
     "post.settings.label": "ラベル",
     "post.settings.language": "言語",
-    "post.settings.manualImageAttachNote": "SkyshareのURLを発行しません。",
 
-    "post.submit.overlong": "300文字を超えた本文があるため、投稿できません",
+    "post.submit.overlong": "300文字を超えているため、投稿できません",
     "post.submit.postFailed": "Blueskyへの投稿に失敗しました。",
     "post.submit.entryCreateFailed":
         "Blueskyへの投稿は成功しましたが、SkyShareレコード作成に失敗しました。",

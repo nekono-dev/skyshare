@@ -35,8 +35,35 @@ test.describe("post launcher", () => {
             await dialog.getByRole("button", { name: "スレッドに追加" }).click()
             expect((await heading.boundingBox())!.y).toBe(top)
 
+            // 本文の欄が伸び、「投稿」は画面の下の、指の届く所に来る
+            const submit = dialog.getByTestId("composer-submit")
+            const box = (await submit.boundingBox())!
+            expect(box.y + box.height).toBeGreaterThan(780)
+            expect(box.y + box.height).toBeLessThanOrEqual(844)
+
             await dialog.getByRole("button", { name: "閉じる" }).click()
             await expect(dialog).toHaveCount(0)
+        })
+
+        test("キーボードで見える範囲が狭まっても、「投稿」まで見える", async ({
+            page,
+        }) => {
+            await openTimeline(page)
+            await buttonOf(page).click()
+            const dialog = dialogOf(page)
+            await page.keyboard.insertText("長い本文です。\n".repeat(30))
+            // 開いた直後の測り直しが終わるのを待ってから、iPhone でキーボードを出した高さにする
+            await page.waitForTimeout(1200)
+            await page
+                .locator("[data-overlay-content]")
+                .evaluate((element: HTMLElement) =>
+                    element.style.setProperty("--visible-height", "364px"),
+                )
+            const box = (await dialog
+                .getByTestId("composer-submit")
+                .boundingBox())!
+            expect(box.y + box.height).toBeLessThanOrEqual(364)
+            expect(box.y).toBeGreaterThan(250)
         })
 
         test("フォームと重なる間だけ、新規投稿のボタンを隠す", async ({

@@ -30,7 +30,6 @@ export const entry = {
     "entry.draft.save": "下書きを保存",
     "entry.draft.discard": "破棄",
     "entry.draft.keepEditing": "編集を続ける",
-    "entry.draft.paginationAria": "下書き一覧のページ送り",
     "entry.list.loadFailed": "Entry一覧の取得に失敗しました。",
     "entry.list.empty": "表示できるEntryはありません。",
     "entry.list.end": "最初のEntryに到達しました",

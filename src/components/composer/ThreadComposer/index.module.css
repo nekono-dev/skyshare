@@ -28,3 +28,12 @@
   color: var(--color-text-disabled);
   cursor: not-allowed;
 }
+
+/* スマホの新規投稿では、画面いっぱいに伸ばす（本文の欄が伸び、ボタンは画面の下に来る） */
+@media (max-width: 639px) {
+  .fill {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+  }
+}
