@@ -114,6 +114,8 @@
   --color-accent-text: var(--color-bluesky-hover);
   /* 入力欄・プルダウンの面。枠線の代わりに、面の色で範囲を示す */
   --color-field-bg: var(--color-gray);
+  /* 切り替えボタンで、選んでいるものの面 */
+  --color-segment-bg: var(--color-white);
   /* 無効・対象外の文字。控えめな文字（muted）よりさらに一段下げ、操作できないことを示す */
   --color-text-disabled: rgba(0, 0, 0, 0.38);
   /* 無効のボタン・入力欄の面。カードより一段沈んだ色にする（浮いた面は強調に見えるため） */
@@ -217,6 +219,7 @@
     --color-text: #e8eaed;
     --color-text-muted: rgba(232, 234, 237, 0.64);
     --color-accent-text: var(--color-bluesky);
+    --color-segment-bg: var(--color-taittsuu);
     --color-text-disabled: rgba(232, 234, 237, 0.36);
     /* ダークではグレー（#2a2d31）だとカードより明るく浮くため、ほぼ面を持たない色にする */
     --color-disabled-bg: rgba(255, 255, 255, 0.03);
@@ -275,6 +278,7 @@
   --color-text: #e8eaed;
   --color-text-muted: rgba(232, 234, 237, 0.64);
   --color-accent-text: var(--color-bluesky);
+  --color-segment-bg: var(--color-taittsuu);
   --color-text-disabled: rgba(232, 234, 237, 0.36);
   /* ダークではグレー（#2a2d31）だとカードより明るく浮くため、ほぼ面を持たない色にする */
   --color-disabled-bg: rgba(255, 255, 255, 0.03);

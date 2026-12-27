@@ -24,6 +24,7 @@ export const account = {
     "account.switcher.active": "使用中",
     "account.switcher.needsReauth": "要再ログイン",
     "account.switcher.logout": "ログアウト",
+    "account.switcher.logoutConfirm": "@{handle} からログアウトしますか？",
     "account.switcher.empty": "ログイン中のアカウントがありません。",
     "account.switcher.loadFailed": "アカウント一覧の取得に失敗しました。",
     "account.switcher.switchFailed": "アカウントの切り替えに失敗しました。",

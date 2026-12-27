@@ -11,7 +11,7 @@
 - `input/`: 値を入力・切り替える部品。`CountedTextInput`・`ToggleSwitch`・`Checkbox`・`RadioButton`・`Slider`（つまみが丸型のスライダー）。
 - `list/`: 一覧を並べる部品。`ComponentList`（反復描画）、`NavigationBar`（前後の移動）、`InfiniteScrollSentinel`。
 - `media/`: 画像や人の表示。`Avatar`・`MediaThumb`。
-- `section/`: 開閉・切り替えるまとまり。`Collapsible`・`TabButtons`。`ErrorBoundary` は子の描画中のエラーを受け止め、白い画面の代わりにエラー内容を表示する。
+- `section/`: 開閉・切り替えるまとまり。`Collapsible`・`TabButtons`・`InlinePanel`（押したボタンの近くにその場で開く欄）。`ErrorBoundary` は子の描画中のエラーを受け止め、白い画面の代わりにエラー内容を表示する。
 
 ```mermaid
 graph TD
@@ -25,7 +25,7 @@ graph TD
   Dropdown --> ListboxOption
   Dropdown --> ComponentList
   LocaleSelect --> Dropdown
-  ThemeModeSelect --> Dropdown
+  ThemeModeSelect --> SegmentedControl
   AutoPopupTargetSelect --> Dropdown
   AutoPopupTargetSelect --> InlineIcon
   ChoiceQuestion --> Checkbox

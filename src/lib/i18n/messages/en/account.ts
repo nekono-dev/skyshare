@@ -25,6 +25,7 @@ export const account = {
     "account.switcher.active": "Active",
     "account.switcher.needsReauth": "Re-login required",
     "account.switcher.logout": "Log out",
+    "account.switcher.logoutConfirm": "Log out of @{handle}?",
     "account.switcher.empty": "No accounts are logged in.",
     "account.switcher.loadFailed": "Failed to load the account list.",
     "account.switcher.switchFailed": "Failed to switch accounts.",
