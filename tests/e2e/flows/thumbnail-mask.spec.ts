@@ -76,4 +76,49 @@ test.describe("thumbnail mask flow", () => {
         expect(pageErrors).toEqual([])
         await expect(page.getByTestId("thumbnail-mask-control")).toBeVisible()
     })
+
+    test("ラベルなしで種類を選ぶと合成サムネが変わり、次の投稿に引き継がれる", async ({
+        page,
+    }) => {
+        const pageErrors: string[] = []
+        page.on("pageerror", error => pageErrors.push(String(error)))
+        await loginWithAppPassword(page)
+
+        const attach = async () => {
+            await page.goto("/post/")
+            await page.waitForLoadState("networkidle")
+            await page
+                .locator('input[type="file"][accept="image/*"]')
+                .first()
+                .setInputFiles(IMAGE)
+            await expect(page.getByTestId("image-thumb").first()).toBeVisible()
+        }
+        const kind = page.getByRole("combobox", {
+            name: "サムネのぼかしの種類",
+        })
+        const thumbnail = page.getByTestId("segment-thumbnail").first()
+
+        await attach()
+        await expect(kind).toHaveText("ぼかしなし")
+        for (const name of [
+            "ぼかし",
+            "モザイク",
+            "すりガラス",
+            "玉ぼけ",
+            "モノクロ",
+            "周辺を暗く",
+        ]) {
+            const before = await thumbnail.getAttribute("src")
+            await kind.click()
+            await page.getByRole("option", { name, exact: true }).click()
+            await expect(kind).toHaveText(name)
+            await expect(page.getByTestId("masked-slot-preview")).toBeVisible()
+            // 合成サムネが作り直されると、参照先の URL が変わる
+            await expect(thumbnail).not.toHaveAttribute("src", before!)
+        }
+
+        await attach()
+        await expect(kind).toHaveText("周辺を暗く")
+        expect(pageErrors).toEqual([])
+    })
 })

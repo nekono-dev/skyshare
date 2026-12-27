@@ -32,7 +32,7 @@ import {
   readThumbnailMaskSetting,
   writeThumbnailMaskSetting,
 } from "@/lib/settings/thumbnailMaskSettings"
-import type { ThumbnailMask } from "@/lib/image/thumbnailMask"
+import { isMaskActive, type ThumbnailMask } from "@/lib/image/thumbnailMask"
 import { isDefaultPostGateValue } from "@/lib/settings/postGateSettings"
 import {
   countGraphemes,
@@ -233,27 +233,40 @@ const Component: React.FC<Props> = ({
   const [postGateDialogOpen, setPostGateDialogOpen] = useState(false)
   const [isDraggingMedia, setIsDraggingMedia] = useState(false)
   const imagePickerRef = useRef<ImagePickerHandle>(null)
+  // 画像か動画を添付しているか（サムネの調整とぼかしの操作を出す条件）
+  const hasMedia = !!segment.imageEntry || !!segment.videoEntry
   const [maskPending, setMaskPending] = useState({ image: false, video: false })
   const pendingChangeRef = useRef(onThumbnailPendingChange)
   pendingChangeRef.current = onThumbnailPendingChange
   useEffect(() => {
-    pendingChangeRef.current?.(maskPending.image || maskPending.video)
-  }, [maskPending])
+    // 添付が無ければ、作り直すサムネも無いので投稿を待たせない
+    pendingChangeRef.current?.(
+      hasMedia && (maskPending.image || maskPending.video),
+    )
+  }, [maskPending, hasMedia])
   useEffect(() => () => pendingChangeRef.current?.(false), [])
-  // サムネ加工の設定。ラベルを付けたとき、そのラベルで前回保存した設定を初期値にする。
-  const [thumbnailMask, setThumbnailMask] =
-    useState<ThumbnailMask>(defaultThumbnailMask)
+  // サムネのぼかしの設定。ラベルの有無が変わったら、その状態で前回保存した設定を初期値にする。
+  // この投稿で自分で選んだぼかしは、ラベルを付け外ししても上書きしない。
+  const [thumbnailMask, setThumbnailMask] = useState<ThumbnailMask>(() =>
+    defaultThumbnailMask(undefined),
+  )
+  const maskChosenRef = useRef(false)
+  // 書き戻した予約の画像は、保存済みのサムネを使う。前回の設定で勝手に作り直さない
+  const isRestoredRef = useRef(!!segment.imageEntry)
+  const maskLabel = segment.selfLabel || undefined
   useEffect(() => {
-    if (segment.selfLabel) {
-      setThumbnailMask(readThumbnailMaskSetting(segment.selfLabel))
-    }
-  }, [segment.selfLabel])
+    if (maskChosenRef.current) return
+    setThumbnailMask(
+      isRestoredRef.current && !maskLabel
+        ? defaultThumbnailMask(undefined)
+        : readThumbnailMaskSetting(maskLabel),
+    )
+  }, [maskLabel])
   const handleMaskChange = (next: ThumbnailMask) => {
+    maskChosenRef.current = isMaskActive(next)
     setThumbnailMask(next)
-    if (segment.selfLabel) writeThumbnailMaskSetting(segment.selfLabel, next)
+    writeThumbnailMaskSetting(maskLabel, next)
   }
-  // ラベルが無いときは加工しない
-  const activeMask = segment.selfLabel ? thumbnailMask : null
   const videoPickerRef = useRef<VideoPickerHandle>(null)
   const imagePreviewContainerRef = useRef<HTMLDivElement>(null)
   const inputAreaRef = useRef<HTMLDivElement>(null)
@@ -308,8 +321,6 @@ const Component: React.FC<Props> = ({
     },
     disabled,
   })
-  // 画像か動画を添付しているか（サムネ調整のボタンを出す条件）
-  const hasMedia = !!segment.imageEntry || !!segment.videoEntry
 
   const autoGrowText = variant === "page"
   const {
@@ -537,7 +548,7 @@ const Component: React.FC<Props> = ({
                 }}
                 disabled={disabled || !!segment.videoEntry}
                 previewContainerRef={imagePreviewContainerRef}
-                mask={activeMask}
+                mask={thumbnailMask}
                 onMaskPendingChange={image =>
                   setMaskPending(prev => ({ ...prev, image }))
                 }
@@ -563,7 +574,7 @@ const Component: React.FC<Props> = ({
                         : undefined
                 }
                 previewContainerRef={imagePreviewContainerRef}
-                mask={activeMask}
+                mask={thumbnailMask}
                 onMaskPendingChange={video =>
                   setMaskPending(prev => ({ ...prev, video }))
                 }
@@ -619,7 +630,7 @@ const Component: React.FC<Props> = ({
                   }
                 />
               )}
-              {hasMedia && segment.selfLabel && (
+              {hasMedia && (
                 <ThumbnailMaskControl
                   mask={thumbnailMask}
                   onChange={handleMaskChange}
