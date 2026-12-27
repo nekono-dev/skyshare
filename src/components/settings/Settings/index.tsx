@@ -225,9 +225,8 @@ export const Settings = () => {
     {
       key: "themeMode",
       label: t("settings.theme.label"),
-      renderControl: ({ id, ariaLabel, disabled }) => (
+      renderControl: ({ ariaLabel, disabled }) => (
         <ThemeModeSelect
-          id={id}
           value={themeMode}
           disabled={disabled}
           ariaLabel={ariaLabel}

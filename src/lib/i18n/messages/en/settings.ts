@@ -6,7 +6,7 @@ export const settings = {
     "settings.feedbackLink": "Report a bug or request a feature.",
     "settings.display.title": "Display",
     "settings.theme.label": "Theme",
-    "settings.theme.system": "Follow system settings",
+    "settings.theme.system": "System",
     "settings.theme.light": "Light",
     "settings.theme.dark": "Dark",
     "settings.locale.label": "Language",

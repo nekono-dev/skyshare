@@ -1,34 +1,38 @@
+/* 見た目は SegmentedControl とそろえる */
 :local(.tab-list) {
   display: flex;
-  gap: var(--space-1, 4px);
-  border-bottom: 1px solid var(--color-border);
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-md);
+  background: var(--color-field-bg);
 }
 
 :local(.tab) {
   flex: 1 1 0;
-  min-height: 36px;
-  padding: 0 var(--space-3, 12px);
+  min-height: calc(var(--size-button-md) - 6px);
+  padding: 0 var(--space-3);
   border: none;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
+  border-radius: calc(var(--radius-md) - 3px);
   background: transparent;
-  color: inherit;
+  color: var(--color-text-muted);
   font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
   cursor: pointer;
 }
 
 :local(.tab):disabled {
-  color: var(--color-muted);
+  color: var(--color-text-disabled);
   cursor: not-allowed;
 }
 
 :local(.tab-selected) {
-  font-weight: bold;
-  border-bottom-color: var(--color-bluesky);
+  background: var(--color-segment-bg);
+  color: var(--color-text);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
 }
 
-@media (max-width: 639px) {
-  :local(.tab) {
-    min-height: 44px;
-  }
+:local(.tab):focus-visible {
+  outline: 2px solid var(--color-bluesky);
+  outline-offset: -2px;
 }

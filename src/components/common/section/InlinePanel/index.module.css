@@ -1,0 +1,39 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-gray);
+  /* 欄の面と入力欄の面が同じ色だと入力欄が見えないため、中の入力欄はカードの色にする */
+  --color-field-bg: var(--color-card-bg);
+  animation: inline-panel-in 0.22s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+.title {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.actions > * {
+  flex: 1 1 0;
+}
+
+@keyframes inline-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    animation: none;
+  }
+}

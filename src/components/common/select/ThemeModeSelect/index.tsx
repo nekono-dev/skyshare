@@ -1,16 +1,15 @@
 /**
- * システム設定・ライト・ダークから表示テーマを選ぶプルダウン。
+ * システム設定・ライト・ダークから表示テーマを選ぶ切り替えボタン。
  *
  * - 永続化と DOM への反映は呼び出し側が行う。
  */
 import type { ThemeMode } from "@/lib/settings/themeSettings"
-import Dropdown from "@/components/common/select/Dropdown"
+import SegmentedControl from "@/components/common/input/SegmentedControl"
 import { useT } from "@/components/i18n/useTranslation"
 import type { PlainMessageKey } from "@/lib/i18n/translate"
-import styles from "./index.module.css"
 
 /**
- * 表示テーマ（システム設定に従う/ライト/ダーク）を選択するプルダウン。
+ * 表示テーマ（システム設定に従う/ライト/ダーク）を選択する切り替えボタン。
  *
  * 責務と処理概要:
  * - 選択肢一覧からテーマを選ばせるだけの純粋UIコンポーネントで、
@@ -28,31 +27,29 @@ export type ThemeModeSelectProps = {
   onChange: (mode: ThemeMode) => void
   disabled?: boolean
   className?: string
-  id?: string
   ariaLabel?: string
 }
 
 /**
- * 表示テーマ選択用プルダウンを描画する。
+ * 表示テーマの切り替えボタンを描画する。
  *
  * Input:
  * - `value`: 現在選択中のテーマ
  * - `onChange`: 選択変更時に呼ぶコールバック
- * - `disabled`/`className`/`id`/`ariaLabel`: 表示・属性制御
+ * - `disabled`/`className`/`ariaLabel`: 表示・属性制御
  *
  * Output:
- * - テーマ候補を持つ `Dropdown`
+ * - テーマ候補を持つ `SegmentedControl`
  *
  * 例:
  * - 入力: `{ value: "system", onChange: fn }`
- * - 出力: 「システム設定に従う」が選択されたテーマ選択プルダウン
+ * - 出力: 「システム」が選ばれた切り替えボタン
  */
 export const ThemeModeSelect = ({
   value,
   onChange,
   disabled = false,
   className,
-  id = "theme-mode",
   ariaLabel,
 }: ThemeModeSelectProps) => {
   const { t } = useT()
@@ -60,21 +57,14 @@ export const ThemeModeSelect = ({
     value: option.value,
     label: t(option.labelKey),
   }))
-  const handleChange = (next: string) => {
-    if (THEME_MODE_OPTIONS.some(option => option.value === next)) {
-      onChange(next as ThemeMode)
-    }
-  }
-
   return (
-    <Dropdown
-      id={id}
+    <SegmentedControl
       value={value}
       options={options}
-      onChange={handleChange}
+      onChange={onChange}
       disabled={disabled}
       ariaLabel={ariaLabel ?? t("settings.theme.label")}
-      className={className ? `${styles.select} ${className}` : styles.select}
+      className={className}
     />
   )
 }

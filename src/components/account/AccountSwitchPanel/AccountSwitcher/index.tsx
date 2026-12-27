@@ -9,6 +9,7 @@ import type { PlainMessageKey } from "@/lib/i18n/translate"
 import { useCallback, useEffect, useState } from "react"
 import Avatar from "@/components/common/media/Avatar"
 import ComponentList from "@/components/common/list/ComponentList"
+import InlinePanel from "@/components/common/section/InlinePanel"
 import {
   getSession,
   updateSession,
@@ -35,7 +36,7 @@ type AccountCardProps = {
  * Input:
  * - `item`: アカウント情報（did/handle/displayName/avatarUrl/isActive）
  * - `onSwitch`: カード全体クリック時（アクティブなカードでは無効）のハンドラ
- * - `onLogout`: 「ログアウト」ボタン押下時のハンドラ
+ * - `onLogout`: 「ログアウト」を押し、その場の確認で選んだときのハンドラ
  *
  * Output:
  * - アバター・表示名・handle・ログアウトボタンを持つカード
@@ -58,29 +59,17 @@ const AccountCard = ({
     void onSwitch(item)
   }
 
-  return (
-    <div
-      role={canSwitch ? "button" : undefined}
-      tabIndex={canSwitch ? 0 : undefined}
-      // 使用中のカードは無効ではないため card-muted（無効の見た目）にしない。目印は「使用中」のバッジ
-      className={`${ui["base-card"]} ${styles.card}${canSwitch ? ` ${ui["card-select"]}` : ""}`}
-      onClick={activate}
-      onKeyDown={event => {
-        if (!canSwitch) return
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault()
-          activate()
-        }
-      }}
-    >
+  const [confirming, setConfirming] = useState(false)
+
+  const identity = (
+    <>
       <Avatar
         src={item.avatarUrl}
         alt={item.displayName ?? item.handle}
         size="md"
       />
-
-      <div className={styles.meta}>
-        <div className={styles["name-row"]}>
+      <span className={styles.meta}>
+        <span className={styles["name-row"]}>
           <strong>{item.displayName ?? item.handle}</strong>
           {item.isActive ? (
             <span className={styles["active-badge"]}>
@@ -92,21 +81,65 @@ const AccountCard = ({
               {t("account.switcher.needsReauth")}
             </span>
           ) : null}
-        </div>
+        </span>
         <span className={styles.handle}>@{item.handle}</span>
-      </div>
+      </span>
+    </>
+  )
 
-      <button
-        type="button"
-        className={`${ui["base-button"]} ${ui["text-button"]} ${ui["red-button"]} ${styles["logout-button"]}`}
-        onClick={event => {
-          // カード全体の onClick（切り替え）を発火させない。
-          event.stopPropagation()
-          void onLogout(item)
-        }}
-      >
-        {t("account.switcher.logout")}
-      </button>
+  return (
+    // 使用中のカードは無効ではないため card-muted（無効の見た目）にしない。目印は「使用中」のバッジ
+    <div className={`${ui["base-card"]} ${styles.card}`}>
+      <div className={styles.row}>
+        {canSwitch ? (
+          <button
+            type="button"
+            className={`${styles.identity} ${ui["card-select"]}`}
+            onClick={activate}
+          >
+            {identity}
+          </button>
+        ) : (
+          <div className={styles.identity} aria-current="true">
+            {identity}
+          </div>
+        )}
+        <button
+          type="button"
+          className={`${ui["base-button"]} ${ui["text-button"]} ${ui["white-button"]} ${styles["logout-button"]}`}
+          aria-expanded={confirming}
+          onClick={() => setConfirming(open => !open)}
+        >
+          {t("account.switcher.logout")}
+        </button>
+      </div>
+      {confirming ? (
+        <InlinePanel
+          ariaLabel={t("account.switcher.logout")}
+          title={t("account.switcher.logoutConfirm", { handle: item.handle })}
+          actions={
+            <>
+              <button
+                type="button"
+                className={`${ui["base-button"]} ${ui["text-button"]} ${ui["white-button"]}`}
+                onClick={() => setConfirming(false)}
+              >
+                {t("common.cancel")}
+              </button>
+              <button
+                type="button"
+                className={`${ui["base-button"]} ${ui["text-button"]} ${ui["red-button"]}`}
+                onClick={() => {
+                  setConfirming(false)
+                  void onLogout(item)
+                }}
+              >
+                {t("account.switcher.logout")}
+              </button>
+            </>
+          }
+        />
+      ) : null}
     </div>
   )
 }
