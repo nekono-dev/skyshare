@@ -496,9 +496,6 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
         <div
           ref={formRef}
           className={`${ui["base-card"]} ${ui["dialog-card"]} ${ui["base-padding"]}`}
-          {...(variant === "dialog"
-            ? { role: "dialog", "aria-label": t("post.composer.formAria") }
-            : {})}
         >
           {isSubmitting && (
             <Loading

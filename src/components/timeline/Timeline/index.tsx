@@ -93,6 +93,7 @@ const Component = ({ avatarUrl }: Props) => {
   // 投稿フォームは 1 つだけ動かし、固定表示の場所と新規投稿の画面の間で移す（書きかけの内容を共有するため）。
   const [launcherOpen, setLauncherOpen] = useState(false)
   const composerHost = useMovableHost()
+  const [pinnedArea, setPinnedArea] = useState<HTMLElement | null>(null)
   const composerRef = useRef<ThreadComposerHandle>(null)
   // 投稿に成功すると新規投稿の画面が閉じるため、投稿先を選ぶダイアログはフォームの外に置く。
   const [shareRequest, setShareRequest] = useState<IntentShareRequest | null>(
@@ -330,11 +331,13 @@ const Component = ({ avatarUrl }: Props) => {
   return (
     <section>
       {showPinnedForm && (
-        <MovableSlot
-          host={composerHost}
-          active={!launcherOpen}
-          serverContent={composer}
-        />
+        <div ref={setPinnedArea}>
+          <MovableSlot
+            host={composerHost}
+            active={!launcherOpen}
+            serverContent={composer}
+          />
+        </div>
       )}
       {!guestMode && <SurveyGate />}
       {timelineHidden !== true && (
@@ -342,6 +345,7 @@ const Component = ({ avatarUrl }: Props) => {
           open={launcherOpen}
           onOpen={() => setLauncherOpen(true)}
           onRequestClose={() => composerRef.current?.requestClose()}
+          avoid={pinnedArea}
         >
           <MovableSlot host={composerHost} />
         </PostLauncher>

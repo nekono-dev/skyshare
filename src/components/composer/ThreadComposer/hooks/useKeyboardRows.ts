@@ -3,7 +3,7 @@
  *
  * - 幅 639px 以下で計測し、必要なら行数を localStorage に保存して次回の初期値に使う。
  * - page 表示ではフォーカスによるリサイズを止め、blur 時のクリック位置ずれを防ぐ。
- * - フォーム上端から画像操作ツールボックス下端までを計測し、resize を 400ms だけ一度待つ。来なければタイムアウト後に計測する。
+ * - 重ねる画面の上端から画像操作ツールボックス下端までを計測し、resize を 400ms だけ一度待つ。来なければタイムアウト後に計測する。
  */
 import { useState } from "react"
 import {
@@ -154,16 +154,20 @@ export const useKeyboardRows = ({
                 parseFloat(computed.borderTopWidth || "0") +
                 parseFloat(computed.borderBottomWidth || "0")
 
-            // 「フォーム上端 〜 ツールボックス下端」までの実高さから、textarea自身の高さを除いたものが
+            // 「画面の上端 〜 ツールボックス下端」までの実高さから、textarea自身の高さを除いたものが
             // 画面内に収めるべきtextarea以外の専有高さ（それより下のオプショントグル等は対象外）。
             // input-areaの高さ（inputAreaEl.clientHeight）にはtextarea直下の文字数カウンタ行も
             // 含まれるため、それをchrome側に含めるにはtextarea自身の実高さで差し引く必要がある
             // （inputAreaEl.clientHeightで差し引くと、カウンタ行の高さ分だけavailableHeightPxが
             // 過大になり、算出されるrowsが実際より約1行分多くなってしまう）。
             const textareaHeightPx = textareaEl.getBoundingClientRect().height
+            // 上端は、見出しなどフォームより上のものも含めるため、重ねる画面（Overlay）の中身の先頭とする
+            const containerEl =
+                formEl.closest<HTMLElement>("[data-overlay-content]") ?? formEl
             const visibleRangeHeightPx =
                 toolboxEl.getBoundingClientRect().bottom -
-                formEl.getBoundingClientRect().top
+                containerEl.getBoundingClientRect().top +
+                containerEl.scrollTop
             const chromeHeightPx = visibleRangeHeightPx - textareaHeightPx
             const availableHeightPx =
                 viewport.height - chromeHeightPx - VIEWPORT_SAFETY_MARGIN_PX

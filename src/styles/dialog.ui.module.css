@@ -20,7 +20,8 @@
 }
 
 /* 重ねる画面は Overlay が枠を持つため、中のカードの枠を重ねない */
-:local(.dialog-card.dialog-card)[role="dialog"] {
+:local(.dialog-card.dialog-card)[role="dialog"],
+[role="dialog"] :local(.dialog-card.dialog-card) {
   border-color: transparent;
 }
 

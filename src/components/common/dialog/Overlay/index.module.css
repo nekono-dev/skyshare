@@ -47,14 +47,19 @@
   }
 }
 
-/* スマホ幅では画面の下側に置く。上端の短い線は、下に引けることの目印。
-   幅と余白は、共通UI（ui.width-* など）より優先させる。 */
+/* スマホ幅での置き方。sheet は画面の下側、full は上端に固定して画面いっぱい。上端の短い線は、下に引ける
+   ことの目印。幅と余白は、共通UI（ui.width-* など）より優先させる。 */
 @media (max-width: 639px) {
   .sheet {
     align-items: flex-end;
   }
 
-  .sheet .content {
+  .full {
+    align-items: flex-start;
+  }
+
+  .sheet .content,
+  .full .content {
     width: 100%;
     max-width: none;
     max-height: calc(100dvh - 48px);
@@ -64,7 +69,18 @@
     animation: sheet-in 0.28s cubic-bezier(0.2, 0.9, 0.25, 1);
   }
 
-  .sheet .content::before {
+  /* 見えている範囲（キーボードを除く）は rules/visibleArea.ts が渡す */
+  .full .content {
+    box-sizing: border-box;
+    height: var(--visible-height, 100dvh);
+    max-height: none;
+    margin-top: var(--visible-top, 0);
+    padding-top: env(safe-area-inset-top);
+    border-radius: 0;
+  }
+
+  .sheet .content::before,
+  .full .content::before {
     content: "";
     display: block;
     width: 40px;
@@ -82,7 +98,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sheet .content {
+  .sheet .content,
+  .full .content {
     animation: none;
   }
 }

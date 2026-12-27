@@ -1,32 +1,75 @@
 /**
  * 新規投稿のボタンと、押したときに開く画面。
  *
- * - ボタンは、スマホ幅では右下に浮かべ、サイドバーのある幅ではサイドバーの中に置く。
+ * - ボタンは、サイドバーのある幅ではその中に、スマホ幅では右下に浮かべる。固定表示のフォームと重なる間は、
+ *   フォームの中のボタンを覆わないよう隠す。
  * - 投稿フォームは持たず、`children`（置き場所）として受け取る。固定表示のフォームと同じものを使うため。
- * - 小画面ではフォームの拡張が下方向に進むよう Overlay の上端を固定する。
+ * - スマホ幅では、上端に固定して画面いっぱいに開く。中身が増えても上端が動かない。
  */
 import { useT } from "@/components/i18n/useTranslation"
-import React, { useEffect, useState } from "react"
+import React, { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import Overlay from "@/components/common/dialog/Overlay"
 import styles from "./index.module.css"
 import ui from "@/styles/ui.module.css"
 import pic from "@/images/pen.svg"
+import closeIcon from "@/images/close-muted.svg"
+
+/**
+ * ボタンの高さまで `target` が届いているか。
+ *
+ * 画面のうちボタンのある高さの帯だけを見張る。どちらも画面の幅いっぱいに近いため、横の重なりは調べない。
+ */
+const useOverlap = (
+  buttonRef: React.RefObject<HTMLElement | null>,
+  target: HTMLElement | null,
+): boolean => {
+  const [overlaps, setOverlaps] = useState(false)
+  useEffect(() => {
+    setOverlaps(false)
+    if (!target) return
+    let observer: IntersectionObserver | undefined
+    const observe = () => {
+      observer?.disconnect()
+      const rect = buttonRef.current?.getBoundingClientRect()
+      // 広い画面では、このボタンを表示しない
+      if (!rect || rect.height === 0) return
+      observer = new IntersectionObserver(
+        ([entry]) => setOverlaps(entry.isIntersecting),
+        {
+          rootMargin: `${-Math.round(rect.top)}px 0px ${-Math.round(window.innerHeight - rect.bottom)}px`,
+        },
+      )
+      observer.observe(target)
+    }
+    observe()
+    window.addEventListener("resize", observe)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener("resize", observe)
+    }
+  }, [buttonRef, target])
+  return overlaps
+}
 
 /**
  * Input:
  * - `open`: 新規投稿の画面を開いているか
  * - `onOpen`: ボタンを押したとき
  * - `onRequestClose`: 背景・Esc で閉じようとしたとき（実際に閉じるかは呼び出し側が決める）
+ * - `avoid`: 重なる間、スマホ幅のボタンを隠す相手（固定表示のフォーム）。なければ null
  * - `children`: 画面の中身
  */
 const PostLauncher: React.FC<{
   open: boolean
   onOpen: () => void
   onRequestClose: () => void
+  avoid: HTMLElement | null
   children: React.ReactNode
-}> = ({ open, onOpen, onRequestClose, children }) => {
+}> = ({ open, onOpen, onRequestClose, avoid, children }) => {
   const { t } = useT()
+  const floatingButtonRef = useRef<HTMLButtonElement>(null)
+  const covered = useOverlap(floatingButtonRef, avoid)
   // Sidebar が用意する領域へ Portal で置き、フローティングボタンと同じ open 状態を共有する。
   const [sidebarActionEl, setSidebarActionEl] = useState<HTMLElement | null>(
     null,
@@ -38,12 +81,23 @@ const PostLauncher: React.FC<{
   return (
     <>
       <button
-        className={`${ui["base-button"]} ${ui["blue-button"]} ${ui["nontext-button"]} ${ui["lg-button"]} ${styles["launcher-delta"]}`}
+        ref={floatingButtonRef}
+        className={[
+          ui["base-button"],
+          ui["blue-button"],
+          ui["nontext-button"],
+          ui["lg-button"],
+          styles["launcher-delta"],
+          covered && styles["launcher-covered"],
+        ]
+          .filter(Boolean)
+          .join(" ")}
         type="button"
         onClick={onOpen}
         aria-expanded={open}
+        aria-label={t("post.launcher.new")}
       >
-        <img src={pic.src} width={24} height={24} />
+        <img src={pic.src} width={24} height={24} alt="" />
       </button>
 
       {sidebarActionEl &&
@@ -59,6 +113,7 @@ const PostLauncher: React.FC<{
               src={pic.src}
               width={20}
               height={20}
+              alt=""
               className={styles["sidebar-action-icon"]}
             />
             <span className={styles["sidebar-action-label"]}>
@@ -68,12 +123,21 @@ const PostLauncher: React.FC<{
           sidebarActionEl,
         )}
 
-      <Overlay
-        open={open}
-        onClose={onRequestClose}
-        backdropClassName={styles["postform-backdrop"]}
-      >
-        {children}
+      <Overlay open={open} onClose={onRequestClose} mobile="full">
+        <div role="dialog" aria-label={t("post.composer.formAria")}>
+          <div className={styles.header}>
+            <h2 className={styles.title}>{t("post.launcher.new")}</h2>
+            <button
+              type="button"
+              className={`${ui["base-button"]} ${ui["white-button"]} ${ui["nontext-button"]} ${ui["md-button"]}`}
+              aria-label={t("common.close")}
+              onClick={onRequestClose}
+            >
+              <img src={closeIcon.src} width={20} height={20} alt="" />
+            </button>
+          </div>
+          {children}
+        </div>
       </Overlay>
     </>
   )
