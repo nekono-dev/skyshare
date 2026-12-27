@@ -329,9 +329,6 @@ const Component = ({ avatarUrl }: Props) => {
 
   return (
     <section>
-      {(showPinnedForm || launcherOpen) && (
-        <MovableContent host={composerHost}>{composer}</MovableContent>
-      )}
       {showPinnedForm && (
         <MovableSlot
           host={composerHost}
@@ -354,6 +351,10 @@ const Component = ({ avatarUrl }: Props) => {
         keepOpenOnSelect
         onClose={() => setShareRequest(null)}
       />
+      {/* 入力欄の高さを正しく測れるよう、置き場所（MovableSlot）より後ろに置く */}
+      {(showPinnedForm || launcherOpen) && (
+        <MovableContent host={composerHost}>{composer}</MovableContent>
+      )}
 
       {timelineHidden !== true && (
         <>

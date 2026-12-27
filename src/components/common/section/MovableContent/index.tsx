@@ -28,7 +28,12 @@ export const useMovableHost = (): HTMLElement | null => {
   return host
 }
 
-/** 入れ物へ中身を描画する。置き場所には依存しない。 */
+/**
+ * 入れ物へ中身を描画する。
+ *
+ * すべての `MovableSlot` より後ろに書く。React は並び順に useLayoutEffect を実行するため、前に書くと、
+ * 中身が自分の大きさを測る時点で入れ物がまだ画面に置かれておらず、高さを誤る。
+ */
 export const MovableContent = ({
   host,
   children,

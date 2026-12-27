@@ -1,14 +1,29 @@
 /**
  * 一覧の上に固定した投稿フォームと、新規投稿の画面が、同じ書きかけの内容を扱うことを確かめる。
  */
+import { readFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { expect, test, type Page } from "@playwright/test"
 
-const IMAGE = path.resolve(
+const ROOT = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
-    "../../fixtures/images/sample.png",
+    "../../..",
 )
+const IMAGE = path.join(ROOT, "tests/fixtures/images/sample.png")
+
+/** 見本の動画の分割ファイルをつなぎ、1 つの動画ファイルにする */
+const videoFile = () => ({
+    name: "clip.mp4",
+    mimeType: "video/mp4",
+    buffer: Buffer.concat(
+        ["init.mp4", "segment0.m4s", "segment1.m4s", "segment2.m4s"].map(name =>
+            readFileSync(
+                path.join(ROOT, "public/materials/sample-video", name),
+            ),
+        ),
+    ),
+})
 
 const dialogOf = (page: Page) =>
     page.getByRole("dialog", { name: "投稿フォーム" })
@@ -91,6 +106,42 @@ test.describe("shared composer", () => {
         await expect(editorOf(page)).toHaveText("")
     })
 
+    test("動画の送信とスレッドを、画面を移しても続ける", async ({ page }) => {
+        await openTimeline(page)
+        await editorOf(page).click()
+        await page.keyboard.type("1 件目")
+        await page.getByRole("button", { name: "スレッドに追加" }).click()
+        await editorOf(page).filter({ visible: true }).click()
+        await page.keyboard.type("2 件目")
+        await page
+            .locator('input[type="file"][accept*="video/mp4"]')
+            .last()
+            .setInputFiles(videoFile())
+        await expect(
+            page.getByRole("button", { name: "動画を取り外す" }),
+        ).toBeVisible()
+
+        // 送信の途中で移しても、送信が終わって投稿できるようになる
+        await openLauncher(page)
+        const dialog = dialogOf(page)
+        await expect(
+            dialog.getByRole("button", { name: "動画を取り外す" }),
+        ).toBeVisible()
+        await expect(dialog.getByTestId("composer-submit")).toBeEnabled({
+            timeout: 15_000,
+        })
+        await expect(
+            dialog.getByTestId("segment-summary").filter({ visible: true }),
+        ).toContainText("1 件目")
+
+        await page.keyboard.press("Escape")
+        await expect(dialog).toHaveCount(0)
+        await expect(page.getByTestId("composer-submit")).toBeEnabled()
+        await expect(
+            page.getByRole("button", { name: "動画を取り外す" }),
+        ).toBeVisible()
+    })
+
     test("キャンセルは確認してから内容を消し、画面を閉じる", async ({
         page,
     }) => {
@@ -123,18 +174,27 @@ test.describe("shared composer", () => {
         await expect(editorOf(page)).toHaveText("失いたくない文章")
     })
 
-    test("新規投稿の画面を開いても、後ろの一覧の位置が動かない", async ({
-        page,
-    }) => {
-        await openTimeline(page)
-        const heading = page.getByRole("heading", { name: "投稿一覧" })
-        const before = (await heading.boundingBox())!.y
-        await openLauncher(page)
-        await expect(dialogOf(page)).toBeVisible()
-        expect(
-            Math.abs((await heading.boundingBox())!.y - before),
-        ).toBeLessThanOrEqual(1)
-    })
+    for (const width of [390, 1200])
+        test(`新規投稿の画面を開いて閉じても、後ろの一覧の位置が動かない（幅 ${width}px）`, async ({
+            page,
+        }) => {
+            await page.setViewportSize({ width, height: 844 })
+            await openTimeline(page)
+            const heading = page.getByRole("heading", { name: "投稿一覧" })
+            const top = async () => Math.round((await heading.boundingBox())!.y)
+            const before = await top()
+            // スマホ幅のボタンは名前を持たないため、開閉の状態を持つボタンとして探す
+            await page
+                .locator("button[aria-expanded=false]:has(img)")
+                .filter({ visible: true })
+                .first()
+                .click()
+            await expect(dialogOf(page)).toBeVisible()
+            expect(await top()).toBe(before)
+            await page.keyboard.press("Escape")
+            await expect(dialogOf(page)).toHaveCount(0)
+            expect(await top()).toBe(before)
+        })
 
     test.describe("JavaScript が動く前", () => {
         test.use({ javaScriptEnabled: false })
