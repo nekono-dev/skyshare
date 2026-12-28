@@ -1,0 +1,55 @@
+.heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  /* ×の周りの余白のぶん、欄の上と右を詰める */
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0 0;
+}
+
+.place {
+  margin-left: auto;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: 400;
+}
+
+/* 狭い所では 2 つずつ、入るなら 1 列に並べる */
+.operations {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(4.25rem, 1fr));
+  gap: var(--space-2);
+}
+
+.operation.operation {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+}
+
+.operation.operation:disabled {
+  color: var(--color-text-disabled);
+}
+
+.operation.danger:not(:disabled) {
+  color: var(--color-red-text);
+}
+
+.name {
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.label {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
