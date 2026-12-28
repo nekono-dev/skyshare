@@ -78,7 +78,7 @@
   }
 
   :local(.root) {
-    padding: var(--space-1);
+    padding: var(--page-top) var(--space-1) var(--space-1);
     max-height: 100dvh;
     display: flex;
     flex-direction: column;
@@ -310,6 +310,11 @@
   :local(.subject) {
     font-size: var(--font-size-lg);
     font-weight: 600;
+  }
+
+  /* ページの見出し。上の余白は、画面の枠（--page-top）が持つ */
+  :global(h1):local(.subject) {
+    margin-top: 0;
   }
 
   :local(.text) {

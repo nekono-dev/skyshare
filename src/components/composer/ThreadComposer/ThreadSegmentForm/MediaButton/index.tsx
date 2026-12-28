@@ -43,7 +43,7 @@ const MediaButton = ({
     <span title={t(blocked ?? "post.media.add")} className={styles.container}>
       <label
         htmlFor={inputId}
-        className={`${ui["base-button"]} ${ui["white-button"]} ${ui["nontext-button"]} ${ui["md-button"]} ${styles.button}`}
+        className={`${ui["base-button"]} ${ui["ghost-button"]} ${ui["nontext-button"]} ${ui["md-button"]} ${styles.button}`}
         aria-disabled={unavailable}
       >
         <img src={mediaIcon.src} className={styles.icon} alt="" />

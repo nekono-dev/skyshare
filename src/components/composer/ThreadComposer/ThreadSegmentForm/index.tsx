@@ -538,7 +538,7 @@ const Component: React.FC<Props> = ({
             {canRemove && (
               <button
                 type="button"
-                className={`${ui["base-button"]} ${ui["text-button"]} ${ui["compact-button"]} ${ui["ghost-button"]} ${ui["ghost-red"]} ${styles["remove-active"]}`}
+                className={`${ui["base-button"]} ${ui["text-button"]} ${ui["compact-button"]} ${ui["ghost-button"]} ${ui["ghost-red"]} ${ui["flush-end"]} ${styles["remove-active"]}`}
                 aria-label={t("post.segment.removeActive")}
                 disabled={disabled}
                 onClick={removeSelf}
@@ -600,7 +600,7 @@ const Component: React.FC<Props> = ({
           <div className={styles["settings-row"]}>
             <button
               type="button"
-              className={`${ui["base-button"]} ${ui["text-button"]} ${ui["compact-button"]} ${ui["ghost-button"]} ${ui["ghost-accent"]} ${ui["disclosure-button"]} ${styles["settings-button"]}`}
+              className={`${ui["base-button"]} ${ui["text-button"]} ${ui["compact-button"]} ${ui["ghost-button"]} ${ui["ghost-accent"]} ${ui["disclosure-button"]} ${ui["flush-start"]} ${styles["settings-button"]}`}
               disabled={disabled}
               aria-haspopup="dialog"
               aria-expanded={settingsOpen}
@@ -669,7 +669,7 @@ const Component: React.FC<Props> = ({
               {runAtPicker}
               <button
                 type="button"
-                className={`${ui["base-button"]} ${ui["white-button"]} ${ui["nontext-button"]} ${ui["md-button"]}`}
+                className={`${ui["base-button"]} ${ui["ghost-button"]} ${ui["nontext-button"]} ${ui["md-button"]}`}
                 aria-label={t("post.segment.addToThread")}
                 title={t("post.segment.addToThread")}
                 disabled={disabled || !canAddSegment}
@@ -798,7 +798,7 @@ const Component: React.FC<Props> = ({
               {canRemove && (
                 <button
                   type="button"
-                  className={`${ui["base-button"]} ${ui["text-button"]} ${ui["compact-button"]} ${ui["ghost-button"]} ${ui["ghost-red"]} ${styles["remove-button"]}`}
+                  className={`${ui["base-button"]} ${ui["text-button"]} ${ui["compact-button"]} ${ui["ghost-button"]} ${ui["ghost-red"]} ${ui["flush-end"]} ${styles["remove-button"]}`}
                   disabled={disabled}
                   aria-label={t("post.segment.removeAria")}
                   onClick={e => {

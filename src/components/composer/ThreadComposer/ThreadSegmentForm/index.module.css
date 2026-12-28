@@ -150,7 +150,13 @@
 
 /* 道具と「投稿」の行 */
 .tools {
+  /* 先頭のアイコンの絵を、上の行の左端にそろえる（アイコンはボタンの中央にある） */
+  --icon-inset: calc(
+    (var(--size-button-md) - var(--size-icon-button) * 1.15) / 2
+  );
+  width: calc(100% + var(--icon-inset));
   margin-top: var(--space-2);
+  margin-left: calc(-1 * var(--icon-inset));
 }
 
 /* 今の投稿の設定をまとめて示し、押すと設定の画面を開く */
@@ -167,6 +173,9 @@
 @media (max-width: 639px) {
   .settings-row {
     --font-size-sm: 0.875rem;
+    /* ボタンの余白が、そのまま間隔になる */
+    --space-3: 0.625rem;
+    gap: 0;
   }
 }
 

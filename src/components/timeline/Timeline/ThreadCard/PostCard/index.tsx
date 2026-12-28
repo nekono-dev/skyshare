@@ -279,7 +279,7 @@ const Component = ({
               <button
                 ref={shareButtonRef}
                 type="button"
-                className={actionClass}
+                className={`${actionClass} ${ui["flush-start"]}`}
                 disabled={display.kind === "creating"}
                 onClick={() => setIsShareOpen(true)}
               >
@@ -288,7 +288,7 @@ const Component = ({
               </button>
               {entryPath ? (
                 <a
-                  className={actionClass}
+                  className={`${actionClass} ${ui["flush-end"]}`}
                   href={entryPath}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -300,7 +300,7 @@ const Component = ({
                 actionsDisplay.kind === "creating" ? (
                 <button
                   type="button"
-                  className={actionClass}
+                  className={`${actionClass} ${ui["flush-end"]}`}
                   disabled={
                     isResolvingDeleteScope || display.kind === "creating"
                   }

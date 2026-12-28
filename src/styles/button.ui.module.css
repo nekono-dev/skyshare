@@ -65,7 +65,7 @@
   --size-button-md: 40px;
   --size-button-lg: 60px;
 
-  --btn-padding-x: calc(var(--space-3));
+  --btn-padding-x: var(--space-4);
   --btn-padding-y: calc(var(--space-1));
 }
 
@@ -111,7 +111,10 @@
     .gray-button: グレー系統のボタンスタイル
     .soft-button: 淡い青のボタンスタイル。.blue-button のすぐ隣に置く、2 番目の操作に使う
     .ghost-button: 背景の無いボタンスタイル。行の中に並べる、控えめな操作に使う。色は既定が控えめな灰色で、
-      .ghost-accent（青）・.ghost-red（取り消せない操作）を併用して変える
+      .ghost-accent（青）・.ghost-red（取り消せない操作）を併用して変える。
+      触れたときも面は出さず、文字とアイコンの濃さだけで応える
+    .flush-start / .flush-end: .ghost-button と併用し、余白（押せる範囲）を残したまま、文字の端を
+      本文の左端・右端にそろえる
 
   選択
     .chip-button: 押すたびに選択を切り替えるボタン。.text-button・.gray-button と併用し、選択中は
@@ -122,7 +125,7 @@
     .md-button: 中サイズのボタンスタイル
     .lg-button: 大サイズのボタンスタイル
     .compact-button: 横幅の限られたツールバー用。.text-button と併用し、スマホ幅でだけ
-      文字を一段小さくして折り返しを防ぐ（左右の余白は文字の縮小に合わせて縮め、形を保つ）
+      文字と左右の余白を一段小さくして折り返しを防ぐ
 */
 
 :local(.base-button) {
@@ -304,6 +307,7 @@
   background: transparent;
   color: var(--color-text-muted);
   border-color: transparent;
+  -webkit-tap-highlight-color: transparent;
 }
 :local(.ghost-button):local(.ghost-accent) {
   color: var(--color-accent-text);
@@ -311,11 +315,34 @@
 :local(.ghost-button):local(.ghost-red) {
   color: var(--color-red-text);
 }
-:local(.ghost-button):not(:disabled):hover {
-  background: var(--color-gray-button-bg);
+/* 触れて操作する端末では、押した後も :hover が残るため、マウスのある端末に限る */
+@media (hover: hover) {
+  :local(.ghost-button):not(:disabled):not([aria-disabled="true"]):hover {
+    opacity: 0.7;
+  }
 }
-:local(.ghost-button):disabled {
+:local(.ghost-button):not(:disabled):not([aria-disabled="true"]):active {
+  opacity: 0.5;
+}
+:local(.ghost-button):disabled,
+:local(.ghost-button)[aria-disabled="true"] {
   color: var(--color-text-disabled);
+}
+:local(.ghost-button):disabled img,
+:local(.ghost-button)[aria-disabled="true"] img {
+  opacity: 0.5;
+}
+
+/* 文字の端をそろえる。はみ出す分は余白だけなので、親に切られても見た目は変わらない */
+:local(.ghost-button):local(.flush-start) {
+  margin-inline-start: calc(-1 * var(--ghost-padding, var(--btn-padding-x)));
+}
+:local(.ghost-button):local(.flush-end) {
+  margin-inline-end: calc(-1 * var(--ghost-padding, var(--btn-padding-x)));
+}
+:local(.ghost-button):local(.flush-start):focus-visible,
+:local(.ghost-button):local(.flush-end):focus-visible {
+  outline-offset: -2px;
 }
 
 /* 選択を切り替えるボタン */
@@ -369,9 +396,7 @@
 
 /* 横幅の限られたツールバーのテキストボタン（投稿フォーム上部・添付の追加操作）。
    .text-button と重ねて詳細度を上げ、記述順に左右されずに上書きする。
-   スマホ幅では文字を --font-size-md から --font-size-sm へ縮め、左右の余白も同じ比率
-   （16/18）で縮めて、背景のあるボタンの形を他のボタンと揃える。
-   白系統は背景が見えず余白が形に表れないため、詰めて横幅を確保する。 */
+   スマホ幅では文字を --font-size-md から --font-size-sm へ、左右の余白を一段縮める。 */
 :local(.text-button):local(.compact-button) {
   white-space: nowrap;
 }
@@ -379,12 +404,8 @@
 @media (max-width: 639px) {
   :local(.text-button):local(.compact-button) {
     font-size: var(--font-size-sm);
-    padding-inline: calc(var(--btn-padding-x) * 0.875);
-  }
-
-  :local(.text-button):local(.compact-button):local(.ghost-button),
-  :local(.text-button):local(.compact-button):local(.white-button) {
-    padding-inline: var(--space-1);
+    --ghost-padding: var(--space-3);
+    padding-inline: var(--space-3);
   }
 }
 

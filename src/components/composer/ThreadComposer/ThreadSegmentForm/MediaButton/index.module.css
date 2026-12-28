@@ -3,10 +3,6 @@
   display: inline-flex;
 }
 
-.button[aria-disabled="true"] {
-  opacity: 0.5;
-}
-
 /* 絵の線が細いぶん、ほかのアイコンより少し大きくして見え方をそろえる */
 .icon {
   width: calc(var(--size-icon-button) * 1.15);

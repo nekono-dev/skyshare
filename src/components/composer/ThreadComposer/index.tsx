@@ -422,7 +422,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
       cancel: (variant === "dialog" || hasTextInput) && (
         <button
           type="button"
-          className={`${textButton} ${ui["ghost-button"]}`}
+          className={`${textButton} ${ui["ghost-button"]} ${ui["flush-start"]}`}
           disabled={isSubmitting}
           aria-expanded={draftSaveConfirmOpen || editChoiceOpen}
           onClick={requestClose}
@@ -478,7 +478,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
       drafts: (
         <button
           type="button"
-          className={`${textButton} ${ui["ghost-button"]} ${ui["ghost-accent"]}`}
+          className={`${textButton} ${ui["ghost-button"]} ${ui["ghost-accent"]} ${ui["flush-end"]}`}
           disabled={isSubmitting}
           onClick={() => {
             void openDraftPicker()
@@ -546,7 +546,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
           setShareRequest={setShareRequest}
         />
         <div
-          className={`${ui["base-card"]} ${ui["dialog-card"]} ${ui["base-padding"]} ${variant === "dialog" ? styles.fill : ""}`}
+          className={`${ui["base-card"]} ${ui["dialog-card"]} ${ui["base-padding"]} ${variant === "dialog" ? styles.fill : styles.inline}`}
         >
           {isSubmitting && (
             <Loading

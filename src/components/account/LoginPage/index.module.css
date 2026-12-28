@@ -6,7 +6,7 @@
   width: 100%;
   max-width: 1240px;
   /* body の上の余白のぶんを引き、画面に収まるときは縦に送らせない */
-  min-height: calc(100dvh - var(--space-1));
+  min-height: calc(100dvh - var(--page-top) - var(--space-1));
   margin-inline: auto;
   padding: var(--space-3) var(--space-3) var(--space-5);
 }

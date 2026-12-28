@@ -230,7 +230,7 @@ const Component = ({ item, onDeleted, onSaved, guestMode = false }: Props) => {
         <div className={styles.actions}>
           <button
             type="button"
-            className={`${actionClass} ${ui["ghost-accent"]}`}
+            className={`${actionClass} ${ui["ghost-accent"]} ${ui["flush-start"]}`}
             disabled={guestMode}
             title={guestMode ? t("post.guestUnavailable") : undefined}
             onClick={() => setOpenPanel("edit")}
@@ -251,7 +251,7 @@ const Component = ({ item, onDeleted, onSaved, guestMode = false }: Props) => {
           </button>
           {entryPath ? (
             <a
-              className={`${actionClass} ${styles.open}`}
+              className={`${actionClass} ${ui["flush-end"]} ${styles.open}`}
               href={entryPath}
               target="_blank"
               rel="noopener noreferrer"

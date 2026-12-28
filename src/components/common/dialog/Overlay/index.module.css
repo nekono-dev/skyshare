@@ -57,7 +57,7 @@
   /* 見えている範囲（キーボードを除く）の下端にそろえる。範囲は rules/visibleArea.ts が渡す */
   .tall-sheet {
     --sheet-max-height: calc(
-      var(--visible-height, 100dvh) - var(--space-3) - env(safe-area-inset-top)
+      var(--visible-height, 100dvh) - var(--page-top) - env(safe-area-inset-top)
     );
     display: grid;
     /* 中身の幅に合わせて伸び縮みさせない */
