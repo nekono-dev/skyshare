@@ -7,7 +7,11 @@ export const entry = {
     "entry.edit.aria": "Entry編集",
     "entry.edit.heading": "見出し",
     "entry.edit.caption": "キャプション",
+    "entry.edit.remaining": "残り",
     "entry.edit.updateFailed": "Entryの更新に失敗しました。",
+    "entry.card.open": "開く",
+    "entry.deleteConfirm.title": "削除するものを選んでください",
+    "entry.deleteConfirm.orphanTitle": "このEntryを削除しますか？",
     "entry.deleteConfirm.legacy":
         "このEntryは旧仕様で作成されており、Bluesky投稿を含めて削除できません。Skyshareリンクのみ削除するか、Bluesky上で直接投稿を削除してください。",
     "entry.deleteConfirm.unknown":

@@ -61,9 +61,28 @@
   opacity: 0.7;
 }
 
-.summary-text {
+.summary-main {
   flex: 1 1 auto;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+/* リンクカードになる投稿の印 */
+.card-tag {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
+  color: var(--color-info-soft-text);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.summary-text {
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -131,7 +150,13 @@
 
 /* 道具と「投稿」の行 */
 .tools {
+  /* 先頭のアイコンの絵を、上の行の左端にそろえる（アイコンはボタンの中央にある） */
+  --icon-inset: calc(
+    (var(--size-button-md) - var(--size-icon-button) * 1.15) / 2
+  );
+  width: calc(100% + var(--icon-inset));
   margin-top: var(--space-2);
+  margin-left: calc(-1 * var(--icon-inset));
 }
 
 /* 今の投稿の設定をまとめて示し、押すと設定の画面を開く */
@@ -139,10 +164,18 @@
   min-width: 0;
 }
 
+/* 隣の「下書き・予約」は切らさず、返信などの要約のほうを省く */
+.settings-button ~ * {
+  flex: none;
+}
+
 /* 狭い画面でも「誰でも反応可能・日本語」が省略されず、「下書き・予約」と並ぶ大きさ */
 @media (max-width: 639px) {
   .settings-row {
     --font-size-sm: 0.875rem;
+    /* ボタンの余白が、そのまま間隔になる */
+    --space-3: 0.625rem;
+    gap: 0;
   }
 }
 
@@ -185,12 +218,12 @@
   position: relative;
 }
 
-/* 画像の左上に重ねる。右上は削除、右下は ALT のボタンがある */
+/* カードの左上に重ねる。左下には ALT の印がある */
 .mask-reason {
   position: absolute;
   top: var(--space-3);
   left: var(--space-1);
-  max-width: calc(100% - 4rem);
+  max-width: calc(100% - 2 * var(--space-1));
   margin: 0;
   padding: 0 var(--space-1);
   border-radius: var(--radius-sm);

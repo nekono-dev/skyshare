@@ -99,7 +99,7 @@ export const Component = ({
     <>
       <button
         type="button"
-        className={`${ui["base-button"]} ${value ? ui["blue-button"] : ui["white-button"]} ${ui["nontext-button"]} ${ui["md-button"]}`}
+        className={`${ui["base-button"]} ${value ? ui["blue-button"] : ui["ghost-button"]} ${ui["nontext-button"]} ${ui["md-button"]}`}
         aria-label={t("schedule.picker.button")}
         aria-pressed={value !== null}
         title={unavailable ? disabledReason : t("schedule.picker.button")}

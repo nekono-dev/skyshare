@@ -80,7 +80,7 @@ const QuickLauncher = ({ onPosted }: Props) => {
               setOpen(false)
               onPosted?.()
             }}
-            onShareRequest={setShareRequest}
+            onShareRequest={request => setShareRequest(request)}
           />
         </ErrorBoundary>
       </PostLauncher>

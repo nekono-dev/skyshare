@@ -17,6 +17,46 @@ let savedBodyStyle: {
     width: string
 } | null = null
 
+/** キーボードが動き終わるまでに測り直す時刻（ms） */
+const SETTLE_MS = [100, 300, 600, 1000]
+let stopFollowing: (() => void) | null = null
+
+/**
+ * 画面が押し上げられた分だけ、固定した body を下げる。やめる関数を返す。
+ * iOS はキーボードを出すと、固定した背面も画面ごと押し上げるため、そのままでは背面が上下に動いて見える。
+ */
+const followVisualOffset = (): (() => void) => {
+    const viewport = window.visualViewport
+    if (!viewport) return () => {}
+    const update = () => {
+        // 指で拡大しているときのずれは、利用者が見ている場所なので打ち消さない
+        const offset = viewport.scale > 1.01 ? 0 : viewport.offsetTop
+        document.body.style.top = `${offset - savedScrollY}px`
+    }
+    const timers = new Set<ReturnType<typeof setTimeout>>()
+    // iOS は、キーボードの出入りの途中で通知を終えることがある
+    const updateUntilSettled = () => {
+        for (const ms of SETTLE_MS) {
+            const timer = setTimeout(() => {
+                timers.delete(timer)
+                update()
+            }, ms)
+            timers.add(timer)
+        }
+    }
+    viewport.addEventListener("scroll", update)
+    viewport.addEventListener("resize", update)
+    document.addEventListener("focusin", updateUntilSettled)
+    document.addEventListener("focusout", updateUntilSettled)
+    return () => {
+        timers.forEach(clearTimeout)
+        viewport.removeEventListener("scroll", update)
+        viewport.removeEventListener("resize", update)
+        document.removeEventListener("focusin", updateUntilSettled)
+        document.removeEventListener("focusout", updateUntilSettled)
+    }
+}
+
 /**
  * スクロールロックを1件要求する。
  *
@@ -44,6 +84,7 @@ export const acquireScrollLock = () => {
     document.body.style.left = "0"
     document.body.style.right = "0"
     document.body.style.width = "100%"
+    stopFollowing = followVisualOffset()
 }
 
 /**
@@ -60,6 +101,8 @@ export const releaseScrollLock = () => {
     lockCount -= 1
     if (lockCount > 0) return
 
+    stopFollowing?.()
+    stopFollowing = null
     if (savedBodyStyle) {
         document.body.style.position = savedBodyStyle.position
         document.body.style.top = savedBodyStyle.top

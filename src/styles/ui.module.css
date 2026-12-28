@@ -78,7 +78,7 @@
   }
 
   :local(.root) {
-    padding: var(--space-1);
+    padding: var(--page-top) var(--space-1) var(--space-1);
     max-height: 100dvh;
     display: flex;
     flex-direction: column;
@@ -312,6 +312,11 @@
     font-weight: 600;
   }
 
+  /* ページの見出し。上の余白は、画面の枠（--page-top）が持つ */
+  :global(h1):local(.subject) {
+    margin-top: 0;
+  }
+
   :local(.text) {
     font-size: var(--font-size-md);
     /* color: var(--color-muted); */
@@ -358,14 +363,6 @@
     --toolbar-justify-content: space-between;
   }
 
-  :local(.toolbar-align-right) {
-    --toolbar-justify-content: flex-end;
-  }
-
-  :local(.toolbar-align-center) {
-    --toolbar-justify-content: center;
-  }
-
   /* toolbar 内での折り返しを許可する修飾クラス。折り返し時の行間も確保する */
   :local(.toolbar-wrap) {
     flex-wrap: wrap;
@@ -391,14 +388,6 @@
   }
 
   /* toolbar 内の特定の子要素を、他の子要素の中央寄せに関係なく左右端へ固定する共通クラス */
-  :local(.toolbar) > :local(.toolbar-item-left) {
-    position: absolute;
-    left: 0;
-    top: 50%;
-    transform: translateY(-50%);
-    margin: 0;
-  }
-
   :local(.toolbar) > :local(.toolbar-item-right) {
     position: absolute;
     right: 0;

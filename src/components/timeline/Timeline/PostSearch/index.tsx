@@ -1,12 +1,12 @@
 /**
- * 投稿一覧の見出しと、ボタンで開く検索欄、検索結果を表示する。
+ * 投稿一覧の見出しと検索欄、検索結果を表示する。検索のボタンを押すと、見出しの行が検索欄に入れ替わる。
  *
  * - 語があるあいだだけ結果を表示し、`onActiveChange` で呼び出し側に通常の一覧を隠させる。
  * - 検索欄を閉じると語を消して通常の一覧に戻す。読み終えた範囲は次の検索でも使う。
  */
 import {
   useEffect,
-  useId,
+  useRef,
   useState,
   type FormEvent,
   type KeyboardEvent,
@@ -28,6 +28,9 @@ import {
   type SearchMode,
 } from "@/lib/timeline/search/matchText"
 import { SEARCH_STEP_POSTS } from "@/lib/timeline/search/readPosts"
+import closeIcon from "@/images/close-muted.svg"
+import searchMutedIcon from "@/images/search-muted.svg"
+import searchIcon from "@/images/search.svg"
 import ui from "@/styles/ui.module.css"
 import { usePostSearch } from "./usePostSearch"
 import styles from "./index.module.css"
@@ -42,7 +45,8 @@ type Props = {
   onEntryChange: (postUri: string, entry: TimelineSkyshareEntry | null) => void
 }
 
-const textButton = `${ui["base-button"]} ${ui["text-button"]} ${ui["white-button"]}`
+const textButton = `${ui["base-button"]} ${ui["text-button"]} ${ui["compact-button"]} ${ui["ghost-button"]} ${ui["ghost-accent"]}`
+const iconButton = `${ui["base-button"]} ${ui["ghost-button"]} ${ui["nontext-button"]} ${ui["md-button"]}`
 
 const PostSearch = ({
   guestThreads,
@@ -53,7 +57,7 @@ const PostSearch = ({
 }: Props) => {
   const { t, tn } = useT()
   const { formatDateTime } = useFormat()
-  const panelId = useId()
+  const openRef = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState("")
   const [words, setWords] = useState<string[]>([])
@@ -75,6 +79,13 @@ const PostSearch = ({
   const clear = () => {
     setWords([])
     setDraft("")
+  }
+
+  /** 検索をやめて見出しに戻す。焦点は、入れ替わりに出る検索のボタンへ移す */
+  const close = () => {
+    clear()
+    setOpen(false)
+    requestAnimationFrame(() => openRef.current?.focus({ preventScroll: true }))
   }
 
   /** 入力中の語も含めて、すべて確定する */
@@ -141,49 +152,11 @@ const PostSearch = ({
 
   return (
     <div className={styles["search"]}>
-      <div className={styles["header"]}>
-        <h2 className={styles["title"]}>{t("post.search.listTitle")}</h2>
-        <button
-          type="button"
-          className={textButton}
-          aria-expanded={open}
-          aria-controls={panelId}
-          onClick={() => {
-            if (open) clear()
-            setOpen(!open)
-          }}
-        >
-          {open ? t("common.close") : t("post.search.open")}
-        </button>
-      </div>
-
       {open ? (
-        <div
-          id={panelId}
-          role="search"
-          className={`${ui["base-card"]} ${styles["panel"]}`}
-        >
-          <form onSubmit={handleSubmit}>
-            <div className={`${ui["base-input-box"]} ${styles["input-box"]}`}>
-              {active ? (
-                <ul className={styles["words"]}>
-                  {words.map(word => (
-                    <li key={word} className={styles["word-item"]}>
-                      <button
-                        type="button"
-                        className={`${ui["base-button"]} ${styles["word"]}`}
-                        aria-label={t("post.search.removeWord", { word })}
-                        onClick={() =>
-                          setWords(prev => prev.filter(w => w !== word))
-                        }
-                      >
-                        <span className={styles["word-text"]}>{word}</span>
-                        <span aria-hidden>×</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
+        <div role="search" className={styles["panel"]}>
+          <form className={styles["header"]} onSubmit={handleSubmit}>
+            <label className={`${ui["base-input-box"]} ${styles["input-box"]}`}>
+              <img src={searchMutedIcon.src} width={20} height={20} alt="" />
               <input
                 className={`${ui["base-input-field"]} ${styles["input"]}`}
                 type="text"
@@ -209,8 +182,36 @@ const PostSearch = ({
                 onKeyDown={handleKeyDown}
                 onBlur={commitDraft}
               />
-            </div>
+            </label>
+            <button
+              type="button"
+              className={iconButton}
+              aria-label={t("common.close")}
+              onClick={close}
+            >
+              <img src={closeIcon.src} width={20} height={20} alt="" />
+            </button>
           </form>
+
+          {active ? (
+            <ul className={styles["words"]}>
+              {words.map(word => (
+                <li key={word} className={styles["word-item"]}>
+                  <button
+                    type="button"
+                    className={`${ui["base-button"]} ${styles["word"]}`}
+                    aria-label={t("post.search.removeWord", { word })}
+                    onClick={() =>
+                      setWords(prev => prev.filter(w => w !== word))
+                    }
+                  >
+                    <span className={styles["word-text"]}>{word}</span>
+                    <span aria-hidden>×</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
 
           <div className={styles["options"]}>
             <Dropdown
@@ -221,7 +222,6 @@ const PostSearch = ({
               ]}
               onChange={value => setMode(value === "all" ? "all" : "any")}
               ariaLabel={t("post.search.modeLabel")}
-              autoWidth
             />
             <Dropdown
               value={range}
@@ -236,11 +236,23 @@ const PostSearch = ({
               ]}
               onChange={changeRange}
               ariaLabel={t("post.search.rangeLabel")}
-              autoWidth
             />
           </div>
         </div>
-      ) : null}
+      ) : (
+        <div className={styles["header"]}>
+          <h2 className={styles["title"]}>{t("post.search.listTitle")}</h2>
+          <button
+            ref={openRef}
+            type="button"
+            className={iconButton}
+            aria-label={t("post.search.open")}
+            onClick={() => setOpen(true)}
+          >
+            <img src={searchIcon.src} width={22} height={22} alt="" />
+          </button>
+        </div>
+      )}
 
       {active ? (
         <>

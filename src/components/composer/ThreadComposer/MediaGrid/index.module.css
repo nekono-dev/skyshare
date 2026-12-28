@@ -1,0 +1,33 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.grid {
+  --media-aspect: 4 / 3;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.one {
+  --media-aspect: 16 / 9;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.many {
+  --media-aspect: 1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.grid > * {
+  aspect-ratio: var(--media-aspect);
+  border-radius: var(--radius-md);
+}
+
+.note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}

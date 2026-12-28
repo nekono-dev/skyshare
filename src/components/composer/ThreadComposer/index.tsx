@@ -46,6 +46,7 @@ import { estimateSkyshareEntryUrl } from "@/lib/entry/estimateEntryUrl"
 import { resolveCounterTargets } from "@/lib/share/counterReserve"
 import ThreadSegmentForm from "./ThreadSegmentForm"
 import {
+  findCardSegmentIndex,
   addSegment,
   areAllSegmentsPostable,
   hasOverlongPost,
@@ -70,12 +71,12 @@ type Props = {
   onClose?: () => void
   onPosted?: () => void
   /**
-   * 投稿先選択ダイアログの表示要求を親へ委譲する。
+   * 投稿先を選ぶ画面の表示を親へ委譲する。`postUri` は起点の投稿の AT URI。
    * PostLauncher のように投稿成功でこのフォームごと（Overlayごと）アンマウントされる
    * 親では、ダイアログも一緒に消えてしまうため、親側で描画できるようにする用途。
    * 未指定の場合はこのコンポーネント自身がダイアログを描画する。
    */
-  onShareRequest?: (request: IntentShareRequest) => void
+  onShareRequest?: (request: IntentShareRequest, postUri: string) => void
   avatarUrl?: string | null
   /** ハッシュタグ履歴（`hashtagHistorySettings.ts`）をアカウント別に分けるための識別子 */
   accountDid?: string | null
@@ -421,7 +422,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
       cancel: (variant === "dialog" || hasTextInput) && (
         <button
           type="button"
-          className={`${textButton} ${ui["ghost-button"]}`}
+          className={`${textButton} ${ui["ghost-button"]} ${ui["flush-start"]}`}
           disabled={isSubmitting}
           aria-expanded={draftSaveConfirmOpen || editChoiceOpen}
           onClick={requestClose}
@@ -477,7 +478,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
       drafts: (
         <button
           type="button"
-          className={`${textButton} ${ui["ghost-button"]} ${ui["ghost-accent"]}`}
+          className={`${textButton} ${ui["ghost-button"]} ${ui["ghost-accent"]} ${ui["flush-end"]}`}
           disabled={isSubmitting}
           onClick={() => {
             void openDraftPicker()
@@ -517,6 +518,8 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
       ),
     }
 
+    const cardIndex = findCardSegmentIndex(segments)
+
     return (
       <>
         <ComposerDialogs
@@ -543,7 +546,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
           setShareRequest={setShareRequest}
         />
         <div
-          className={`${ui["base-card"]} ${ui["dialog-card"]} ${ui["base-padding"]} ${variant === "dialog" ? styles.fill : ""}`}
+          className={`${ui["base-card"]} ${ui["dialog-card"]} ${ui["base-padding"]} ${variant === "dialog" ? styles.fill : styles.inline}`}
         >
           {isSubmitting && (
             <Loading
@@ -644,6 +647,8 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
                   ) : undefined
                 }
                 scheduled={scheduledRunAt !== null}
+                linkCardDisabled={shareToggles.manualImageAttach}
+                cardIndex={cardIndex}
                 formActions={formActions}
                 counterTargets={counterTargets}
                 estimatedEntryUrl={estimatedEntryUrl}

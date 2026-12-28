@@ -10,7 +10,9 @@ export const post = {
     "post.card.openBluesky": "Bluesky で開く",
     "post.quote.open": "Blueskyで引用元の投稿を開く",
     "post.quote.unavailable": "引用元の投稿は表示できません",
-    "post.card.webShare": "Web Share APIで共有",
+    "post.card.share": "共有",
+    "post.card.closeShare": "共有を閉じる",
+    "post.card.menu": "投稿のメニュー",
     "post.card.openEntry": "Entryを開く",
     "post.card.creatingEntry": "Entryを作成中...",
     "post.card.deletingEntry": "Entryを削除中...",
@@ -23,7 +25,6 @@ export const post = {
     "post.webShare.unsupported":
         "お使いのブラウザはこの内容の共有に対応していません。",
     "post.webShare.failed": "WebShareAPIでの共有に失敗しました。",
-    "post.entryActions.crosspost": "クロスポスト",
     "post.entryActions.deletePost": "投稿を削除",
     "post.entryActions.creating": "作成中…",
     "post.entryActions.create": "Skyshare Entryを作成",

@@ -1,26 +1,28 @@
 /**
  * Bluesky 投稿と Entry の visual、共有・Entry 操作をカードに表示する。
+ * 「共有」を押すと、同じ行が共有先のボタンに入れ替わる。削除などは「…」のメニューに入れる。
  * Entry visual は OGP 比率（1200×630）で全体を表示し、拡大操作の対象にしない。
  */
 
 import { useT } from "@/components/i18n/useTranslation"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import ui from "@/styles/ui.module.css"
 import styles from "./index.module.css"
 import type { TimelinePost, TimelineSkyshareEntry } from "@/lib/timeline/posts"
 import {
   useSkyshareEntryStatus,
   type SkyshareEntryDisplayState,
-} from "@/components/timeline/Timeline/ThreadCard/PostCard/PostCardEntryActions/useSkyshareEntryStatus"
+} from "@/components/timeline/Timeline/ThreadCard/PostCard/useSkyshareEntryStatus"
 import { useWebShareCrosspost } from "./useWebShareCrosspost"
 import { skyshareEntryPath } from "@/lib/entry/url"
 import { parseAtUri } from "@/lib/atproto/atUri"
 import Loading from "@/components/common/Loading"
-import PostCardEntryActions from "@/components/timeline/Timeline/ThreadCard/PostCard/PostCardEntryActions"
-import IntentShareDialog from "@/components/share/IntentShareDialog"
-import EntryDeleteConfirmDialog from "@/components/entry/EntryDeleteConfirmDialog"
+import MenuButton from "@/components/common/dialog/MenuButton"
+import ShareButtons from "@/components/share/ShareButtons"
+import type { IntentShareRequest } from "@/components/share/IntentShareDialog"
+import EntryDeletePanel from "@/components/entry/EntryDeletePanel"
 import { guestEntryPath } from "@/lib/guest"
-import blueskyIcon from "@/images/bluesky.svg"
+import openIcon from "@/images/open.svg"
 import shareIcon from "@/images/share.svg"
 import PostBody from "@/components/timeline/PostBody"
 import { TARGET_WIDTH, TARGET_HEIGHT } from "@/lib/image/postImageProcessing"
@@ -76,6 +78,10 @@ type PostCardProps = {
   highlightWords?: string[]
   /** Entry の作成・削除の成功後に、投稿の uri と新しい Entry（削除時は null）を渡して呼ぶ */
   onEntryChange?: (postUri: string, entry: TimelineSkyshareEntry | null) => void
+  /** 投稿した直後の共有内容。渡すと、共有先を開いて画面の中へ送る */
+  shareRequest?: IntentShareRequest
+  /** 共有先を閉じたとき */
+  onShareClosed?: () => void
 }
 
 /**
@@ -102,15 +108,25 @@ const Component = ({
   muted,
   highlightWords,
   onEntryChange,
+  shareRequest,
+  onShareClosed,
 }: PostCardProps) => {
   const { t } = useT()
-  const [shareDialogOpen, setShareDialogOpen] = useState(false)
+  // 下の行を、共有先のボタンに入れ替えているか
+  const [isShareOpen, setIsShareOpen] = useState(false)
+  const shareButtonRef = useRef<HTMLButtonElement>(null)
+  const footerRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!shareRequest) return
+    setIsShareOpen(true)
+    footerRef.current?.scrollIntoView({ block: "nearest" })
+  }, [shareRequest])
 
   const {
     display,
     createError,
     deleteError,
-    isDeleteDialogOpen,
+    isDeleteOpen,
     isResolvingDeleteScope,
     deleteScope,
     createEntryFromPost,
@@ -118,7 +134,7 @@ const Component = ({
     cancelDeleteEntry,
     confirmDeleteEntry,
   } = useSkyshareEntryStatus(item, {
-    onCreated: () => setShareDialogOpen(true),
+    onCreated: () => setIsShareOpen(true),
     onPostDeleted,
     onEntryChange: entry => onEntryChange?.(item.uri, entry),
     visualSourcePost: entryVisualSourcePost,
@@ -168,7 +184,8 @@ const Component = ({
     : (entryVisualImages ?? item.images)
   const imagesInteractive = entryVisualImages === undefined
   // カードのグレーアウト判定は、作成ボタンだけを抑制する postCreateEntryButton と独立している。
-  const isSkyshareIneligible = muted ?? display.kind === "ineligible"
+  // 共有先を開いている間は、ボタンが押せないように見えないよう、下げない。
+  const isMuted = !isShareOpen && (muted ?? display.kind === "ineligible")
 
   // false は操作ボタンだけを隠し、カード自体の適格性表示は変えない。
   const actionsDisplay: SkyshareEntryDisplayState =
@@ -176,9 +193,11 @@ const Component = ({
       ? { kind: "ineligible" }
       : display
 
+  const actionClass = `${ui["base-button"]} ${ui["text-button"]} ${ui["compact-button"]} ${ui["ghost-button"]} ${ui["ghost-accent"]} ${styles.action}`
+
   return (
     <article
-      className={`${ui["base-card"]} ${styles.card} ${isSkyshareIneligible ? ui["card-muted"] : ""}`}
+      className={`${ui["base-card"]} ${styles.card} ${isMuted ? ui["card-muted"] : ""}`}
     >
       <PostBody
         author={item.author}
@@ -191,73 +210,120 @@ const Component = ({
         unsupportedVideo={unsupportedVideo}
         videoFallbackUrl={guestMode ? undefined : item.url}
         imagesInteractive={imagesInteractive}
+        headerAction={
+          hideToolbar ? undefined : (
+            <MenuButton
+              ariaLabel={t("post.card.menu")}
+              items={[
+                {
+                  key: "bluesky",
+                  label: t("post.card.openBluesky"),
+                  href: item.url,
+                  disabled: guestMode,
+                  title: guestMode ? t("post.guestUnavailable") : undefined,
+                },
+                ...(activeEntry
+                  ? [
+                      {
+                        key: "delete",
+                        label: t("post.entryActions.deletePost"),
+                        danger: true,
+                        disabled:
+                          isResolvingDeleteScope || display.kind === "deleting",
+                        onSelect: requestDeleteEntry,
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          )
+        }
       />
 
       {hideToolbar ? null : (
-        <footer
-          className={`${styles.footer} ${ui["toolbar"]} ${ui["toolbar-align"]}`}
-        >
-          <div className={styles["footer-actions"]}>
-            <a
-              className={`${ui["base-button"]} ${ui["nontext-button"]} ${ui["md-button"]} ${ui["white-button"]}`}
-              href={guestMode ? undefined : item.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={t("post.card.openBluesky")}
-              aria-disabled={guestMode}
-              title={
-                guestMode
-                  ? t("post.guestUnavailable")
-                  : t("post.card.openBluesky")
+        <footer ref={footerRef} className={styles.footer}>
+          {isDeleteOpen ? (
+            <EntryDeletePanel
+              deleteScope={deleteScope}
+              onDeleteLink={() => confirmDeleteEntry(false)}
+              onDeletePost={() => confirmDeleteEntry(true)}
+              onCancel={cancelDeleteEntry}
+            />
+          ) : isShareOpen ? (
+            <ShareButtons
+              getRequest={() =>
+                shareRequest ?? {
+                  postText: resolveShareBody({
+                    text: item.text,
+                    facets: item.facets ?? [],
+                    entryUrl: entryWebUrl ?? null,
+                    linkCardUrl: "",
+                    preferSkyshareLinkCard: readEffectiveLinkCardPriority(),
+                  }).text,
+                  entryUrl: entryWebUrl ?? null,
+                  linkCardUrl: "",
+                }
               }
-              onClick={e => {
-                if (guestMode) e.preventDefault()
+              onOpenMenu={isWebShareSupported ? shareViaWebApi : null}
+              isMenuBusy={isWebSharing}
+              onClose={() => {
+                setIsShareOpen(false)
+                onShareClosed?.()
+                requestAnimationFrame(() =>
+                  shareButtonRef.current?.focus({ preventScroll: true }),
+                )
               }}
-            >
-              <img src={blueskyIcon.src} width={20} height={20} alt="" />
-            </a>
-
-            {isWebShareSupported ? (
+            />
+          ) : (
+            <div className={styles.actions}>
               <button
+                ref={shareButtonRef}
                 type="button"
-                className={`${ui["base-button"]} ${ui["nontext-button"]} ${ui["md-button"]} ${ui["white-button"]}`}
-                disabled={isWebSharing}
-                onClick={shareViaWebApi}
-                aria-label={t("post.card.webShare")}
-                title={t("post.card.webShare")}
+                className={`${actionClass} ${ui["flush-start"]}`}
+                disabled={display.kind === "creating"}
+                onClick={() => setIsShareOpen(true)}
               >
                 <img src={shareIcon.src} width={20} height={20} alt="" />
+                {t("post.card.share")}
               </button>
-            ) : null}
-
-            <PostCardEntryActions
-              display={actionsDisplay}
-              createError={createError}
-              deleteError={deleteError}
-              onCreate={createEntryFromPost}
-              onRequestDelete={requestDeleteEntry}
-              onCrosspost={() => setShareDialogOpen(true)}
-              disabled={isResolvingDeleteScope}
-              deleteDisabled={isResolvingDeleteScope}
-            />
-
-            {shareError ? (
-              <span className={styles["share-error"]}>{t(shareError)}</span>
-            ) : null}
-          </div>
-
-          {entryPath ? (
-            <div className={styles["entry-link-box"]}>
-              <a
-                className={styles["entry-link"]}
-                href={entryPath}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {t("post.card.openEntry")}
-              </a>
+              {entryPath ? (
+                <a
+                  className={`${actionClass} ${ui["flush-end"]}`}
+                  href={entryPath}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <img src={openIcon.src} width={18} height={18} alt="" />
+                  {t("post.card.openEntry")}
+                </a>
+              ) : actionsDisplay.kind === "creatable" ||
+                actionsDisplay.kind === "creating" ? (
+                <button
+                  type="button"
+                  className={`${actionClass} ${ui["flush-end"]}`}
+                  disabled={
+                    isResolvingDeleteScope || display.kind === "creating"
+                  }
+                  onClick={createEntryFromPost}
+                >
+                  ＋{" "}
+                  {t(
+                    display.kind === "creating"
+                      ? "post.entryActions.creating"
+                      : "post.entryActions.create",
+                  )}
+                </button>
+              ) : null}
             </div>
-          ) : null}
+          )}
+          {[createError, deleteError, shareError].map(
+            error =>
+              error && (
+                <p key={error} role="alert" className={styles.error}>
+                  {t(error)}
+                </p>
+              ),
+          )}
         </footer>
       )}
 
@@ -276,35 +342,6 @@ const Component = ({
       {isWebSharing && !entryWebUrl && item.images.length > 0 ? (
         <Loading overlay message={t("post.card.loadingImages")} />
       ) : null}
-
-      <IntentShareDialog
-        request={
-          shareDialogOpen
-            ? {
-                // 設定変更を反映するため、ダイアログを開くたびに保存値を読み直す。
-                postText: resolveShareBody({
-                  text: item.text,
-                  facets: item.facets ?? [],
-                  entryUrl: entryWebUrl ?? null,
-                  linkCardUrl: "",
-                  preferSkyshareLinkCard: readEffectiveLinkCardPriority(),
-                }).text,
-                entryUrl: entryWebUrl ?? null,
-                linkCardUrl: "",
-              }
-            : null
-        }
-        onClose={() => setShareDialogOpen(false)}
-      />
-
-      <EntryDeleteConfirmDialog
-        open={isDeleteDialogOpen}
-        isDeleting={display.kind === "deleting"}
-        deleteScope={deleteScope}
-        onDeleteLink={() => confirmDeleteEntry(false)}
-        onDeletePost={() => confirmDeleteEntry(true)}
-        onCancel={cancelDeleteEntry}
-      />
     </article>
   )
 }

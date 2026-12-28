@@ -28,13 +28,13 @@ export const page = {
     "page.jump.hint":
         "If this doesn't switch after a while, check your popup blocker settings or close this window.",
     "page.guest.lead":
-        "Skyshare is a web app that creates a share link as you post to Bluesky, so you can spread it on X and more with a card image.",
+        "Skyshare is a web app that helps you cross-post between Bluesky and other social networks.",
     "page.guest.post.title": "Post as usual",
     "page.guest.post.body":
         "Post images, videos, and threads to Bluesky. Drafts and scheduled posts are available too.",
     "page.guest.link.title": "Get a share link",
     "page.guest.link.body":
-        "The link's card image is made from the images in your post, and you can crop the part to show. The data is stored in your own Bluesky data storage (PDS).",
+        "The link's card image is made from the images in your post, and you can crop the part to show.",
     "page.guest.share.title": "Share on other networks",
     "page.guest.share.body":
         "Open the post screen of X, Taittsuu, Mastodon, or Misskey with your text and link already filled in.",

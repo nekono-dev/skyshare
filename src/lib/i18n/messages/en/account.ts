@@ -9,6 +9,7 @@ export const account = {
     "account.login.progress": "Logging in…",
     "account.login.success": "Logged in. Redirecting…",
     "account.login.passwordToggle": "Classic login",
+    "account.login.back": "Back",
     "account.login.oauthSubmit": "Log in with Bluesky",
     "account.login.oauthRedirecting": "Taking you to Bluesky…",
     "account.oauthResult.ok": "Logged in. Redirecting…",

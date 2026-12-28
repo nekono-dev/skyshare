@@ -1,0 +1,38 @@
+.container {
+  container-type: inline-size;
+  margin-top: var(--space-2);
+}
+
+.layout,
+.main,
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* 広いときは、選んだ画像の操作をカードの右に置く */
+@container (min-width: 520px) {
+  .with-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+/* 幅が足りないときは、文の途中でなく 2 行に分ける */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.note {
+  margin-left: auto;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}

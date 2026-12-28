@@ -22,7 +22,7 @@
   padding-left: var(--space-2);
 }
 
-/* 開閉矢印。Collapsibleと同様にCSSで描画し、開閉状態に応じて向きを変える（下向き／上向き。アニメーションなし） */
+/* 開閉矢印。CSSで描画し、開閉状態に応じて向きを変える（下向き／上向き。アニメーションなし） */
 .indicator {
   width: 0.5rem;
   height: 0.5rem;

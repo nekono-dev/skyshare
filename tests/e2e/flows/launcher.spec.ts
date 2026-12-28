@@ -175,3 +175,28 @@ test.describe("post launcher", () => {
             await expect(page).toHaveURL(new RegExp(path))
         })
 })
+
+test("新規投稿の幅は最初から画面いっぱいで、文字を入れても変わらない。後ろにはフォームの写しが残る", async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto("/?guest=1")
+    await page.waitForLoadState("networkidle")
+    const fields = page.getByTestId("media-input")
+    await expect(fields).toHaveCount(1)
+    await page
+        .getByRole("button", { name: "新規投稿" })
+        .filter({ visible: true })
+        .click()
+    const sheet = page.locator("[data-overlay-content]")
+    const width = async () => (await sheet.boundingBox())!.width
+    expect(await width()).toBe(390)
+    await page.keyboard.type("あ".repeat(60))
+    expect(await width()).toBe(390)
+    // 写しは見せるだけで、入力欄やボタンとして数えられない
+    await expect(page.locator("[inert] img").first()).toBeVisible()
+    await expect(fields).toHaveCount(1)
+    await expect(
+        page.getByRole("button", { name: "投稿", exact: true }),
+    ).toHaveCount(1)
+})

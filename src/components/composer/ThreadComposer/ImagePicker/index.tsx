@@ -16,9 +16,9 @@ import {
 } from "react"
 import { createPortal } from "react-dom"
 import ImageCropDialog from "@/components/composer/ThreadComposer/ImageCropDialog"
-import ImageAltDialog from "@/components/composer/ThreadComposer/ImageAltDialog"
 import Loading from "@/components/common/Loading"
-import MediaThumb from "@/components/common/media/MediaThumb"
+import ImageCard from "@/components/composer/ThreadComposer/ImageCard"
+import MediaPanel from "@/components/composer/ThreadComposer/MediaPanel"
 import type { Area } from "react-easy-crop"
 import {
   computeCropAroundCenter,
@@ -65,8 +65,16 @@ type Props = {
    * コンテナへポータルする。
    */
   previewContainerRef?: RefObject<HTMLDivElement | null>
-  /** セルフラベル付きのときのサムネ加工。未指定・強さ0なら加工しない */
-  mask?: ThumbnailMask | null
+  /** リンクカードの加工。強さ0なら加工しない */
+  mask: ThumbnailMask
+  /** 調整の画面で加工を確定したとき */
+  onMaskChange: (mask: ThumbnailMask) => void
+  /** 真のとき、リンクカードを作らないことを示す（「画像を自分で添付する」がオンのとき） */
+  cardDisabled?: boolean
+  /** この投稿の画像がカードにならないときの説明。カードになる投稿では null */
+  plainNote?: string | null
+  /** 「画像を追加」が押されたとき。ファイルを選ぶ画面を開く */
+  onRequestAdd: () => void
   /** 加工後のサムネを作り直している間 true。送信前に待たせるために親へ伝える */
   onMaskPendingChange?: (pending: boolean) => void
 }
@@ -76,8 +84,6 @@ type Props = {
  */
 export type ImagePickerHandle = {
   addFiles: (files: File[]) => void | Promise<void>
-  /** 「サムネ調整」ダイアログを開く（画像が無ければ何もしない） */
-  openCropDialog: () => void
 }
 
 /**
@@ -93,7 +99,7 @@ export type ImagePickerHandle = {
  *
  * 例:
  * - 入力: `{ value: null, disabled: false }`
- * - 出力: 何も出さない（画像を選ぶボタンは `MediaButton`、「サムネ調整」は `ThumbnailAdjustButton` を親が置く）
+ * - 出力: 何も出さない（画像を選ぶボタンは `MediaButton` を親が置く）
  */
 export const Component = forwardRef<ImagePickerHandle, Props>(
   function ImagePicker(
@@ -103,6 +109,10 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
       disabled = false,
       previewContainerRef,
       mask,
+      onMaskChange,
+      cardDisabled = false,
+      plainNote = null,
+      onRequestAdd,
       onMaskPendingChange,
     },
     ref,
@@ -111,7 +121,8 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
     const { t } = translator
     const [slots, setSlots] = useState<ImageSlot[]>([])
     const [showCropDialog, setShowCropDialog] = useState(false)
-    const [altDialogIndex, setAltDialogIndex] = useState<number | null>(null)
+    // 押して選んでいる画像。操作の欄を出す
+    const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
     const [isPreparingPreview, setIsPreparingPreview] = useState(false)
     const [overflowNotice, setOverflowNotice] =
       useState<DeferredMessage | null>(null)
@@ -128,6 +139,8 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
     // 現在のサムネに反映済みの加工設定（変更がなければ作り直さない）
     const appliedMaskKeyRef = useRef(maskKey(mask))
     const rebuildQueueRef = useRef<Promise<void>>(Promise.resolve())
+    // 並べ替えによるカードの作り直しの番号。後から別の作り直しが始まったら、古いほうの結果を捨てる
+    const cardVersionRef = useRef(0)
     const onMaskPendingChangeRef = useRef(onMaskPendingChange)
     onMaskPendingChangeRef.current = onMaskPendingChange
 
@@ -263,6 +276,7 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
      * - 出力: 2件の `originalBlobs` と1件の `thumbnailBlob` を持つ `ImageEntry`
      */
     const createEntryFromSlots = async (nextSlots: ImageSlot[]) => {
+      cardVersionRef.current++
       if (nextSlots.length === 0) {
         onChange(null)
         return
@@ -288,6 +302,9 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
           alt: slot.alt,
         })),
       })
+      // 並べ替えの作り直しを待っていたら、ここで作った絵に置き換わったため解く
+      if (maskKey(maskRef.current) === appliedMaskKeyRef.current)
+        onMaskPendingChangeRef.current?.(false)
     }
 
     /**
@@ -445,7 +462,6 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
 
     useImperativeHandle(ref, () => ({
       addFiles,
-      openCropDialog: handleOpenCrop,
     }))
 
     /**
@@ -455,6 +471,7 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
      * - `originalBlobs`: 個別画像 Blob 配列
      * - `thumbnailBlob`: サムネイル Blob
      * - `newStates`: 各スロットの新しいクロップ状態
+     * - `newMask`: 確定した加工
      *
      * Output:
      * - 返り値なし（`slots`/`onChange`/ダイアログ状態を更新）
@@ -463,7 +480,13 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
       originalBlobs: Blob[],
       thumbnailBlob: Blob,
       newStates: SlotCropState[],
+      newMask: ThumbnailMask,
     ) => {
+      cardVersionRef.current++
+      // この絵には新しい加工が入っているため、作り直しを起こさないよう反映済みにしてから伝える
+      maskRef.current = newMask
+      onMaskChange(newMask)
+      onMaskPendingChangeRef.current?.(false)
       // ダイアログが扱うのは先頭 VISUAL_IMAGE_COUNT 枚のみ。5枚目以降の cropState は変更しない。
       const nextSlots = slots.map((s, i) => ({
         ...s,
@@ -546,6 +569,77 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
     }
 
     /**
+     * 画像を前（-1）か後ろ（1）へ動かす。
+     *
+     * - 画像そのものは変わらないため、作り直さずに順番だけを入れ替える。
+     * - カードの分け方は枚数と順番で決まる。拡大率は 1 倍に戻し、位置の中心はできるだけ保つ。
+     * - カードに入る画像が変わるときだけ、カードの絵を作り直す。その間は投稿を待たせる。
+     */
+    const moveImage = (index: number, offset: -1 | 1) => {
+      const target = index + offset
+      if (!value || target < 0 || target >= slots.length) return
+      const swap = <T,>(list: readonly T[]): T[] => {
+        const next = [...list]
+        ;[next[index], next[target]] = [next[target], next[index]]
+        return next
+      }
+      const nextSlots = normalizeSlotsForLayout(
+        swap(slots),
+        getSlotDefs(slots.length),
+      )
+      slotsRef.current = nextSlots
+      setSlots(nextSlots)
+      setSelectedIndex(target)
+      const originalBlobs = swap(value.originalBlobs)
+      onChange({
+        ...value,
+        originalBlobs,
+        // 前の値の URL は親が解放するため、使い回さずに作り直す
+        originalPreviews: originalBlobs.map(blob => URL.createObjectURL(blob)),
+        thumbnailPreview: URL.createObjectURL(value.thumbnailBlob),
+        sourceFileNames: swap(value.sourceFileNames),
+        meta: value.meta && swap(value.meta),
+      })
+      if (Math.min(index, target) < VISUAL_IMAGE_COUNT) rebuildThumbnail()
+    }
+
+    /** 今の順番と加工でカードの絵だけを作り直す。待っている間に順番が変わったら、次の実行に任せる */
+    const rebuildThumbnail = () => {
+      const version = ++cardVersionRef.current
+      onMaskPendingChangeRef.current?.(true)
+      rebuildQueueRef.current = rebuildQueueRef.current.then(async () => {
+        if (cardVersionRef.current !== version) return
+        const key = maskKey(maskRef.current)
+        const visual = slotsRef.current.slice(0, VISUAL_IMAGE_COUNT)
+        try {
+          const thumbnailBlob = await createCroppedThumbnail(
+            visual.map(slot => slot.objectUrl),
+            visual.map(slot => slot.cropState),
+            undefined,
+            maskRef.current,
+          )
+          const latest = valueRef.current
+          if (cardVersionRef.current !== version || !latest) return
+          // 作り直している間に加工が変わっていれば、加工の作り直しが続けて反映する
+          if (maskKey(maskRef.current) !== key) return
+          appliedMaskKeyRef.current = key
+          onChangeRef.current({
+            ...latest,
+            originalPreviews: latest.originalBlobs.map(blob =>
+              URL.createObjectURL(blob),
+            ),
+            thumbnailBlob,
+            thumbnailPreview: URL.createObjectURL(thumbnailBlob),
+          })
+          onMaskPendingChangeRef.current?.(false)
+        } catch (error) {
+          // 作り直せないときは、違う順番の絵で投稿されないよう、待たせたままにする
+          console.error(error)
+        }
+      })
+    }
+
+    /**
      * 指定インデックスの画像の alt テキストを更新する。
      *
      * 処理の趣旨:
@@ -574,64 +668,36 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
       })
     }
 
-    /**
-     * 個別画像のプレビュー1件分（削除・alt編集ボタン付き）を描画する。
-     *
-     * 処理の趣旨:
-     * - index が `VISUAL_IMAGE_COUNT` 以上の画像は visual に使われないため、
-     *   「Visual対象外」ラベルを重ねて利用者に伝える。
-     *
-     * Input:
-     * - `slot`: 対象スロット
-     * - `index`: 全スロット中の index
-     *
-     * Output:
-     * - プレビュー要素
-     */
     const slotAspect = (index: number) =>
       getSlotDefs(Math.min(slots.length, VISUAL_IMAGE_COUNT))[index]?.aspect ??
       1
 
-    const renderThumbItem = (slot: ImageSlot, index: number) => {
-      const isExcluded = index >= VISUAL_IMAGE_COUNT
-      return (
-        <MediaThumb
-          key={slot.objectUrl}
-          style={isExcluded ? undefined : { gridArea: `slot${index}` }}
-          className={isExcluded ? styles["extra-thumb"] : undefined}
-          testId="image-thumb"
-          removeAriaLabel={t("image.picker.removeAria", { index: index + 1 })}
-          altAriaLabel={t("image.picker.altAria", { index: index + 1 })}
-          altFilled={!!slot.alt}
-          onRemove={() => removeImage(index)}
-          onEditAlt={() => setAltDialogIndex(index)}
-          disabled={disabled}
-        >
-          <img
-            src={slot.objectUrl}
-            alt=""
-            style={computeCroppedImageStyle(
-              slot.cropState.cropPixels,
-              slot.naturalWidth,
-              slot.naturalHeight,
-            )}
+    /** 1 枚分の絵。切り抜きと加工を反映した、実際のカードと同じ見え方にする */
+    const renderPicture = (slot: ImageSlot, index: number) => (
+      <>
+        <img
+          src={slot.objectUrl}
+          alt=""
+          style={computeCroppedImageStyle(
+            slot.cropState.cropPixels,
+            slot.naturalWidth,
+            slot.naturalHeight,
+          )}
+        />
+        {index < VISUAL_IMAGE_COUNT && (
+          <MaskedSlotPreview
+            objectUrl={slot.objectUrl}
+            crop={slot.cropState.cropPixels}
+            aspect={slotAspect(index)}
+            mask={mask}
           />
-          {!isExcluded && (
-            <MaskedSlotPreview
-              objectUrl={slot.objectUrl}
-              crop={slot.cropState.cropPixels}
-              aspect={slotAspect(index)}
-              mask={mask}
-            />
-          )}
-          {isExcluded && (
-            <span className={styles["slot-excluded-badge"]}>
-              {t("image.picker.excludedFromVisual")}
-            </span>
-          )}
-        </MediaThumb>
-      )
-    }
+        )}
+      </>
+    )
+    const selected =
+      selectedIndex !== null && selectedIndex < slots.length
+        ? selectedIndex
+        : null
 
     return (
       <section>
@@ -647,24 +713,50 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
         {slots.length > 0 &&
           previewContainer &&
           createPortal(
-            <>
-              <div
-                className={`${styles["thumb-grid"]} ${styles[`layout${Math.min(slots.length, VISUAL_IMAGE_COUNT)}`]}`}
-              >
-                {slots
-                  .slice(0, VISUAL_IMAGE_COUNT)
-                  .map((slot, index) => renderThumbItem(slot, index))}
-              </div>
-              {slots.length > VISUAL_IMAGE_COUNT && (
-                <div className={styles["extra-grid"]}>
-                  {slots
-                    .slice(VISUAL_IMAGE_COUNT)
-                    .map((slot, offset) =>
-                      renderThumbItem(slot, VISUAL_IMAGE_COUNT + offset),
-                    )}
-                </div>
-              )}
-            </>,
+            <ImageCard
+              items={slots.map((slot, index) => ({
+                key: slot.objectUrl,
+                hasAlt: slot.alt.trim() !== "",
+                src: slot.objectUrl,
+                picture: renderPicture(slot, index),
+              }))}
+              selected={selected}
+              onSelect={setSelectedIndex}
+              cardDisabled={cardDisabled}
+              plainNote={plainNote}
+              onAdjust={handleOpenCrop}
+              onAdd={onRequestAdd}
+              disabled={disabled}
+              panel={
+                selected === null ? null : (
+                  <MediaPanel
+                    title={t("image.panel.title", { index: selected + 1 })}
+                    note={
+                      plainNote !== null
+                        ? undefined
+                        : t(
+                            !cardDisabled && selected < VISUAL_IMAGE_COUNT
+                              ? "image.panel.inCard"
+                              : "image.panel.outside",
+                          )
+                    }
+                    move={{
+                      canPrev: selected > 0,
+                      canNext: selected < slots.length - 1,
+                      onMove: offset => moveImage(selected, offset),
+                    }}
+                    alt={slots[selected].alt}
+                    onAltChange={next => updateAlt(selected, next)}
+                    onRemove={() => {
+                      setSelectedIndex(null)
+                      void removeImage(selected)
+                    }}
+                    onClose={() => setSelectedIndex(null)}
+                    disabled={disabled}
+                  />
+                )
+              }
+            />,
             previewContainer,
           )}
 
@@ -679,16 +771,6 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
             }))}
             onCancel={() => setShowCropDialog(false)}
             onConfirm={handleCropConfirm}
-          />
-        )}
-
-        {altDialogIndex !== null && slots[altDialogIndex] && (
-          <ImageAltDialog
-            open
-            onClose={() => setAltDialogIndex(null)}
-            value={slots[altDialogIndex].alt}
-            onChange={next => updateAlt(altDialogIndex, next)}
-            disabled={disabled}
           />
         )}
       </section>

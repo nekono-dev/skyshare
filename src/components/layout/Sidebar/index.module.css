@@ -35,7 +35,10 @@
     align-items: stretch;
     justify-content: flex-start;
     gap: var(--space-1);
-    padding: var(--space-4) var(--space-2);
+    /* 画面の上端から始め、いちばん上の項目を本文の上端にそろえる */
+    margin-top: calc(-1 * var(--page-top));
+    padding: calc(var(--page-top) - var(--space-2)) var(--space-2)
+      var(--space-4);
     box-sizing: border-box;
     position: sticky;
     top: 0;

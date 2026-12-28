@@ -8,6 +8,9 @@
   --space-5: 1.5rem;
   --space-6: 2rem;
 
+  /* 画面の上端から中身までの余白 */
+  --page-top: 1.5rem;
+
   /* スマホ幅（各コンポーネントの px 上限より画面が狭い場合）で画面端に確保する
      左右の余白量。片側の値を指定し、実際の余白は左右合計でその2倍になる。
      0 にすると画面幅ぴったりまでコンテンツが広がる。 */
@@ -189,6 +192,7 @@
     --space-4: 1.25rem; /* 20px */
     --space-5: 1.75rem; /* 28px */
     --space-6: 2.25rem; /* 36px */
+    --page-top: 1rem;
 
     --font-size-xs: 0.875rem; /* 14px */
     --font-size-sm: 1rem; /* 16px */
@@ -205,6 +209,14 @@
     --size-toggle-knob: 1.25rem; /* 20px */
     --size-slider-thumb: 1.75rem; /* 28px */
     --size-slider-track: 0.5rem; /* 8px */
+  }
+}
+
+/* iOS は画面の上端をぼかす。時計の行のおよそ 30px 下まで続くため、中身をその下から始める。
+   -webkit-touch-callout は iOS のブラウザだけが持つ指定で、見分けるために使う */
+@supports (-webkit-touch-callout: none) {
+  :root {
+    --page-top: 2.25rem;
   }
 }
 

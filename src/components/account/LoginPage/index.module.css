@@ -1,0 +1,98 @@
+/* 画面の高さいっぱいを使い、余った分は中身のまとまりの上と下に半分ずつ分ける */
+.page {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 1240px;
+  /* body の上の余白のぶんを引き、画面に収まるときは縦に送らせない */
+  min-height: calc(100dvh - var(--page-top) - var(--space-1));
+  margin-inline: auto;
+  padding: var(--space-3) var(--space-3) var(--space-5);
+}
+
+.locale {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* ロゴ・ログイン・紹介のまとまり */
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding-block: var(--space-5);
+}
+
+.hero {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.logo {
+  display: block;
+  width: 100%;
+  max-width: 40rem;
+  height: auto;
+}
+
+.lead {
+  margin: var(--space-3) 0 0;
+  font-size: 1.125rem;
+  line-height: 1.75;
+}
+
+/* ボタンを大きくする。値は LoginForm が読む */
+.login {
+  --size-button-md: 3.25rem;
+  --login-button-font-size: 1.125rem;
+}
+
+/* ページの地の色に直に置くため、フォームの枠と面を消す */
+.login > :global(astro-island) > :global(form),
+.login > :global(form) {
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.login :global(form) > div {
+  padding: 0;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+@media (min-width: 848px) {
+  .page {
+    padding: var(--space-4) var(--space-5) var(--space-5);
+  }
+
+  .main {
+    justify-content: center;
+    gap: 1.75rem;
+    padding-block: var(--space-4);
+  }
+
+  .hero {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 4rem;
+    /* アプリパスワードの入力欄に入れ替えても、ロゴと紹介が動かない高さ */
+    min-height: 15.5rem;
+  }
+
+  .lead {
+    font-size: 1.375rem;
+  }
+
+  .login {
+    --size-button-md: 3.5rem;
+  }
+}

@@ -90,7 +90,7 @@ const ComposerDialogs = (props: Props) => {
         open={draftModalOpen}
         onClose={() => setDraftModalOpen(false)}
         title={t("post.composer.draftListTitle")}
-        wide
+        width="lg"
       >
         <TabButtons
           idPrefix={`${entryFormId}-drafts`}

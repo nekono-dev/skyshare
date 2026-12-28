@@ -1,0 +1,81 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+/* 種類が増えても、幅に入る数で折り返す */
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
+  gap: var(--space-2);
+}
+
+.choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  cursor: pointer;
+}
+
+.sample {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 160 / 84;
+  border-radius: var(--radius-sm);
+  background: var(--color-field-bg);
+}
+
+.choice[aria-pressed="true"] {
+  color: var(--color-bluesky-hover);
+}
+
+/* 枠は絵の外側に描き、選んでも大きさを変えない */
+.choice[aria-pressed="true"] .sample {
+  outline: 3px solid var(--color-bluesky);
+  outline-offset: -1px;
+}
+
+.choice:focus-visible {
+  outline: 2px solid var(--color-bluesky);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* 名前と数字の幅を決め、値が変わってもスライダーの位置を動かさない */
+.row {
+  display: grid;
+  grid-template-columns: minmax(3.25rem, max-content) minmax(0, 1fr) 3rem;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.row[data-disabled] > :not(input) {
+  opacity: 0.5;
+}
+
+.value {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}

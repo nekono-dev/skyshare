@@ -8,7 +8,9 @@ export const post = {
     "post.card.openBluesky": "Open in Bluesky",
     "post.quote.open": "Open the quoted post in Bluesky",
     "post.quote.unavailable": "The quoted post is unavailable",
-    "post.card.webShare": "Share with the Web Share API",
+    "post.card.share": "Share",
+    "post.card.closeShare": "Close sharing",
+    "post.card.menu": "Post menu",
     "post.card.openEntry": "Open Entry",
     "post.card.creatingEntry": "Creating Entry...",
     "post.card.deletingEntry": "Deleting Entry...",
@@ -21,7 +23,6 @@ export const post = {
     "post.webShare.unsupported":
         "Your browser doesn't support sharing this content.",
     "post.webShare.failed": "Failed to share with the Web Share API.",
-    "post.entryActions.crosspost": "Cross-post",
     "post.entryActions.deletePost": "Delete post",
     "post.entryActions.creating": "Creating…",
     "post.entryActions.create": "Create Skyshare Entry",

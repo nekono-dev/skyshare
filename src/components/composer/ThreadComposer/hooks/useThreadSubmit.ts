@@ -48,7 +48,7 @@ export type UseThreadSubmitParams = {
     setLoadedDraft: Dispatch<SetStateAction<LoadedDraft | null>>
     setScheduleMode: Dispatch<SetStateAction<ScheduleMode>>
     setShareRequest: Dispatch<SetStateAction<IntentShareRequest | null>>
-    onShareRequest?: (request: IntentShareRequest) => void
+    onShareRequest?: (request: IntentShareRequest, postUri: string) => void
     onPosted?: () => void
     resetInputFields: (rootPostGate: SegmentState["postGate"]) => void
     deleteDraftSilently: (draftId: string) => Promise<void>
@@ -260,7 +260,7 @@ export const useThreadSubmit = ({
                 return
             }
 
-            const { skyshareUri } = result
+            const { skyshareUri, postUri } = result
 
             if (syncGateDefaultAfterPost && !guestMode) {
                 writePostGateDefaultSetting(rootSegment.postGate)
@@ -332,7 +332,7 @@ export const useThreadSubmit = ({
                     linkCardUrl: shareBody.linkCardUrl,
                 }
                 if (onShareRequest) {
-                    onShareRequest(request)
+                    onShareRequest(request, postUri)
                 } else {
                     setShareRequest(request)
                 }

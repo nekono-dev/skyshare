@@ -23,9 +23,8 @@ import {
 import ThreadComposer, {
   type ThreadComposerHandle,
 } from "@/components/composer/ThreadComposer"
-import IntentShareDialog, {
-  type IntentShareRequest,
-} from "@/components/share/IntentShareDialog"
+import IntentShareDialog from "@/components/share/IntentShareDialog"
+import { useNewPostShare } from "@/components/timeline/Timeline/useNewPostShare"
 import PostSearch from "@/components/timeline/Timeline/PostSearch"
 import { replaceThreadEntry } from "@/components/timeline/Timeline/PostSearch/usePostSearch"
 import PostLauncher from "@/components/composer/PostLauncher"
@@ -95,10 +94,6 @@ const Component = ({ avatarUrl }: Props) => {
   const composerHost = useMovableHost()
   const [pinnedArea, setPinnedArea] = useState<HTMLElement | null>(null)
   const composerRef = useRef<ThreadComposerHandle>(null)
-  // 投稿に成功すると新規投稿の画面が閉じるため、投稿先を選ぶダイアログはフォームの外に置く。
-  const [shareRequest, setShareRequest] = useState<IntentShareRequest | null>(
-    null,
-  )
   const [resolvedAvatarUrl, setResolvedAvatarUrl] = useState<string | null>(
     avatarUrl ?? null,
   )
@@ -275,6 +270,12 @@ const Component = ({ avatarUrl }: Props) => {
   const removeItem = infiniteController.removeItem
   const updateItem = infiniteController.updateItem
 
+  const newPostShare = useNewPostShare({
+    items,
+    loading,
+    isListVisible: timelineHidden === false && !searchActive,
+  })
+
   const updateEntry = (postUri: string, entry: TimelineSkyshareEntry | null) =>
     updateItem(
       () => true,
@@ -319,7 +320,7 @@ const Component = ({ avatarUrl }: Props) => {
         accountDid={resolvedDid}
         onClose={() => setLauncherOpen(false)}
         onPosted={handlePosted}
-        onShareRequest={setShareRequest}
+        onShareRequest={newPostShare.requestShare}
         guestMode={guestMode}
         autoFocus={launcherOpen}
         keepOnClose={showPinnedForm}
@@ -349,10 +350,11 @@ const Component = ({ avatarUrl }: Props) => {
           <MovableSlot host={composerHost} />
         </PostLauncher>
       )}
+      {/* 投稿に成功すると新規投稿の画面が閉じるため、フォームの外に置く */}
       <IntentShareDialog
-        request={shareRequest}
+        request={newPostShare.dialogRequest}
         keepOpenOnSelect
-        onClose={() => setShareRequest(null)}
+        onClose={newPostShare.closeDialog}
       />
       {/* 入力欄の高さを正しく測れるよう、置き場所（MovableSlot）より後ろに置く */}
       {(showPinnedForm || launcherOpen) && (
@@ -394,6 +396,11 @@ const Component = ({ avatarUrl }: Props) => {
                   guestMode,
                   // ゲスト表示の検索は items の中を探すため、一覧での変更を items に反映する
                   onEntryChange: guestMode ? updateEntry : undefined,
+                  shareRequest:
+                    newPostShare.inList?.postUri === group.rootPost.uri
+                      ? newPostShare.inList.request
+                      : undefined,
+                  onShareClosed: newPostShare.closeInList,
                 })}
                 className={styles["timeline-list"]}
                 items={items}

@@ -1,0 +1,43 @@
+---
+/**
+ * ログインページの中身。ログインとお試し表示を最初の画面に置き、その下で Skyshare でできることを紹介する。
+ *
+ * - 広い画面では、左にロゴと説明、右にログインを並べる。
+ * - ログインのフォームは、見た目だけをここで変える。要素の並びや属性は変えない（パスワードマネージャーが入力欄を検出できなくなるため）。
+ * - 文言は `data-i18n` を付け、静的に配信した後も表示言語の切り替えに追従させる。
+ */
+import LoginForm from "@/components/account/LoginForm"
+import LocaleSelect from "@/components/common/select/LocaleSelect"
+import GuestIntro from "@/components/guest/GuestIntro/index.astro"
+import SurveyResultsLink from "@/components/survey/SurveyResultsLink/index.astro"
+import { createTranslator } from "@/lib/i18n/translate"
+import { serviceName, serviceVersion } from "@/vars"
+import styles from "./index.module.css"
+
+const { t } = createTranslator(Astro.locals.locale)
+---
+
+<div class={styles.page}>
+    <div class={styles.locale}>
+        <LocaleSelect client:load />
+    </div>
+    <div class={styles.main}>
+        <div class={styles.hero}>
+            <div>
+                <img class={styles.logo} src="/materials/longlogo.svg" width={1012} height={269} alt={serviceName} />
+                <p class={styles.lead} data-i18n="page.guest.lead">{t("page.guest.lead")}</p>
+            </div>
+            <div class={styles.login}>
+                <LoginForm client:load guestHref="/?guest=1" />
+            </div>
+        </div>
+        <GuestIntro />
+    </div>
+    <div class={styles.links}>
+        <a href="/privacy/" data-i18n="privacy.link">{t("privacy.link")}</a>
+        <a href="/legacy/" data-i18n="page.guest.oldUi">{t("page.guest.oldUi")}</a>
+        <SurveyResultsLink wrapperStyle="" />
+        <span>v{serviceVersion}</span>
+        <span>2025-2026 © Skyshare</span>
+    </div>
+</div>

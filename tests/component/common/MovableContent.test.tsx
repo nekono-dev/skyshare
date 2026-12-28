@@ -43,6 +43,17 @@ const Harness = ({
 }
 
 describe("MovableContent", () => {
+  it("leaves an inert still behind, and drops it when the content comes back", () => {
+    const { rerender } = render(<Harness moved={false} onMount={() => {}} />)
+    rerender(<Harness moved onMount={() => {}} />)
+    const first = screen.getByTestId("first")
+    expect(first.querySelector("[aria-hidden]")?.textContent).toBe("count 0")
+    expect(screen.getAllByRole("button")).toHaveLength(1)
+
+    rerender(<Harness moved={false} onMount={() => {}} />)
+    expect(first.querySelector("[aria-hidden]")).toBeNull()
+  })
+
   it("keeps the state and the element while moving to another slot and back", () => {
     const onMount = vi.fn()
     const { rerender } = render(<Harness moved={false} onMount={onMount} />)

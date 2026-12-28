@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "@playwright/test"
 
 const ROOT = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
@@ -61,6 +61,12 @@ const submit = async (page: Page) => {
     await button.click()
     await (await popup).close()
     await expect(page.getByText(/お試しの投稿を一覧に加えました/)).toBeVisible()
+}
+
+/** 投稿の「…」から、削除の確認を開く */
+const openDelete = async (page: Page, card: Locator) => {
+    await card.getByRole("button", { name: "投稿のメニュー" }).click()
+    await page.getByRole("menuitem", { name: "投稿を削除" }).click()
 }
 
 const openList = (page: Page, href: "/" | "/entries/") =>
@@ -146,33 +152,22 @@ test.describe("guest demo", () => {
         await expect(page).toHaveURL(/\/login\/$/)
     })
 
-    test("scrolls up to the login form from the introduction", async ({
+    test("offers the demo right below the login button on the first screen", async ({
         page,
     }) => {
+        await page.setViewportSize({ width: 390, height: 667 })
         await page.goto("/login/")
-        await page.getByRole("link", { name: "ログイン", exact: true }).click()
-        await expect(
-            page.getByRole("button", { name: "Bluesky でログイン" }),
-        ).toBeFocused()
-        await expect(
-            page.getByRole("img", { name: "Skyshare" }),
-        ).toBeInViewport({ ratio: 1 })
+        const login = page.getByRole("button", { name: "Bluesky でログイン" })
+        const guest = page.getByRole("link", { name: "画面を試す" })
+        await expect(guest).toBeInViewport({ ratio: 1 })
+        const loginBox = (await login.boundingBox())!
+        const guestBox = (await guest.boundingBox())!
+        expect(guestBox.y).toBeGreaterThan(loginBox.y)
+        expect(guestBox.y - loginBox.y - loginBox.height).toBeLessThan(24)
+        expect(guestBox.width).toBeCloseTo(loginBox.width, 0)
         await expect(
             page.getByRole("link", { name: "旧UIを使う" }),
         ).toHaveAttribute("href", "/legacy/")
-    })
-
-    test("keeps the introduction buttons wider than tall on the shared button height", async ({
-        page,
-    }) => {
-        await page.goto("/login/")
-        for (const name of ["画面を試す", "ログイン", "旧UIを使う"]) {
-            const box = await page
-                .getByRole("link", { name, exact: true })
-                .boundingBox()
-            expect(box?.height).toBe(40)
-            expect(box?.width).toBeGreaterThanOrEqual(144)
-        }
     })
 
     for (const colorScheme of ["light", "dark"] as const) {
@@ -181,7 +176,7 @@ test.describe("guest demo", () => {
         }) => {
             await page.emulateMedia({ colorScheme })
             await page.goto("/login/")
-            for (const name of ["画面を試す", "ログイン", "旧UIを使う"]) {
+            for (const name of ["画面を試す"]) {
                 const button = page.getByRole("link", { name, exact: true })
                 const style = () =>
                     button.evaluate(element => {
@@ -218,7 +213,7 @@ test.describe("guest demo", () => {
             await expect(
                 page.getByRole("button", { name: "X に投稿" }),
             ).toBeVisible()
-            await page.getByRole("button", { name: "閉じる" }).click()
+            await card.getByRole("button", { name: "共有を閉じる" }).click()
 
             const opened = context.waitForEvent("page")
             await card.getByRole("link", { name: "Entryを開く" }).click()
@@ -235,7 +230,7 @@ test.describe("guest demo", () => {
             }
             await entryPage.close()
 
-            await card.getByRole("button", { name: "投稿を削除" }).click()
+            await openDelete(page, card)
             await page
                 .getByRole("button", { name: "Skyshareリンクを削除" })
                 .click()
@@ -265,7 +260,7 @@ test.describe("guest demo", () => {
         await expect(card.getByRole("alert")).toHaveCount(0)
 
         await card.getByRole("button", { name: "Skyshare Entryを作成" }).click()
-        await page.getByRole("button", { name: "閉じる" }).click()
+        await card.getByRole("button", { name: "共有を閉じる" }).click()
         await expect(card.getByTestId("video-player")).toHaveCount(0)
     })
 
@@ -307,17 +302,14 @@ test.describe("guest demo", () => {
 
         // 検索結果で作ったリンクは、一覧に戻っても残る
         await create.click()
-        await page
-            .getByRole("dialog")
-            .getByRole("button", { name: "閉じる" })
-            .click()
+        await sea.getByRole("button", { name: "共有を閉じる" }).click()
         await expect(openEntry).toBeVisible()
         await closeSearch()
         await expect(page.getByText(/1件一致/)).toBeHidden()
         await expect(openEntry).toBeVisible()
 
         // 一覧で削除したリンクは、検索結果でも消えている
-        await sea.getByRole("button", { name: "投稿を削除" }).click()
+        await openDelete(page, sea)
         await page.getByRole("button", { name: "Skyshareリンクを削除" }).click()
         await expect(create).toBeVisible()
         await search("海へ")
@@ -337,7 +329,7 @@ test.describe("guest demo", () => {
             .first()
             .setInputFiles(IMAGE)
         await expect(
-            page.getByRole("button", { name: "画像1を削除" }),
+            page.getByRole("button", { name: "画像1を編集" }),
         ).toBeVisible()
         await page.getByRole("button", { name: "スレッドに追加" }).click()
         await typeBody(page, 1, "二枚目の感想です")
@@ -406,9 +398,7 @@ test.describe("guest demo", () => {
             .locator('input[data-testid="media-input"]')
             .first()
             .setInputFiles(videoFile())
-        await expect(
-            page.getByRole("button", { name: "動画を取り外す" }),
-        ).toBeVisible()
+        await expect(page.getByTestId("video-preview")).toBeVisible()
         await submit(page)
         await openList(page, "/")
 
@@ -429,7 +419,7 @@ test.describe("guest demo", () => {
             .toBeGreaterThan(0.5)
 
         // リンクを消すと一覧でも再生でき、投稿ごと消すと一覧から無くなる
-        await card.getByRole("button", { name: "投稿を削除" }).click()
+        await openDelete(page, card)
         await page.getByRole("button", { name: "Skyshareリンクを削除" }).click()
         await card.getByRole("button", { name: "動画を再生" }).click()
         await expect
@@ -464,12 +454,12 @@ test.describe("guest demo", () => {
             .first()
             .setInputFiles(IMAGE)
         await expect(
-            page.getByRole("button", { name: "画像1を削除" }),
+            page.getByRole("button", { name: "画像1を編集" }),
         ).toBeVisible()
         await page.getByRole("button", { name: "スレッドに追加" }).click()
         await typeBody(page, 1, "https://example.com/article ")
         await page.getByRole("button", { name: "リンクカードを取得" }).click()
-        await expect(page.getByText(/リンクカードを取得しました/)).toBeVisible()
+        await expect(page.getByTestId("ogp-preview")).toBeVisible()
         await submit(page)
         await openList(page, "/")
         const opened = context.waitForEvent("page")

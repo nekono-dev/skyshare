@@ -23,7 +23,6 @@ import VideoPicker, {
   type VideoPickerHandle,
   type VideoUpload,
 } from "@/components/composer/ThreadComposer/ThreadSegmentForm/VideoPicker"
-import ThumbnailAdjustButton from "@/components/composer/ThreadComposer/ThreadSegmentForm/ThumbnailAdjustButton"
 import LanguageSelect, {
   postLanguageName,
 } from "@/components/composer/ThreadComposer/ThreadSegmentForm/LanguageSelect"
@@ -31,7 +30,6 @@ import MediaButton from "@/components/composer/ThreadComposer/ThreadSegmentForm/
 import { pickMedia } from "@/components/composer/ThreadComposer/ThreadSegmentForm/MediaButton/pickMedia"
 import SettingsDialog from "@/components/common/dialog/SettingsDialog"
 import PostGateFields from "@/components/composer/PostGateFields"
-import ThumbnailMaskControl from "@/components/composer/ThreadComposer/ThreadSegmentForm/ThumbnailMaskControl"
 import SelfLabelsSelect, {
   selfLabelNameKey,
 } from "@/components/composer/ThreadComposer/SelfLabelsSelect"
@@ -87,6 +85,10 @@ type Props = {
   onAddSegment: () => void
   /** スレッドに追加のボタンの左に置く、予約の日時の指定のボタン（編集中のセグメントだけに渡す） */
   runAtPicker?: React.ReactNode
+  /** 真なら、画像からリンクカードを作らない（「画像を自分で添付する」がオンのとき） */
+  linkCardDisabled: boolean
+  /** リンクカードの元になる投稿の位置。なければ -1 */
+  cardIndex: number
   /** 予約の実行日時が設定されているか。設定中は動画を添付できない */
   scheduled?: boolean
   /** フォーム全体の操作。編集中のセグメントの中に、決まった場所で出す */
@@ -222,6 +224,8 @@ const Component: React.FC<Props> = ({
   onAddSegment,
   runAtPicker,
   scheduled = false,
+  linkCardDisabled,
+  cardIndex,
   formActions,
   onRemove,
   onChange,
@@ -264,7 +268,14 @@ const Component: React.FC<Props> = ({
     .join("・")
   const [isDraggingMedia, setIsDraggingMedia] = useState(false)
   const imagePickerRef = useRef<ImagePickerHandle>(null)
-  // 画像か動画を添付しているか（サムネの調整とぼかしの操作を出す条件）
+  // 画像か動画を添付しているか（作り直すサムネがある条件）
+  // カードになる投稿はスレッドで 1 つだけ。ほかの投稿の画像・動画は、カードの見た目にしない
+  const plainNote =
+    cardIndex === -1 || cardIndex === index
+      ? null
+      : linkCardDisabled
+        ? t("image.card.plainNote")
+        : t("image.card.plainNoteWithCard", { index: cardIndex + 1 })
   const hasMedia = !!segment.imageEntry || !!segment.videoEntry
   const isMaskReason = submitBlockedReason === "image.submit.waitMask"
   const [maskPending, setMaskPending] = useState({ image: false, video: false })
@@ -300,6 +311,7 @@ const Component: React.FC<Props> = ({
     writeThumbnailMaskSetting(maskLabel, next)
   }
   const videoPickerRef = useRef<VideoPickerHandle>(null)
+  const mediaInputRef = useRef<HTMLInputElement>(null)
   const imagePreviewContainerRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<HTMLDivElement>(null)
 
@@ -368,6 +380,12 @@ const Component: React.FC<Props> = ({
     },
     disabled,
   })
+
+  // 「リンクカードを取得」を出すか。画像を付けているときと、その URL のカードを取得済みのときは出さない
+  const canFetchOgp =
+    !!ogpFetch.detectedUrl &&
+    !segment.imageEntry &&
+    segment.ogpResult?.sourceUrl !== ogpFetch.detectedUrl
 
   const autoGrowText = variant === "page"
 
@@ -520,7 +538,7 @@ const Component: React.FC<Props> = ({
             {canRemove && (
               <button
                 type="button"
-                className={`${ui["base-button"]} ${ui["text-button"]} ${ui["compact-button"]} ${ui["ghost-button"]} ${ui["ghost-red"]} ${styles["remove-active"]}`}
+                className={`${ui["base-button"]} ${ui["text-button"]} ${ui["compact-button"]} ${ui["ghost-button"]} ${ui["ghost-red"]} ${ui["flush-end"]} ${styles["remove-active"]}`}
                 aria-label={t("post.segment.removeActive")}
                 disabled={disabled}
                 onClick={removeSelf}
@@ -530,6 +548,50 @@ const Component: React.FC<Props> = ({
             )}
           </div>
 
+          <div>
+            <OgpPreview
+              ogpFetch={ogpFetch}
+              disabled={disabled}
+              onRemove={() => {
+                update({ ogpResult: null })
+                ogpFetch.clearOgpStatus()
+              }}
+            />
+            <div className={styles["media-preview"]}>
+              <div ref={imagePreviewContainerRef} />
+              {/* 強さを変えるたびに出入りするため、行を取らず画像に重ねて画面の上下動を防ぐ */}
+              {isMaskReason && (
+                <p
+                  role="status"
+                  data-testid="mask-submit-reason"
+                  className={styles["mask-reason"]}
+                >
+                  {t(submitBlockedReason)}
+                </p>
+              )}
+            </div>
+          </div>
+          {canFetchOgp && (
+            <div
+              className={`${ui["base-component"]} ${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-left"]} ${ui["toolbar-wrap"]}`}
+              data-testid={`thread-segment-${index}-media-actions`}
+            >
+              <span
+                title={
+                  segment.videoEntry
+                    ? t("video.picker.exclusiveWithVideo")
+                    : undefined
+                }
+                style={{ display: "inline-flex" }}
+              >
+                <OgpFetchButton
+                  ogpFetch={ogpFetch}
+                  disabled={disabled || !!segment.videoEntry}
+                  className={ui["compact-button"]}
+                />
+              </span>
+            </div>
+          )}
           <div className={styles["counter-row"]}>
             <div>{isActive && formActions.cancel}</div>
             <CharacterCounters value={segment.text} counters={textCounters} />
@@ -538,7 +600,7 @@ const Component: React.FC<Props> = ({
           <div className={styles["settings-row"]}>
             <button
               type="button"
-              className={`${ui["base-button"]} ${ui["text-button"]} ${ui["compact-button"]} ${ui["ghost-button"]} ${ui["ghost-accent"]} ${ui["disclosure-button"]} ${styles["settings-button"]}`}
+              className={`${ui["base-button"]} ${ui["text-button"]} ${ui["compact-button"]} ${ui["ghost-button"]} ${ui["ghost-accent"]} ${ui["disclosure-button"]} ${ui["flush-start"]} ${styles["settings-button"]}`}
               disabled={disabled}
               aria-haspopup="dialog"
               aria-expanded={settingsOpen}
@@ -596,6 +658,7 @@ const Component: React.FC<Props> = ({
               className={`${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-left"]} ${ui["toolbar-wrap"]} ${ui["toolbar-auto-width"]}`}
             >
               <MediaButton
+                ref={mediaInputRef}
                 onSelect={addMedia}
                 videoBlocked={videoBlocked}
                 blocked={
@@ -606,7 +669,7 @@ const Component: React.FC<Props> = ({
               {runAtPicker}
               <button
                 type="button"
-                className={`${ui["base-button"]} ${ui["white-button"]} ${ui["nontext-button"]} ${ui["md-button"]}`}
+                className={`${ui["base-button"]} ${ui["ghost-button"]} ${ui["nontext-button"]} ${ui["md-button"]}`}
                 aria-label={t("post.segment.addToThread")}
                 title={t("post.segment.addToThread")}
                 disabled={disabled || !canAddSegment}
@@ -628,6 +691,9 @@ const Component: React.FC<Props> = ({
           </div>
           <ImagePicker
             ref={imagePickerRef}
+            cardDisabled={linkCardDisabled}
+            plainNote={plainNote}
+            onRequestAdd={() => mediaInputRef.current?.click()}
             value={segment.imageEntry}
             onChange={entry => {
               if (entry && segment.ogpResult) {
@@ -640,12 +706,15 @@ const Component: React.FC<Props> = ({
             disabled={disabled || !!segment.videoEntry}
             previewContainerRef={imagePreviewContainerRef}
             mask={thumbnailMask}
+            onMaskChange={handleMaskChange}
             onMaskPendingChange={image =>
               setMaskPending(prev => ({ ...prev, image }))
             }
           />
           <VideoPicker
             ref={videoPickerRef}
+            cardDisabled={linkCardDisabled}
+            plainNote={plainNote}
             value={segment.videoEntry}
             upload={uploadVideo}
             onChange={entry => update({ videoEntry: entry })}
@@ -657,6 +726,7 @@ const Component: React.FC<Props> = ({
             }
             previewContainerRef={imagePreviewContainerRef}
             mask={thumbnailMask}
+            onMaskChange={handleMaskChange}
             onMaskPendingChange={video =>
               setMaskPending(prev => ({ ...prev, video }))
             }
@@ -665,46 +735,6 @@ const Component: React.FC<Props> = ({
             <p role="status" className={styles["submit-reason"]}>
               {t(mediaNotice)}
             </p>
-          )}
-          {/* 添付に応じて現れる追加操作は、現れたときに上の行の並びを崩さないよう別の行に置く */}
-          {(hasMedia || ogpFetch.detectedUrl) && (
-            <div
-              className={`${ui["base-component"]} ${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-left"]} ${ui["toolbar-wrap"]}`}
-              data-testid={`thread-segment-${index}-media-actions`}
-            >
-              {hasMedia && (
-                <ThumbnailAdjustButton
-                  disabled={disabled}
-                  className={ui["compact-button"]}
-                  onClick={() =>
-                    segment.videoEntry
-                      ? videoPickerRef.current?.openCropDialog()
-                      : imagePickerRef.current?.openCropDialog()
-                  }
-                />
-              )}
-              {hasMedia && (
-                <ThumbnailMaskControl
-                  mask={thumbnailMask}
-                  onChange={handleMaskChange}
-                  disabled={disabled}
-                />
-              )}
-              <span
-                title={
-                  segment.videoEntry
-                    ? t("video.picker.exclusiveWithVideo")
-                    : undefined
-                }
-                style={{ display: "inline-flex" }}
-              >
-                <OgpFetchButton
-                  ogpFetch={ogpFetch}
-                  disabled={disabled || !!segment.videoEntry}
-                  className={ui["compact-button"]}
-                />
-              </span>
-            </div>
           )}
           {submitBlockedReason && !isMaskReason && (
             <p
@@ -715,29 +745,6 @@ const Component: React.FC<Props> = ({
               {t(submitBlockedReason)}
             </p>
           )}
-          <div>
-            <OgpPreview
-              ogpFetch={ogpFetch}
-              disabled={disabled}
-              onRemove={() => {
-                update({ ogpResult: null })
-                ogpFetch.clearOgpStatus()
-              }}
-            />
-            <div className={styles["media-preview"]}>
-              <div ref={imagePreviewContainerRef} />
-              {/* 強さを変えるたびに出入りするため、行を取らず画像に重ねて画面の上下動を防ぐ */}
-              {isMaskReason && (
-                <p
-                  role="status"
-                  data-testid="mask-submit-reason"
-                  className={styles["mask-reason"]}
-                >
-                  {t(submitBlockedReason)}
-                </p>
-              )}
-            </div>
-          </div>
         </div>
 
         <div hidden={isActive} className={styles.row}>
@@ -774,17 +781,24 @@ const Component: React.FC<Props> = ({
                   aria-hidden
                 />
               )}
-              <span
-                className={`${styles["summary-text"]} ${!segment.text ? styles["summary-placeholder"] : ""}`}
-              >
-                {segment.text
-                  ? summarizeText(segment.text)
-                  : t("post.segment.emptyText")}
+              <span className={styles["summary-main"]}>
+                <span
+                  className={`${styles["summary-text"]} ${!segment.text ? styles["summary-placeholder"] : ""}`}
+                >
+                  {segment.text
+                    ? summarizeText(segment.text)
+                    : t("post.segment.emptyText")}
+                </span>
+                {cardIndex === index && !linkCardDisabled && (
+                  <span className={styles["card-tag"]} data-testid="card-tag">
+                    {t("image.card.source")}
+                  </span>
+                )}
               </span>
               {canRemove && (
                 <button
                   type="button"
-                  className={`${ui["base-button"]} ${ui["text-button"]} ${ui["compact-button"]} ${ui["ghost-button"]} ${ui["ghost-red"]} ${styles["remove-button"]}`}
+                  className={`${ui["base-button"]} ${ui["text-button"]} ${ui["compact-button"]} ${ui["ghost-button"]} ${ui["ghost-red"]} ${ui["flush-end"]} ${styles["remove-button"]}`}
                   disabled={disabled}
                   aria-label={t("post.segment.removeAria")}
                   onClick={e => {

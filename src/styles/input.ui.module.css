@@ -54,7 +54,7 @@
   max-width: 14rem;
 }
 
-/* 矢印はCollapsibleのindicatorと同じ、回転させた枠線のシェブロンを使う */
+/* 矢印は、回転させた枠線のシェブロンを使う */
 :local(.select-wrapper)::after {
   content: "";
   position: absolute;

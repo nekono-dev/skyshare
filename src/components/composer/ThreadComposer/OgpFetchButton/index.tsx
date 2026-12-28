@@ -29,6 +29,8 @@ export type UseOgpFetchResult = {
   isOgpLoading: boolean
   ogpStatus: DeferredMessage | null
   previewUrl: string | null
+  /** 取得済みのカードの URL */
+  sourceUrl?: string
   title?: string
   handleFetchOgp: () => void
   clearOgpStatus: () => void
@@ -195,11 +197,6 @@ export const useOgpFetch = ({
         sourceUrl: detectedUrl,
       }
 
-      const fetchedUrl = detectedUrl
-      setOgpStatus({
-        format: translator =>
-          translator.t("image.ogp.fetched", { url: fetchedUrl }),
-      })
       onChange(nextResult)
     } catch (err) {
       console.error(err)
@@ -228,6 +225,7 @@ export const useOgpFetch = ({
     isOgpLoading,
     ogpStatus,
     previewUrl,
+    sourceUrl: value?.sourceUrl,
     title: value?.meta.title,
     handleFetchOgp,
     clearOgpStatus,
