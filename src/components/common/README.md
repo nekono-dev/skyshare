@@ -10,7 +10,7 @@
 - `select/`: 選択肢から選ぶ部品。`LocaleSelect` は `Dropdown`（プルダウン）を、`ThemeModeSelect`（表示テーマ）と `ShareTargetSelect`（投稿後に開く共有先）は `SegmentedControl` を使う。選択肢行は `ListboxOption`。`ChoiceQuestion` は単一・複数の選択肢を並べる。
 - `input/`: 値を入力・切り替える部品。`CountedTextInput`・`CharacterCounters`（残りの文字数を示す円と数字）・`ToggleSwitch`・`Checkbox`・`RadioButton`・`Slider`（つまみが丸型のスライダー）・`SegmentedControl`（横並びの切り替えボタン）。
 - `list/`: 一覧を並べる部品。`ComponentList`（反復描画）、`InfiniteScrollSentinel`。
-- `media/`: 画像や人の表示。`Avatar`・`MediaThumb`。
+- `media/`: 画像や人の表示。`Avatar`・`LinkCard`。
 - `section/`: 開閉・切り替えるまとまり。`Collapsible`・`TabButtons`・`InlinePanel`（押したボタンの近くにその場で開く欄）。`ErrorBoundary` は子の描画中のエラーを受け止め、白い画面の代わりにエラー内容を表示する。
 
 ```mermaid

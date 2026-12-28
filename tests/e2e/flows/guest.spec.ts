@@ -406,9 +406,7 @@ test.describe("guest demo", () => {
             .locator('input[data-testid="media-input"]')
             .first()
             .setInputFiles(videoFile())
-        await expect(
-            page.getByRole("button", { name: "動画を取り外す" }),
-        ).toBeVisible()
+        await expect(page.getByTestId("video-preview")).toBeVisible()
         await submit(page)
         await openList(page, "/")
 
@@ -469,7 +467,7 @@ test.describe("guest demo", () => {
         await page.getByRole("button", { name: "スレッドに追加" }).click()
         await typeBody(page, 1, "https://example.com/article ")
         await page.getByRole("button", { name: "リンクカードを取得" }).click()
-        await expect(page.getByText(/リンクカードを取得しました/)).toBeVisible()
+        await expect(page.getByTestId("ogp-preview")).toBeVisible()
         await submit(page)
         await openList(page, "/")
         const opened = context.waitForEvent("page")

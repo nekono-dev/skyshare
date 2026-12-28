@@ -1,5 +1,5 @@
 /**
- * 選んだ画像の操作（説明文・並べ替え・外す）を、画像のすぐ近くに出す欄。
+ * 選んだ添付（画像・動画）の操作（説明文・並べ替え・外す）を、添付のすぐ近くに出す欄。
  */
 import { useEffect, useState } from "react"
 import type { CounterSpec } from "@/components/common/input/CharacterCounters"
@@ -14,37 +14,37 @@ import styles from "./index.module.css"
 const MAX_ALT = 1000
 
 type Props = {
-  /** 何枚目か（0 から） */
-  index: number
-  total: number
-  /** リンクカードに入る画像か */
-  inCard: boolean
+  title: string
+  /** 見出しの右に添える短い説明 */
+  note?: string
   alt: string
   onAltChange: (next: string) => void
-  /** 前（-1）か後ろ（1）へ動かす */
-  onMove: (offset: -1 | 1) => void
+  /** 前（-1）か後ろ（1）へ動かす。並べ替えのない添付では渡さない */
+  move?: {
+    canPrev: boolean
+    canNext: boolean
+    onMove: (offset: -1 | 1) => void
+  }
   onRemove: () => void
   onClose: () => void
   disabled: boolean
 }
 
-const ImagePanel = ({
-  index,
-  total,
-  inCard,
+const MediaPanel = ({
+  title,
+  note,
   alt,
   onAltChange,
-  onMove,
+  move,
   onRemove,
   onClose,
   disabled,
 }: Props) => {
   const { t } = useT()
-  const title = t("image.panel.title", { index: index + 1 })
   // 説明文の入力中の内容。入力していなければ null
   const [draft, setDraft] = useState<string | null>(null)
   // 別の画像へ移ったときに、前の画像の入力を持ち越さない（並べ替えでは、開いたままにしない）
-  useEffect(() => setDraft(null), [index])
+  useEffect(() => setDraft(null), [title])
 
   const counters: CounterSpec[] = [
     {
@@ -59,9 +59,7 @@ const ImagePanel = ({
   const heading = (
     <span className={styles.heading}>
       <span>{title}</span>
-      <span className={styles.place}>
-        {t(inCard ? "image.panel.inCard" : "image.panel.outside")}
-      </span>
+      <span className={styles.place}>{note}</span>
       <button
         type="button"
         className={`${ui["base-button"]} ${ui["ghost-button"]} ${ui["nontext-button"]} ${ui["md-button"]}`}
@@ -139,13 +137,20 @@ const ImagePanel = ({
     <InlinePanel ariaLabel={title} title={heading}>
       <div className={styles.operations}>
         {operation("ALT", t("image.panel.alt"), () => setDraft(alt))}
-        {operation("←", t("image.panel.prev"), () => onMove(-1), index === 0)}
-        {operation(
-          "→",
-          t("image.panel.next"),
-          () => onMove(1),
-          index === total - 1,
-        )}
+        {move &&
+          operation(
+            "←",
+            t("image.panel.prev"),
+            () => move.onMove(-1),
+            !move.canPrev,
+          )}
+        {move &&
+          operation(
+            "→",
+            t("image.panel.next"),
+            () => move.onMove(1),
+            !move.canNext,
+          )}
         {operation(
           "×",
           t("image.panel.remove"),
@@ -158,4 +163,4 @@ const ImagePanel = ({
   )
 }
 
-export default ImagePanel
+export default MediaPanel

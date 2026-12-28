@@ -1,6 +1,5 @@
 /** 画像添付・クロップ・拡大表示・リンクカード（OGP）関連の文言（日本語）。 */
 export const image = {
-    "image.alt.dialogAria": "画像のaltテキスト編集",
     "image.alt.prompt": "Bluesky向けの代替テキストを設定",
     "image.alt.placeholder": "altテキストを入力",
     "image.crop.processing": "画像を処理中...",
@@ -42,17 +41,17 @@ export const image = {
     "image.picker.overflow":
         "画像は最大{max}枚までです。超過分は追加されませんでした",
     "image.picker.preparing": "画像プレビューを生成中...",
-    "image.picker.adjustThumbnail": "サムネ調整",
     "image.ogp.button": "リンクカードを取得",
     "image.ogp.remove": "リンクカードを取り外す",
-    "image.ogp.loading": "OGPを取得中…",
+    "image.ogp.cardTitle": "{host}のリンクカード",
+    "image.ogp.cardNote": "画像を追加すると置き換わります",
+    "image.ogp.loading": "リンクカードを取得中…",
     "image.ogp.imageAlt": "検出URLのOGP画像",
     "image.ogp.fetchFailed": "リンクカード取得に失敗しました。",
     "image.ogp.noImage": "リンクカード画像が見つかりませんでした。",
     "image.ogp.imageFetchFailed": "リンクカード画像の取得に失敗しました。",
     "image.ogp.imageInvalidType": "リンクカード画像の形式が不正です。",
     "image.ogp.imageConvertFailed": "リンクカード画像の変換に失敗しました。",
-    "image.ogp.fetched": "リンクカードを取得しました: {url}",
     "image.ogp.error": "リンクカード取得中にエラーが発生しました。",
     "image.mask.title": "カードの加工",
     "image.mask.none": "なし",
