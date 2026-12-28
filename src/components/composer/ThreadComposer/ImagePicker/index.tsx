@@ -65,8 +65,10 @@ type Props = {
    * コンテナへポータルする。
    */
   previewContainerRef?: RefObject<HTMLDivElement | null>
-  /** セルフラベル付きのときのサムネ加工。未指定・強さ0なら加工しない */
-  mask?: ThumbnailMask | null
+  /** リンクカードの加工。強さ0なら加工しない */
+  mask: ThumbnailMask
+  /** 調整の画面で加工を確定したとき */
+  onMaskChange: (mask: ThumbnailMask) => void
   /** 真のとき、リンクカードを作らないことを示す（「画像を自分で添付する」がオンのとき） */
   cardDisabled?: boolean
   /** 「画像を追加」が押されたとき。ファイルを選ぶ画面を開く */
@@ -107,6 +109,7 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
       disabled = false,
       previewContainerRef,
       mask,
+      onMaskChange,
       cardDisabled = false,
       onRequestAdd,
       onMaskPendingChange,
@@ -468,6 +471,7 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
      * - `originalBlobs`: 個別画像 Blob 配列
      * - `thumbnailBlob`: サムネイル Blob
      * - `newStates`: 各スロットの新しいクロップ状態
+     * - `newMask`: 確定した加工
      *
      * Output:
      * - 返り値なし（`slots`/`onChange`/ダイアログ状態を更新）
@@ -476,8 +480,12 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
       originalBlobs: Blob[],
       thumbnailBlob: Blob,
       newStates: SlotCropState[],
+      newMask: ThumbnailMask,
     ) => {
       cardVersionRef.current++
+      // この絵には新しい加工が入っているため、作り直しを起こさないよう反映済みにしてから伝える
+      maskRef.current = newMask
+      onMaskChange(newMask)
       onMaskPendingChangeRef.current?.(false)
       // ダイアログが扱うのは先頭 VISUAL_IMAGE_COUNT 枚のみ。5枚目以降の cropState は変更しない。
       const nextSlots = slots.map((s, i) => ({

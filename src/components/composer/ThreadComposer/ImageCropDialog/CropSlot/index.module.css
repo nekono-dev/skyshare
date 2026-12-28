@@ -3,6 +3,18 @@
   width: 100%;
   aspect-ratio: 40 / 21;
   background: #777;
-  border-radius: var(--radius-xs);
   overflow: hidden;
+}
+
+/* 指やマウスの操作は、下の絵へ通す */
+.mask {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* 中の canvas が自分で表示を決めるため、透明にして隠す */
+.mask[hidden] {
+  display: block;
+  opacity: 0;
 }

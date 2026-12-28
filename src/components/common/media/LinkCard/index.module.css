@@ -32,6 +32,12 @@
   flex-direction: column;
 }
 
+.inline {
+  flex-direction: row;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
 .title {
   font-size: var(--font-size-sm);
   font-weight: 600;
