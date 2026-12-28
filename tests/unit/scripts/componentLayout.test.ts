@@ -15,6 +15,9 @@ const OUTSIDE_PART_EXCEPTIONS: Record<string, string> = {
     "i18n/renderSlots.tsx": "翻訳の入口（リッチな文言の描画）",
     "layout/nav/navItems.ts":
         "Sidebar と FooterNav が共有するナビゲーションの項目。どちらの子にもできない",
+    "layout/nav/pageSlide.ts": "タブで行き来するページが共有する動き",
+    "layout/nav/prefetchNavPages.ts":
+        "Sidebar と FooterNav が共有する、行き先のページの先読み。どちらの子にもできない",
     "layout/nav/syncAccountAvatar.ts":
         "Sidebar と FooterNav が共有するナビゲーションの同期処理。どちらの子にもできない",
     "layout/nav/syncActiveState.ts":

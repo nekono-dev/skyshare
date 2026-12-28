@@ -9,8 +9,8 @@
  */
 import { normalizePathname, isActiveHref } from "./navItems"
 
-const syncNavActiveState = () => {
-    const current = normalizePathname(location.pathname)
+const syncNavActiveState = (pathname = location.pathname) => {
+    const current = normalizePathname(pathname)
     document
         .querySelectorAll<HTMLAnchorElement>("[data-nav] a[href]")
         .forEach(link => {
@@ -24,4 +24,9 @@ const syncNavActiveState = () => {
 }
 
 syncNavActiveState()
-document.addEventListener("astro:page-load", syncNavActiveState)
+// 押したことがすぐ分かるよう、移る前に行き先へ変える。移れなかったときは、その場の URL に戻す
+document.addEventListener("astro:before-preparation", event => {
+    syncNavActiveState(event.to.pathname)
+    event.signal.addEventListener("abort", () => syncNavActiveState())
+})
+document.addEventListener("astro:page-load", () => syncNavActiveState())

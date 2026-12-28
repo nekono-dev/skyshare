@@ -14,14 +14,14 @@ import FooterNav from "@/components/layout/FooterNav/index.astro"
 import Sidebar from "@/components/layout/Sidebar/index.astro"
 import { createTranslator } from "@/lib/i18n/translate"
 import ui from "@/styles/ui.module.css"
-import { slide } from "astro:transitions"
+import { pageSlide } from "@/components/layout/nav/pageSlide"
 
 const { t } = createTranslator(Astro.locals.locale)
 const robots = ["noindex", "nofollow", "noarchive", "noimageindex"]
 ---
 
 <Baselayout cardPath={`/materials/ogp_main.png`} pageTitleKey="pageTitle.accounts" robots={robots}>
-    <div class={ui.center} transition:name="page-slide" transition:animate={slide()}>
+    <div class={ui.center} transition:name="page-slide" transition:animate={pageSlide()}>
         <div class=`${ui.page} ${ui["width-lg"]} ${ui.center}`>
             <div class=`${ui["width-md"]} ${ui["footer-nav-spacing"]}`>
                 <h1 class={ui.subject} style="margin-top: 1rem;" data-i18n="page.accounts.heading">
