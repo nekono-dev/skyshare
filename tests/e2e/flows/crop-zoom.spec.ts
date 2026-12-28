@@ -38,7 +38,7 @@ const openCropDialog = async (page: Page) => {
         .locator('input[data-testid="media-input"]')
         .first()
         .setInputFiles(await createImage(page))
-    await page.getByRole("button", { name: "サムネ調整" }).click()
+    await page.getByRole("button", { name: "リンクカードを調整" }).click()
     await expect(page.getByRole("button", { name: "OK" })).toBeEnabled()
     await page.waitForTimeout(500)
 }
@@ -105,7 +105,7 @@ test.describe("crop zoom flow", () => {
 
         await page.getByRole("button", { name: "OK" }).click()
         await expect(page.getByTestId("crop-slot")).toHaveCount(0)
-        await page.getByRole("button", { name: "サムネ調整" }).click()
+        await page.getByRole("button", { name: "リンクカードを調整" }).click()
         await expect
             .poll(async () => Math.abs((await zoomValue(page)) - zoomed))
             .toBeLessThan(0.05)

@@ -337,7 +337,7 @@ test.describe("guest demo", () => {
             .first()
             .setInputFiles(IMAGE)
         await expect(
-            page.getByRole("button", { name: "画像1を削除" }),
+            page.getByRole("button", { name: "画像1を編集" }),
         ).toBeVisible()
         await page.getByRole("button", { name: "スレッドに追加" }).click()
         await typeBody(page, 1, "二枚目の感想です")
@@ -464,7 +464,7 @@ test.describe("guest demo", () => {
             .first()
             .setInputFiles(IMAGE)
         await expect(
-            page.getByRole("button", { name: "画像1を削除" }),
+            page.getByRole("button", { name: "画像1を編集" }),
         ).toBeVisible()
         await page.getByRole("button", { name: "スレッドに追加" }).click()
         await typeBody(page, 1, "https://example.com/article ")

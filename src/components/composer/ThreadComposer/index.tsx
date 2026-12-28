@@ -644,6 +644,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
                   ) : undefined
                 }
                 scheduled={scheduledRunAt !== null}
+                linkCardDisabled={shareToggles.manualImageAttach}
                 formActions={formActions}
                 counterTargets={counterTargets}
                 estimatedEntryUrl={estimatedEntryUrl}
