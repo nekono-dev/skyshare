@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "@playwright/test"
 
 const ROOT = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
@@ -61,6 +61,12 @@ const submit = async (page: Page) => {
     await button.click()
     await (await popup).close()
     await expect(page.getByText(/お試しの投稿を一覧に加えました/)).toBeVisible()
+}
+
+/** 投稿の「…」から、削除の確認を開く */
+const openDelete = async (page: Page, card: Locator) => {
+    await card.getByRole("button", { name: "投稿のメニュー" }).click()
+    await page.getByRole("menuitem", { name: "投稿を削除" }).click()
 }
 
 const openList = (page: Page, href: "/" | "/entries/") =>
@@ -218,7 +224,7 @@ test.describe("guest demo", () => {
             await expect(
                 page.getByRole("button", { name: "X に投稿" }),
             ).toBeVisible()
-            await page.getByRole("button", { name: "閉じる" }).click()
+            await card.getByRole("button", { name: "共有を閉じる" }).click()
 
             const opened = context.waitForEvent("page")
             await card.getByRole("link", { name: "Entryを開く" }).click()
@@ -235,7 +241,7 @@ test.describe("guest demo", () => {
             }
             await entryPage.close()
 
-            await card.getByRole("button", { name: "投稿を削除" }).click()
+            await openDelete(page, card)
             await page
                 .getByRole("button", { name: "Skyshareリンクを削除" })
                 .click()
@@ -265,7 +271,7 @@ test.describe("guest demo", () => {
         await expect(card.getByRole("alert")).toHaveCount(0)
 
         await card.getByRole("button", { name: "Skyshare Entryを作成" }).click()
-        await page.getByRole("button", { name: "閉じる" }).click()
+        await card.getByRole("button", { name: "共有を閉じる" }).click()
         await expect(card.getByTestId("video-player")).toHaveCount(0)
     })
 
@@ -307,17 +313,14 @@ test.describe("guest demo", () => {
 
         // 検索結果で作ったリンクは、一覧に戻っても残る
         await create.click()
-        await page
-            .getByRole("dialog")
-            .getByRole("button", { name: "閉じる" })
-            .click()
+        await sea.getByRole("button", { name: "共有を閉じる" }).click()
         await expect(openEntry).toBeVisible()
         await closeSearch()
         await expect(page.getByText(/1件一致/)).toBeHidden()
         await expect(openEntry).toBeVisible()
 
         // 一覧で削除したリンクは、検索結果でも消えている
-        await sea.getByRole("button", { name: "投稿を削除" }).click()
+        await openDelete(page, sea)
         await page.getByRole("button", { name: "Skyshareリンクを削除" }).click()
         await expect(create).toBeVisible()
         await search("海へ")
@@ -427,7 +430,7 @@ test.describe("guest demo", () => {
             .toBeGreaterThan(0.5)
 
         // リンクを消すと一覧でも再生でき、投稿ごと消すと一覧から無くなる
-        await card.getByRole("button", { name: "投稿を削除" }).click()
+        await openDelete(page, card)
         await page.getByRole("button", { name: "Skyshareリンクを削除" }).click()
         await card.getByRole("button", { name: "動画を再生" }).click()
         await expect

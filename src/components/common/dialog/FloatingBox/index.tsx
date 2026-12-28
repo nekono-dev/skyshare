@@ -34,6 +34,8 @@ const VIEWPORT_EDGE_MARGIN_PX = 8
 type Props = {
   open: boolean
   position: { top: number; left: number } | null
+  /** `end` なら、パネルの右端を `position.left` にそろえる */
+  align?: "start" | "end"
   onDismiss: () => void
   id?: string
   role?: string
@@ -57,6 +59,7 @@ type Props = {
 export const FloatingBox: React.FC<Props> = ({
   open,
   position,
+  align = "start",
   onDismiss,
   id,
   role,
@@ -121,7 +124,10 @@ export const FloatingBox: React.FC<Props> = ({
       )
       setAdjustedPosition({
         left: Math.min(
-          Math.max(position.left, VIEWPORT_EDGE_MARGIN_PX),
+          Math.max(
+            align === "end" ? position.left - width : position.left,
+            VIEWPORT_EDGE_MARGIN_PX,
+          ),
           maxLeft,
         ),
         top: Math.min(Math.max(position.top, VIEWPORT_EDGE_MARGIN_PX), maxTop),
@@ -135,7 +141,7 @@ export const FloatingBox: React.FC<Props> = ({
     const observer = new ResizeObserver(clampToViewport)
     observer.observe(panelEl)
     return () => observer.disconnect()
-  }, [open, position])
+  }, [open, position, align])
 
   if (!open || !position) return null
 
