@@ -3,7 +3,7 @@
  *
  * - 動画を付けられないときは、選ぶ画面に画像だけを出す。
  */
-import { useId, type ChangeEvent } from "react"
+import { useId, type ChangeEvent, type Ref } from "react"
 import { useT } from "@/components/i18n/useTranslation"
 import mediaIcon from "@/images/media.svg"
 import type { PlainMessageKey } from "@/lib/i18n/translate"
@@ -12,6 +12,8 @@ import ui from "@/styles/ui.module.css"
 import styles from "./index.module.css"
 
 type Props = {
+  /** ファイルの入力欄。ほかのボタンから、選ぶ画面を開くために渡す */
+  ref?: Ref<HTMLInputElement>
   /** ファイルが選ばれたとき。選ばれた順に渡す */
   onSelect: (files: File[]) => void
   /** 動画を付けられないとき、その理由 */
@@ -21,7 +23,13 @@ type Props = {
   disabled: boolean
 }
 
-const MediaButton = ({ onSelect, videoBlocked, blocked, disabled }: Props) => {
+const MediaButton = ({
+  ref,
+  onSelect,
+  videoBlocked,
+  blocked,
+  disabled,
+}: Props) => {
   const { t } = useT()
   const inputId = useId()
   const unavailable = disabled || blocked !== null
@@ -41,6 +49,7 @@ const MediaButton = ({ onSelect, videoBlocked, blocked, disabled }: Props) => {
         <img src={mediaIcon.src} className={styles.icon} alt="" />
       </label>
       <input
+        ref={ref}
         id={inputId}
         type="file"
         data-testid="media-input"

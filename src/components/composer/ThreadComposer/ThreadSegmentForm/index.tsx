@@ -87,6 +87,8 @@ type Props = {
   onAddSegment: () => void
   /** スレッドに追加のボタンの左に置く、予約の日時の指定のボタン（編集中のセグメントだけに渡す） */
   runAtPicker?: React.ReactNode
+  /** 真なら、画像からリンクカードを作らない（「画像を自分で添付する」がオンのとき） */
+  linkCardDisabled: boolean
   /** 予約の実行日時が設定されているか。設定中は動画を添付できない */
   scheduled?: boolean
   /** フォーム全体の操作。編集中のセグメントの中に、決まった場所で出す */
@@ -222,6 +224,7 @@ const Component: React.FC<Props> = ({
   onAddSegment,
   runAtPicker,
   scheduled = false,
+  linkCardDisabled,
   formActions,
   onRemove,
   onChange,
@@ -300,6 +303,7 @@ const Component: React.FC<Props> = ({
     writeThumbnailMaskSetting(maskLabel, next)
   }
   const videoPickerRef = useRef<VideoPickerHandle>(null)
+  const mediaInputRef = useRef<HTMLInputElement>(null)
   const imagePreviewContainerRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<HTMLDivElement>(null)
 
@@ -530,6 +534,64 @@ const Component: React.FC<Props> = ({
             )}
           </div>
 
+          <div>
+            <OgpPreview
+              ogpFetch={ogpFetch}
+              disabled={disabled}
+              onRemove={() => {
+                update({ ogpResult: null })
+                ogpFetch.clearOgpStatus()
+              }}
+            />
+            <div className={styles["media-preview"]}>
+              <div ref={imagePreviewContainerRef} />
+              {/* 強さを変えるたびに出入りするため、行を取らず画像に重ねて画面の上下動を防ぐ */}
+              {isMaskReason && (
+                <p
+                  role="status"
+                  data-testid="mask-submit-reason"
+                  className={styles["mask-reason"]}
+                >
+                  {t(submitBlockedReason)}
+                </p>
+              )}
+            </div>
+          </div>
+          {((hasMedia && !linkCardDisabled) || ogpFetch.detectedUrl) && (
+            <div
+              className={`${ui["base-component"]} ${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-left"]} ${ui["toolbar-wrap"]}`}
+              data-testid={`thread-segment-${index}-media-actions`}
+            >
+              {segment.videoEntry && (
+                <ThumbnailAdjustButton
+                  disabled={disabled}
+                  className={ui["compact-button"]}
+                  onClick={() => videoPickerRef.current?.openCropDialog()}
+                />
+              )}
+              {hasMedia && !linkCardDisabled && (
+                <ThumbnailMaskControl
+                  mask={thumbnailMask}
+                  onChange={handleMaskChange}
+                  disabled={disabled}
+                />
+              )}
+              <span
+                title={
+                  segment.videoEntry
+                    ? t("video.picker.exclusiveWithVideo")
+                    : undefined
+                }
+                style={{ display: "inline-flex" }}
+              >
+                <OgpFetchButton
+                  ogpFetch={ogpFetch}
+                  disabled={disabled || !!segment.videoEntry}
+                  className={ui["compact-button"]}
+                />
+              </span>
+            </div>
+          )}
           <div className={styles["counter-row"]}>
             <div>{isActive && formActions.cancel}</div>
             <CharacterCounters value={segment.text} counters={textCounters} />
@@ -596,6 +658,7 @@ const Component: React.FC<Props> = ({
               className={`${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-left"]} ${ui["toolbar-wrap"]} ${ui["toolbar-auto-width"]}`}
             >
               <MediaButton
+                ref={mediaInputRef}
                 onSelect={addMedia}
                 videoBlocked={videoBlocked}
                 blocked={
@@ -628,6 +691,8 @@ const Component: React.FC<Props> = ({
           </div>
           <ImagePicker
             ref={imagePickerRef}
+            cardDisabled={linkCardDisabled}
+            onRequestAdd={() => mediaInputRef.current?.click()}
             value={segment.imageEntry}
             onChange={entry => {
               if (entry && segment.ogpResult) {
@@ -666,46 +731,6 @@ const Component: React.FC<Props> = ({
               {t(mediaNotice)}
             </p>
           )}
-          {/* 添付に応じて現れる追加操作は、現れたときに上の行の並びを崩さないよう別の行に置く */}
-          {(hasMedia || ogpFetch.detectedUrl) && (
-            <div
-              className={`${ui["base-component"]} ${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-left"]} ${ui["toolbar-wrap"]}`}
-              data-testid={`thread-segment-${index}-media-actions`}
-            >
-              {hasMedia && (
-                <ThumbnailAdjustButton
-                  disabled={disabled}
-                  className={ui["compact-button"]}
-                  onClick={() =>
-                    segment.videoEntry
-                      ? videoPickerRef.current?.openCropDialog()
-                      : imagePickerRef.current?.openCropDialog()
-                  }
-                />
-              )}
-              {hasMedia && (
-                <ThumbnailMaskControl
-                  mask={thumbnailMask}
-                  onChange={handleMaskChange}
-                  disabled={disabled}
-                />
-              )}
-              <span
-                title={
-                  segment.videoEntry
-                    ? t("video.picker.exclusiveWithVideo")
-                    : undefined
-                }
-                style={{ display: "inline-flex" }}
-              >
-                <OgpFetchButton
-                  ogpFetch={ogpFetch}
-                  disabled={disabled || !!segment.videoEntry}
-                  className={ui["compact-button"]}
-                />
-              </span>
-            </div>
-          )}
           {submitBlockedReason && !isMaskReason && (
             <p
               role="status"
@@ -715,29 +740,6 @@ const Component: React.FC<Props> = ({
               {t(submitBlockedReason)}
             </p>
           )}
-          <div>
-            <OgpPreview
-              ogpFetch={ogpFetch}
-              disabled={disabled}
-              onRemove={() => {
-                update({ ogpResult: null })
-                ogpFetch.clearOgpStatus()
-              }}
-            />
-            <div className={styles["media-preview"]}>
-              <div ref={imagePreviewContainerRef} />
-              {/* 強さを変えるたびに出入りするため、行を取らず画像に重ねて画面の上下動を防ぐ */}
-              {isMaskReason && (
-                <p
-                  role="status"
-                  data-testid="mask-submit-reason"
-                  className={styles["mask-reason"]}
-                >
-                  {t(submitBlockedReason)}
-                </p>
-              )}
-            </div>
-          </div>
         </div>
 
         <div hidden={isActive} className={styles.row}>

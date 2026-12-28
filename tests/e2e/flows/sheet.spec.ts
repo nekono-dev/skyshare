@@ -86,7 +86,9 @@ test.describe("bottom sheet", () => {
                 .locator('input[data-testid="media-input"]')
                 .first()
                 .setInputFiles(IMAGE)
-            await page.getByRole("button", { name: "サムネ調整" }).click()
+            await page
+                .getByRole("button", { name: "リンクカードを調整" })
+                .click()
             const slot = page.getByTestId("crop-slot")
             await expect(slot).toBeVisible()
             await page.waitForTimeout(400)
