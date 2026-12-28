@@ -40,9 +40,7 @@ test("多いほうの画像が付き、動画を外したことを知らせる",
     await input.setInputFiles([video, image, { ...image, name: "b.png" }])
     await expect(page.getByTestId("image-thumb")).toHaveCount(2)
     await expect(page.getByText(/^画像だけを添付しました/)).toBeVisible()
-    await expect(
-        page.getByRole("button", { name: "動画を取り外す" }),
-    ).toHaveCount(0)
+    await expect(page.getByTestId("video-preview")).toHaveCount(0)
     // 画像を付けた後は、画像だけを選べる
     await expect(input).toHaveAttribute("accept", "image/*")
 })
@@ -52,9 +50,7 @@ test("同じ数なら最初に選んだ動画が付き、それ以上は付け�
 }) => {
     const input = await open(page)
     await input.setInputFiles([video, image])
-    await expect(
-        page.getByRole("button", { name: "動画を取り外す" }),
-    ).toBeVisible()
+    await expect(page.getByTestId("video-preview")).toBeVisible()
     await expect(page.getByText(/^動画を1本だけ添付しました/)).toBeVisible()
     await expect(page.getByTestId("image-thumb")).toHaveCount(0)
     await expect(input).toBeDisabled()

@@ -185,12 +185,12 @@
   position: relative;
 }
 
-/* 画像の左上に重ねる。右上は削除、右下は ALT のボタンがある */
+/* カードの左上に重ねる。左下には ALT の印がある */
 .mask-reason {
   position: absolute;
   top: var(--space-3);
   left: var(--space-1);
-  max-width: calc(100% - 4rem);
+  max-width: calc(100% - 2 * var(--space-1));
   margin: 0;
   padding: 0 var(--space-1);
   border-radius: var(--radius-sm);

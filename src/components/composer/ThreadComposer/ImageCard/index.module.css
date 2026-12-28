@@ -1,81 +1,3 @@
-.container {
-  container-type: inline-size;
-  margin-top: var(--space-2);
-}
-
-.layout,
-.main,
-.side {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-/* 広いときは、選んだ画像の操作をカードの右に置く */
-@container (min-width: 520px) {
-  .with-panel {
-    display: grid;
-    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
-    align-items: start;
-  }
-}
-
-.slot {
-  position: relative;
-  min-width: 0;
-  min-height: 0;
-  padding: 0;
-  border: none;
-  overflow: hidden;
-  background: var(--color-muted);
-  cursor: pointer;
-}
-
-/* 選んでいる画像。中の絵より手前に枠を描く */
-.slot[aria-expanded="true"]::after,
-.slot:focus-visible::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border: 3px solid var(--color-bluesky);
-  border-radius: inherit;
-}
-
-.slot:focus-visible {
-  outline: none;
-}
-
-.slot:disabled {
-  cursor: default;
-}
-
-.alt,
-.number {
-  position: absolute;
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-xs);
-  background: rgb(0 0 0 / 65%);
-  color: #fff;
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  line-height: 1.6;
-}
-
-.alt {
-  left: var(--space-2);
-  bottom: var(--space-2);
-}
-
-.alt-filled {
-  background: var(--color-bluesky-hover);
-}
-
-.number {
-  top: var(--space-1);
-  left: var(--space-1);
-}
-
 .outside {
   display: flex;
   flex-direction: column;
@@ -88,26 +10,8 @@
   gap: var(--space-2);
 }
 
-.small {
-  width: 5.5rem;
-  aspect-ratio: 6 / 5;
-  border-radius: var(--radius-sm);
-}
-
-.small .alt {
-  left: var(--space-1);
-  bottom: var(--space-1);
-}
-
 .caption {
   margin: 0;
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
-}
-
-.actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
 }

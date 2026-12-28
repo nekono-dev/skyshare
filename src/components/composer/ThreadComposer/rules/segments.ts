@@ -31,7 +31,7 @@ export type VideoEntry = {
     posterPreview: string
     /** poster（JPEG） */
     posterBlob: Blob
-    /** visual に使う poster の切り抜き状態（「サムネ調整」で更新する） */
+    /** visual に使う poster の切り抜き状態（「リンクカードの調整」で更新する） */
     cropState: SlotCropState
     /** `thumbnailBlob` の object URL（プレビュー・縮小表示用。差し替え・取り外し時に revoke する） */
     thumbnailPreview: string

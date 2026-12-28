@@ -11,7 +11,6 @@ import type { PlainMessageKey } from "@/lib/i18n/translate"
 import {
   forwardRef,
   useEffect,
-  useId,
   useImperativeHandle,
   useRef,
   useState,
@@ -20,8 +19,11 @@ import {
 } from "react"
 import { createPortal } from "react-dom"
 import type { VideoEntry } from "@/components/composer/ThreadComposer/rules/segments"
-import ImageAltDialog from "@/components/composer/ThreadComposer/ImageAltDialog"
-import MediaThumb from "@/components/common/media/MediaThumb"
+import CardGrid from "@/components/common/media/LinkCard/CardGrid"
+import LinkCard from "@/components/common/media/LinkCard"
+import MediaCardLayout from "@/components/composer/ThreadComposer/MediaCardLayout"
+import MediaPanel from "@/components/composer/ThreadComposer/MediaPanel"
+import MediaSlot from "@/components/composer/ThreadComposer/MediaSlot"
 import ImageCropDialog from "@/components/composer/ThreadComposer/ImageCropDialog"
 import {
   computeInitialCrop,
@@ -54,13 +56,12 @@ import styles from "./index.module.css"
  * 動画の選択・先行アップロード・プレビューを担うコンポーネント。
  *
  * 責務と処理概要:
- * - 画像追加ボタンとは独立した、動画専用の追加ボタンを描画する。
  * - 選択直後に形式・サイズ・長さを検査し、poster と visual（再生ボタン入り）
  *   を生成して親へ `VideoEntry` を通知し、ブラウザから動画サービスへ直接アップロードする。
  * - 進捗・完了・失敗は `VideoEntry.upload` で親へ通知する。失敗は動画の状態に閉じ、
  *   segment の他の入力には触れない。
- * - プレビューは画像と同じ `MediaThumb`（右上「×」で取り外し、右下「alt」で alt ダイアログ）で、
- *   進捗はサムネイルの直下に表示する。
+ * - プレビューは画像と同じリンクカードの見た目にし、押すと説明文・外すの操作をその場に出す。
+ *   進み具合は、カードの絵の下端の線と、その下の割合で示す。
  * - 取り外し（キャンセル）でアップロードを中断する。unmount 時も中断する。
  */
 
@@ -77,6 +78,8 @@ type Props = {
   /** アップロードの処理。省略時は動画サービスへ送る */
   upload?: VideoUpload
   onChange: (entry: VideoEntry | null) => void
+  /** 真のとき、リンクカードを作らないことを示す（「画像を自分で添付する」がオンのとき） */
+  cardDisabled?: boolean
   /** 画像/OGP添付済み、または投稿処理中 */
   disabled?: boolean
   /** プレビューを描画するポータル先（フォーム全幅を使えるコンテナ） */
@@ -89,12 +92,8 @@ type Props = {
   onMaskPendingChange?: (pending: boolean) => void
 }
 
-/**
- * 親（`ThreadSegmentForm` の「サムネ調整」ボタン）から調整ダイアログを開くための命令的ハンドル。
- */
+/** 親（`ThreadSegmentForm`）から動画を付けるための命令的ハンドル。 */
 export type VideoPickerHandle = {
-  /** visual の「サムネ調整」ダイアログを開く（動画が無ければ何もしない） */
-  openCropDialog: () => void
   /** ドロップ等で得た動画ファイルを添付する（添付不可の状態では何もしない） */
   addFile: (file: File) => Promise<void>
 }
@@ -113,6 +112,7 @@ export const Component = forwardRef<VideoPickerHandle, Props>(
       value,
       upload: uploadFile = uploadToVideoService,
       onChange,
+      cardDisabled = false,
       disabled = false,
       previewContainerRef,
       mask,
@@ -122,10 +122,11 @@ export const Component = forwardRef<VideoPickerHandle, Props>(
     ref,
   ) {
     const { t } = useT()
-    const reselectId = useId()
+    const reselectRef = useRef<HTMLInputElement>(null)
     const [notice, setNotice] = useState<PlainMessageKey | null>(null)
     const [isPreparing, setIsPreparing] = useState(false)
-    const [altDialogOpen, setAltDialogOpen] = useState(false)
+    // 動画を押して、操作の欄を出しているか
+    const [isSelected, setIsSelected] = useState(false)
     const [cropDialogOpen, setCropDialogOpen] = useState(false)
     const [previewContainer, setPreviewContainer] =
       useState<HTMLDivElement | null>(null)
@@ -207,7 +208,9 @@ export const Component = forwardRef<VideoPickerHandle, Props>(
 
     // 親が値を外部から空にした場合（予約の設定に伴う登録解除など）も、アップロードを中断する
     useEffect(() => {
-      if (value === null) abortCurrent()
+      if (value !== null) return
+      abortCurrent()
+      setIsSelected(false)
     }, [value])
 
     const startUpload = (
@@ -328,13 +331,11 @@ export const Component = forwardRef<VideoPickerHandle, Props>(
 
     const handleRemove = () => {
       abortCurrent()
+      setIsSelected(false)
       onChange(null)
     }
 
     useImperativeHandle(ref, () => ({
-      openCropDialog: () => {
-        if (valueRef.current) setCropDialogOpen(true)
-      },
       addFile: async file => {
         // ボタンと同じ条件（添付済み・準備中・排他・投稿処理中）では受け付けない
         if (disabled || isPreparing || valueRef.current !== null) return
@@ -371,66 +372,103 @@ export const Component = forwardRef<VideoPickerHandle, Props>(
 
     // 動画は1本だけ。添付済みの間は追加ボタンを無効にする（差し替えは取り外すか選び直す）。
     const upload = value?.upload
+    const hasAlt = !!value?.alt.trim()
     const preview = value && (
-      <div className={styles.preview} data-testid="video-preview">
-        <MediaThumb
-          className={styles.thumb}
-          removeAriaLabel={t("video.picker.remove")}
-          altAriaLabel={t("video.picker.altAria")}
-          altFilled={!!value.alt}
-          onRemove={handleRemove}
-          onEditAlt={() => setAltDialogOpen(true)}
-          disabled={disabled}
-        >
-          <img className={styles.poster} src={value.thumbnailPreview} alt="" />
-        </MediaThumb>
-        {upload?.state === "uploading" && (
+      <MediaCardLayout
+        panel={
+          isSelected && (
+            <MediaPanel
+              title={t("video.card.panel")}
+              alt={value.alt}
+              onAltChange={handleAltChange}
+              onRemove={handleRemove}
+              onClose={() => setIsSelected(false)}
+              disabled={disabled}
+            />
+          )
+        }
+        action={
           <>
+            <button
+              type="button"
+              className={`${ui["base-button"]} ${ui["text-button"]} ${ui["compact-button"]} ${ui["ghost-button"]} ${ui["ghost-accent"]}`}
+              disabled={disabled || isPreparing}
+              onClick={() => reselectRef.current?.click()}
+            >
+              {t("video.picker.reselect")}
+            </button>
+            <input
+              ref={reselectRef}
+              type="file"
+              accept={VIDEO_ACCEPT}
+              hidden
+              data-testid="video-reselect-input"
+              onChange={handleFileChange}
+              disabled={disabled || isPreparing}
+            />
+          </>
+        }
+        note={
+          upload?.state === "uploading" ? (
+            <span role="status">{progressText(upload.progress, t)}</span>
+          ) : upload?.state === "done" ? (
+            <span role="status" className={styles["status-done"]}>
+              {t("video.status.done")}
+            </span>
+          ) : null
+        }
+      >
+        <LinkCard
+          testId="video-preview"
+          title={t(
+            cardDisabled ? "image.card.disabledTitle" : "image.card.title",
+          )}
+          note={t(cardDisabled ? "video.card.disabledNote" : "video.card.note")}
+          action={
+            !cardDisabled && (
+              <button
+                type="button"
+                className={`${ui["base-button"]} ${ui["text-button"]} ${ui["gray-button"]} ${ui["compact-button"]}`}
+                aria-label={t("image.card.adjustAria")}
+                disabled={disabled}
+                onClick={() => setCropDialogOpen(true)}
+              >
+                {t("image.card.adjust")}
+              </button>
+            )
+          }
+        >
+          <CardGrid count={1}>
+            <MediaSlot
+              ariaLabel={t(
+                hasAlt ? "video.card.selectWithAlt" : "video.card.select",
+              )}
+              selected={isSelected}
+              hasAlt={hasAlt}
+              disabled={disabled}
+              style={{ gridArea: "slot0" }}
+              onClick={() => setIsSelected(prev => !prev)}
+            >
+              <img
+                className={styles.poster}
+                src={value.thumbnailPreview}
+                alt=""
+              />
+            </MediaSlot>
+          </CardGrid>
+          {upload?.state === "uploading" && (
             <progress
               className={styles.progress}
-              role="progressbar"
               aria-label={t("video.picker.progressAria")}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.round(upload.progress.percent)}
               max={100}
               value={upload.progress.percent}
             />
-            <p className={styles.status} role="status">
-              {progressText(upload.progress, t)}
-            </p>
-          </>
-        )}
-        {upload?.state === "done" && (
-          <p
-            className={`${styles.status} ${styles["status-done"]}`}
-            role="status"
-          >
-            {t("video.status.done")}
-          </p>
-        )}
+          )}
+        </LinkCard>
         {upload?.state === "error" && (
-          <>
-            <p className={styles["status-error"]} role="alert">
-              {t(upload.messageKey)}
-            </p>
-            <div className={styles.actions}>
-              <label
-                htmlFor={reselectId}
-                className={`${ui["base-button"]} ${ui["text-button"]} ${ui["blue-button"]}`}
-              >
-                {t("video.picker.reselect")}
-              </label>
-              <input
-                id={reselectId}
-                type="file"
-                accept={VIDEO_ACCEPT}
-                className={styles["hidden-input"]}
-                onChange={handleFileChange}
-                disabled={disabled || isPreparing}
-              />
-            </div>
-          </>
+          <p className={styles["status-error"]} role="alert">
+            {t(upload.messageKey)}
+          </p>
         )}
         {cropDialogOpen && (
           <ImageCropDialog
@@ -442,14 +480,7 @@ export const Component = forwardRef<VideoPickerHandle, Props>(
             onConfirm={handleCropConfirm}
           />
         )}
-        <ImageAltDialog
-          open={altDialogOpen}
-          onClose={() => setAltDialogOpen(false)}
-          value={value.alt}
-          onChange={handleAltChange}
-          disabled={disabled}
-        />
-      </div>
+      </MediaCardLayout>
     )
 
     return (

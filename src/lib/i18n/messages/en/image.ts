@@ -2,7 +2,6 @@
 import type { MessageEntries } from "../../messageEntries"
 
 export const image = {
-    "image.alt.dialogAria": "Edit image alt text",
     "image.alt.prompt": "Set alternative text for Bluesky",
     "image.alt.placeholder": "Enter alt text",
     "image.crop.processing": "Processing images...",
@@ -45,17 +44,17 @@ export const image = {
     "image.picker.overflow":
         "You can attach up to {max} images. The extra images were not added.",
     "image.picker.preparing": "Generating image preview...",
-    "image.picker.adjustThumbnail": "Adjust thumbnail",
     "image.ogp.button": "Fetch link card",
     "image.ogp.remove": "Remove link card",
-    "image.ogp.loading": "Fetching OGP…",
+    "image.ogp.cardTitle": "Link card for {host}",
+    "image.ogp.cardNote": "Adding images replaces it",
+    "image.ogp.loading": "Fetching the link card…",
     "image.ogp.imageAlt": "OGP image of the detected URL",
     "image.ogp.fetchFailed": "Failed to fetch the link card.",
     "image.ogp.noImage": "No link card image was found.",
     "image.ogp.imageFetchFailed": "Failed to fetch the link card image.",
     "image.ogp.imageInvalidType": "The link card image format is invalid.",
     "image.ogp.imageConvertFailed": "Failed to convert the link card image.",
-    "image.ogp.fetched": "Fetched the link card: {url}",
     "image.ogp.error": "An error occurred while fetching the link card.",
     "image.mask.title": "Card effect",
     "image.mask.none": "None",

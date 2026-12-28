@@ -23,7 +23,6 @@ import VideoPicker, {
   type VideoPickerHandle,
   type VideoUpload,
 } from "@/components/composer/ThreadComposer/ThreadSegmentForm/VideoPicker"
-import ThumbnailAdjustButton from "@/components/composer/ThreadComposer/ThreadSegmentForm/ThumbnailAdjustButton"
 import LanguageSelect, {
   postLanguageName,
 } from "@/components/composer/ThreadComposer/ThreadSegmentForm/LanguageSelect"
@@ -372,6 +371,12 @@ const Component: React.FC<Props> = ({
     disabled,
   })
 
+  // 「リンクカードを取得」を出すか。画像を付けているときと、その URL のカードを取得済みのときは出さない
+  const canFetchOgp =
+    !!ogpFetch.detectedUrl &&
+    !segment.imageEntry &&
+    segment.ogpResult?.sourceUrl !== ogpFetch.detectedUrl
+
   const autoGrowText = variant === "page"
 
   // 動画を付けられない理由。付けられるときは null
@@ -556,18 +561,11 @@ const Component: React.FC<Props> = ({
               )}
             </div>
           </div>
-          {(segment.videoEntry || ogpFetch.detectedUrl) && (
+          {canFetchOgp && (
             <div
               className={`${ui["base-component"]} ${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-left"]} ${ui["toolbar-wrap"]}`}
               data-testid={`thread-segment-${index}-media-actions`}
             >
-              {segment.videoEntry && (
-                <ThumbnailAdjustButton
-                  disabled={disabled}
-                  className={ui["compact-button"]}
-                  onClick={() => videoPickerRef.current?.openCropDialog()}
-                />
-              )}
               <span
                 title={
                   segment.videoEntry
@@ -704,6 +702,7 @@ const Component: React.FC<Props> = ({
           />
           <VideoPicker
             ref={videoPickerRef}
+            cardDisabled={linkCardDisabled}
             value={segment.videoEntry}
             upload={uploadVideo}
             onChange={entry => update({ videoEntry: entry })}

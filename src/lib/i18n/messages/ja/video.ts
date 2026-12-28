@@ -1,8 +1,11 @@
 /** 動画投稿（添付・アップロード・再生）関連の文言（日本語）。 */
 export const video = {
-    "video.picker.remove": "動画を取り外す",
+    "video.card.note": "動画の1コマで作ります",
+    "video.card.disabledNote": "動画はBlueskyにだけ投稿します",
+    "video.card.panel": "動画",
+    "video.card.select": "動画を編集",
+    "video.card.selectWithAlt": "動画を編集（説明文あり）",
     "video.picker.reselect": "別の動画を選ぶ",
-    "video.picker.altAria": "動画のaltテキストを編集",
     "video.picker.progressAria": "動画のアップロード進捗",
     "video.picker.exclusiveWithImage":
         "画像を添付済みのため動画は追加できません",

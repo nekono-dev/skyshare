@@ -117,16 +117,12 @@ test.describe("shared composer", () => {
             .locator('input[data-testid="media-input"]')
             .last()
             .setInputFiles(videoFile())
-        await expect(
-            page.getByRole("button", { name: "動画を取り外す" }),
-        ).toBeVisible()
+        await expect(page.getByTestId("video-preview")).toBeVisible()
 
         // 送信の途中で移しても、送信が終わって投稿できるようになる
         await openLauncher(page)
         const dialog = dialogOf(page)
-        await expect(
-            dialog.getByRole("button", { name: "動画を取り外す" }),
-        ).toBeVisible()
+        await expect(dialog.getByTestId("video-preview")).toBeVisible()
         await expect(dialog.getByTestId("composer-submit")).toBeEnabled({
             timeout: 15_000,
         })
@@ -137,9 +133,7 @@ test.describe("shared composer", () => {
         await page.keyboard.press("Escape")
         await expect(dialog).toHaveCount(0)
         await expect(page.getByTestId("composer-submit")).toBeEnabled()
-        await expect(
-            page.getByRole("button", { name: "動画を取り外す" }),
-        ).toBeVisible()
+        await expect(page.getByTestId("video-preview")).toBeVisible()
     })
 
     test("キャンセルは確認してから内容を消し、画面を閉じる", async ({

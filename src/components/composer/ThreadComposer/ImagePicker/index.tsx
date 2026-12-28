@@ -18,7 +18,7 @@ import { createPortal } from "react-dom"
 import ImageCropDialog from "@/components/composer/ThreadComposer/ImageCropDialog"
 import Loading from "@/components/common/Loading"
 import ImageCard from "@/components/composer/ThreadComposer/ImageCard"
-import ImagePanel from "@/components/composer/ThreadComposer/ImagePanel"
+import MediaPanel from "@/components/composer/ThreadComposer/MediaPanel"
 import type { Area } from "react-easy-crop"
 import {
   computeCropAroundCenter,
@@ -82,8 +82,6 @@ type Props = {
  */
 export type ImagePickerHandle = {
   addFiles: (files: File[]) => void | Promise<void>
-  /** 「サムネ調整」ダイアログを開く（画像が無ければ何もしない） */
-  openCropDialog: () => void
 }
 
 /**
@@ -99,7 +97,7 @@ export type ImagePickerHandle = {
  *
  * 例:
  * - 入力: `{ value: null, disabled: false }`
- * - 出力: 何も出さない（画像を選ぶボタンは `MediaButton`、「サムネ調整」は `ThumbnailAdjustButton` を親が置く）
+ * - 出力: 何も出さない（画像を選ぶボタンは `MediaButton` を親が置く）
  */
 export const Component = forwardRef<ImagePickerHandle, Props>(
   function ImagePicker(
@@ -461,7 +459,6 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
 
     useImperativeHandle(ref, () => ({
       addFiles,
-      openCropDialog: handleOpenCrop,
     }))
 
     /**
@@ -727,13 +724,20 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
               disabled={disabled}
               panel={
                 selected === null ? null : (
-                  <ImagePanel
-                    index={selected}
-                    total={slots.length}
-                    inCard={!cardDisabled && selected < VISUAL_IMAGE_COUNT}
+                  <MediaPanel
+                    title={t("image.panel.title", { index: selected + 1 })}
+                    note={t(
+                      !cardDisabled && selected < VISUAL_IMAGE_COUNT
+                        ? "image.panel.inCard"
+                        : "image.panel.outside",
+                    )}
+                    move={{
+                      canPrev: selected > 0,
+                      canNext: selected < slots.length - 1,
+                      onMove: offset => moveImage(selected, offset),
+                    }}
                     alt={slots[selected].alt}
                     onAltChange={next => updateAlt(selected, next)}
-                    onMove={offset => moveImage(selected, offset)}
                     onRemove={() => {
                       setSelectedIndex(null)
                       void removeImage(selected)
