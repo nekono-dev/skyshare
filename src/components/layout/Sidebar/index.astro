@@ -55,6 +55,7 @@ const { t } = createTranslator(Astro.locals.locale)
 </nav>
 
 <script>
+    import "@/components/layout/nav/prefetchNavPages"
     import "@/components/layout/nav/syncActiveState"
     import "@/components/layout/nav/syncAccountAvatar"
     import "@/components/layout/nav/syncGuestModeQuery"

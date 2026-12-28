@@ -69,3 +69,52 @@ test.describe("navigation", () => {
         await expect(button).toBeInViewport({ ratio: 1 })
     })
 })
+
+test.describe("tab speed", () => {
+    test.use({ viewport: { width: 390, height: 844 } })
+
+    test("行き先のページを先に取ってあり、通信を待たずに移る", async ({
+        page,
+    }) => {
+        const prefetched = page.waitForResponse(
+            res => new URL(res.url()).pathname === "/settings/",
+        )
+        await page.goto("/?guest=1")
+        await (await prefetched).finished()
+        await page.waitForLoadState("networkidle")
+
+        // ここから先は、行き先の HTML を取りに行っても返さない
+        await page.route(/\/settings\/(\?.*)?$/, () => {})
+        const settings = nav(page, "footer").getByRole("link", {
+            name: "設定",
+        })
+        await settings.click()
+        await expect(page).toHaveURL(/\/settings\//)
+        await expect(settings).toHaveAttribute("aria-current", "page")
+        // 移った先でも、部品が動く
+        await page.getByText("ダーク", { exact: true }).click()
+        await expect(page.locator("html")).toHaveAttribute("data-theme", "dark")
+    })
+
+    test("行き先がまだ手元に無くても、押した時点で現在地の色が変わる", async ({
+        page,
+    }) => {
+        let release = () => {}
+        const held = new Promise<void>(resolve => {
+            release = resolve
+        })
+        await page.route(/\/entries\/(\?.*)?$/, async route => {
+            await held
+            await route.continue()
+        })
+        await page.goto("/?guest=1")
+        const entries = nav(page, "footer").getByRole("link", {
+            name: "Entry一覧",
+        })
+        await entries.click()
+        await expect(entries).toHaveAttribute("aria-current", "page")
+        await expect(page).toHaveURL(/:4321\/\?guest=1$/)
+        release()
+        await expect(page).toHaveURL(/\/entries\//)
+    })
+})
