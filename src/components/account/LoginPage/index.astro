@@ -21,16 +21,18 @@ const { t } = createTranslator(Astro.locals.locale)
     <div class={styles.locale}>
         <LocaleSelect client:load />
     </div>
-    <div class={styles.hero}>
-        <div>
-            <img class={styles.logo} src="/materials/longlogo.svg" width={1012} height={269} alt={serviceName} />
-            <p class={styles.lead} data-i18n="page.guest.lead">{t("page.guest.lead")}</p>
+    <div class={styles.main}>
+        <div class={styles.hero}>
+            <div>
+                <img class={styles.logo} src="/materials/longlogo.svg" width={1012} height={269} alt={serviceName} />
+                <p class={styles.lead} data-i18n="page.guest.lead">{t("page.guest.lead")}</p>
+            </div>
+            <div class={styles.login}>
+                <LoginForm client:load guestHref="/?guest=1" />
+            </div>
         </div>
-        <div class={styles.login}>
-            <LoginForm client:load guestHref="/?guest=1" />
-        </div>
+        <GuestIntro />
     </div>
-    <GuestIntro />
     <div class={styles.links}>
         <a href="/privacy/" data-i18n="privacy.link">{t("privacy.link")}</a>
         <a href="/legacy/" data-i18n="page.guest.oldUi">{t("page.guest.oldUi")}</a>

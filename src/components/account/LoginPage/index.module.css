@@ -1,4 +1,4 @@
-/* 画面の高さいっぱいを使い、余った分はロゴとログインの上下に振り分ける */
+/* 画面の高さいっぱいを使い、余った分は中身のまとまりの上と下に半分ずつ分ける */
 .page {
   box-sizing: border-box;
   display: flex;
@@ -16,13 +16,18 @@
   justify-content: flex-end;
 }
 
-.hero {
+/* ロゴ・ログイン・紹介のまとまり */
+.main {
   flex: 1;
-  display: grid;
-  /* 上からの位置で決める。中央ぞろえだと、折りたたみを開いたときに押したボタンが動く */
-  align-content: start;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-5);
   padding-block: var(--space-5);
+}
+
+.hero {
+  display: grid;
+  gap: var(--space-5);
 }
 
 .logo {
@@ -38,7 +43,7 @@
   line-height: 1.75;
 }
 
-/* ボタンを大きくする。値は LoginForm と Collapsible が読む */
+/* ボタンを大きくする。値は LoginForm が読む */
 .login {
   --size-button-md: 3.25rem;
   --login-button-font-size: 1.125rem;
@@ -60,7 +65,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-4);
-  margin-top: var(--space-4);
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
@@ -70,20 +74,18 @@
     padding: var(--space-4) var(--space-5) var(--space-5);
   }
 
+  .main {
+    justify-content: center;
+    gap: 1.75rem;
+    padding-block: var(--space-4);
+  }
+
   .hero {
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-    align-items: start;
+    align-items: center;
     gap: 4rem;
-    /*
-      画面の余りの半分を上に取り、上下の中央に見せる。--closed-height は、折りたたみを閉じたときの
-      中身の高さ。中央ぞろえの指定だと、開いて高さが増えたときに押したボタンが動くため、計算で置く。
-    */
-    --closed-height: 42rem;
-    padding-block: max(
-        var(--space-4),
-        calc((100dvh - var(--closed-height)) / 2 + var(--space-4))
-      )
-      var(--space-5);
+    /* アプリパスワードの入力欄に入れ替えても、ロゴと紹介が動かない高さ */
+    min-height: 15.5rem;
   }
 
   .lead {
@@ -91,8 +93,6 @@
   }
 
   .login {
-    /* 左のロゴと説明に対して、上下の中央に見える位置 */
-    margin-top: 1.75rem;
     --size-button-md: 3.5rem;
   }
 }

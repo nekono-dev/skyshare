@@ -5,13 +5,13 @@
  * - フォームは `base-card` 自身であり、入れ子にすると Proton Pass が入力欄を検出できない。
  * - 入力欄には autocomplete と対応する label を設定する。
  */
-import React, { useEffect, useState } from "react"
+import React, { useEffect, useRef, useState } from "react"
+import { flushSync } from "react-dom"
 import {
   completeSessionAuthorization,
   createSession,
   startSessionAuthorization,
 } from "@/client/openapi/client"
-import Collapsible from "@/components/common/section/Collapsible"
 import type { CreateSessionBody } from "@/client/openapi/model/createSessionBody"
 import { clearKnownUnauthenticated } from "@/lib/session/activeAccountSession"
 import { errorMessageKeyFromStatus } from "@/lib/i18n/errorMessage"
@@ -79,11 +79,11 @@ type Props = {
  * - `initialHandle`: ハンドルの初期値（省略時は空欄・入力済みの指定なし）
  *
  * Output:
- * - OAuth のボタン、アプリパスワードのフォームを包む折りたたみ、状態メッセージ表示を含む JSX
+ * - OAuth のボタン、それと入れ替わるアプリパスワードのフォーム、状態メッセージ表示を含む JSX
  *   （OAuth の戻りの進行と結果も同じ状態メッセージに出す）
  *
  * 例:
- * - 出力: 「Bluesky でログイン」のボタン。折りたたみを開くとハンドル入力・パスワード入力・ログインボタン
+ * - 出力: 「Bluesky でログイン」のボタン。「従来形式でログイン」を押すと、同じ場所がハンドル・パスワードの入力とログインボタンに替わる
  */
 export const Component = ({ initialHandle, guestHref }: Props = {}) => {
   const { t, raw } = useT()
@@ -93,6 +93,21 @@ export const Component = ({ initialHandle, guestHref }: Props = {}) => {
   const [messageKey, setMessageKey] = useState<PlainMessageKey | "">("")
   const [color, setColor] = useState("")
   const [oauthStarting, setOauthStarting] = useState(false)
+  // アプリパスワードの入力欄に入れ替えているか
+  const [passwordMode, setPasswordMode] = useState(false)
+  const usernameRef = useRef<HTMLInputElement>(null)
+  const toggleRef = useRef<HTMLButtonElement>(null)
+
+  /** ログインの方法を入れ替える。押したボタンが消えるため、フォーカスを次に使う所へ移す */
+  const switchMethod = (toPassword: boolean) => {
+    // iOS は押した処理の中でフォーカスしないとキーボードを出さないため、先に描画する
+    flushSync(() => {
+      setPasswordMode(toPassword)
+      setMessageKey("")
+    })
+    const next = toPassword ? usernameRef.current : toggleRef.current
+    next?.focus({ preventScroll: true })
+  }
 
   /**
    * 認可の画面からの戻りなら、住所から項目を消してログインの完了を依頼し、進行と結果を表示する。
@@ -241,27 +256,7 @@ export const Component = ({ initialHandle, guestHref }: Props = {}) => {
     >
       <div className={styles.content}>
         <div className={styles["controls"]}>
-          <button
-            type="button"
-            className={`${ui["base-button"]} ${ui["text-button"]} ${ui["blue-button"]} ${styles.main}`}
-            disabled={oauthStarting}
-            onClick={() => {
-              void startOAuth()
-            }}
-          >
-            <img src={blueskyIcon.src} width={20} height={20} alt="" />
-            {t("account.login.oauthSubmit")}
-          </button>
-          {guestHref ? (
-            <a
-              className={`${ui["base-button"]} ${ui["text-button"]} ${ui["soft-button"]} ${styles.main}`}
-              href={guestHref}
-            >
-              {t("page.guest.try")}
-            </a>
-          ) : null}
-
-          <Collapsible label={t("account.login.passwordToggle")}>
+          {passwordMode ? (
             <div className={styles.password}>
               <div>
                 <label htmlFor="username">
@@ -269,6 +264,7 @@ export const Component = ({ initialHandle, guestHref }: Props = {}) => {
                 </label>
                 <div className={ui["base-input-box"]}>
                   <input
+                    ref={usernameRef}
                     className={ui["base-input-field"]}
                     id="username"
                     name="username"
@@ -306,20 +302,62 @@ export const Component = ({ initialHandle, guestHref }: Props = {}) => {
                 </div>
               </div>
 
-              <button
-                type="submit"
-                className={`${ui["base-button"]} ${ui["text-button"]} ${ui["blue-button"]}`}
-              >
-                {t("account.login.submit")}
-              </button>
+              {/* 見た目では「戻る」が左。入力欄から Tab で進むと、先に「ログイン」へ移る */}
+              <div className={styles["submit-row"]}>
+                <button
+                  type="submit"
+                  className={`${ui["base-button"]} ${ui["text-button"]} ${ui["blue-button"]} ${styles.main}`}
+                >
+                  {t("account.login.submit")}
+                </button>
+                <button
+                  type="button"
+                  className={`${ui["base-button"]} ${ui["text-button"]} ${ui["gray-button"]} ${styles.main}`}
+                  onClick={() => switchMethod(false)}
+                >
+                  <span aria-hidden>←</span>
+                  {t("account.login.back")}
+                </button>
+              </div>
             </div>
-          </Collapsible>
+          ) : (
+            <>
+              <button
+                type="button"
+                className={`${ui["base-button"]} ${ui["text-button"]} ${ui["blue-button"]} ${styles.main}`}
+                disabled={oauthStarting}
+                onClick={() => {
+                  void startOAuth()
+                }}
+              >
+                <img src={blueskyIcon.src} width={20} height={20} alt="" />
+                {t("account.login.oauthSubmit")}
+              </button>
+              {guestHref ? (
+                <a
+                  className={`${ui["base-button"]} ${ui["text-button"]} ${ui["soft-button"]} ${styles.main}`}
+                  href={guestHref}
+                >
+                  {t("page.guest.try")}
+                </a>
+              ) : null}
+              <button
+                ref={toggleRef}
+                type="button"
+                className={`${ui["base-button"]} ${ui["text-button"]} ${ui["ghost-button"]} ${ui["ghost-accent"]}`}
+                onClick={() => switchMethod(true)}
+              >
+                {t("account.login.passwordToggle")}
+              </button>
+            </>
+          )}
         </div>
 
         <div
           id="message"
           aria-live="polite"
-          style={{ marginTop: "1rem", color }}
+          className={messageKey ? styles.message : undefined}
+          style={{ color }}
         >
           {messageKey ? (
             t(messageKey)
