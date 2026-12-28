@@ -20,7 +20,9 @@ export default defineConfig({
     // 実行環境のネットワーク変動（net::ERR_NETWORK_CHANGED・chrome-error）による一過性の失敗を吸収する
     retries: 2,
     reporter: "list",
-    timeout: 30_000,
+    // 開発サーバーは、まれに 20〜30 秒ほど応答が遅くなる（約 300 回の表示に 1 回）。その間に当たっても
+    // 落ちない長さにする。本番の配信には使わないサーバーのため、遅さそのものは確かめる対象にしない
+    timeout: 60_000,
     expect: { timeout: 10_000 },
     use: {
         baseURL: "https://localhost:4321",

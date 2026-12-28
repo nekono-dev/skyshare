@@ -75,12 +75,19 @@
     height: var(--visible-height, 100dvh);
     max-height: none;
     margin-top: var(--visible-top, 0);
+    display: flex;
+    flex-direction: column;
     padding-top: env(safe-area-inset-top);
     border-radius: 0;
+    /* iOS では、開きながらキーボードが出ると、動かしている途中の大きさで中身が切れることがある */
+    animation: none;
+    /* キーボードの上や画面の下端に、後ろの一覧が見えないよう、下へ同じ色を伸ばす */
+    box-shadow: 0 60vh 0 60vh var(--color-card-bg);
   }
 
   .sheet .content::before,
   .full .content::before {
+    flex: none;
     content: "";
     display: block;
     width: 40px;

@@ -5,6 +5,9 @@
  * 下の方がキーボードに隠れる。見えている範囲は `visualViewport` で得て、CSS の変数で渡す。
  */
 
+/** キーボードが動き終わるまでに測り直す時刻（ms） */
+const SETTLE_MS = [100, 300, 600, 1000]
+
 /**
  * Input: `element` は大きさを合わせる要素。`--visible-top` と `--visible-height` を受け取る
  *
@@ -20,12 +23,29 @@ export const attachVisibleArea = (element: HTMLElement): (() => void) => {
         element.style.setProperty("--visible-top", `${viewport.offsetTop}px`)
         element.style.setProperty("--visible-height", `${viewport.height}px`)
     }
-    update()
+    // iOS は、キーボードの出入りの途中の大きさで通知を終えることがある。動き終わる頃まで何度か測り直す
+    const timers = new Set<ReturnType<typeof setTimeout>>()
+    const updateUntilSettled = () => {
+        update()
+        for (const ms of SETTLE_MS) {
+            const timer = setTimeout(() => {
+                timers.delete(timer)
+                update()
+            }, ms)
+            timers.add(timer)
+        }
+    }
+    updateUntilSettled()
     viewport.addEventListener("resize", update)
     viewport.addEventListener("scroll", update)
+    element.addEventListener("focusin", updateUntilSettled)
+    element.addEventListener("focusout", updateUntilSettled)
     return () => {
+        timers.forEach(clearTimeout)
         viewport.removeEventListener("resize", update)
         viewport.removeEventListener("scroll", update)
+        element.removeEventListener("focusin", updateUntilSettled)
+        element.removeEventListener("focusout", updateUntilSettled)
         element.style.removeProperty("--visible-top")
         element.style.removeProperty("--visible-height")
     }

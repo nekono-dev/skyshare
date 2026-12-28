@@ -1,0 +1,57 @@
+.counters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.item {
+  --ring-color: var(--color-bluesky);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+.ring {
+  width: 1rem;
+  height: 1rem;
+  transform: rotate(-90deg);
+}
+
+.track,
+.used {
+  fill: none;
+  stroke-width: 2.5;
+}
+
+.track {
+  stroke: var(--color-gray-hover);
+}
+
+.used {
+  stroke: var(--ring-color);
+}
+
+.rest {
+  text-align: right;
+}
+
+.item[data-state="reduced"] {
+  color: var(--color-info-soft-text);
+}
+
+.item[data-state="warn"] {
+  --ring-color: currentColor;
+  color: var(--color-warning-soft-text);
+  font-weight: 600;
+}
+
+.item[data-state="error"] {
+  --ring-color: currentColor;
+  color: var(--color-danger-soft-text);
+  font-weight: 600;
+}

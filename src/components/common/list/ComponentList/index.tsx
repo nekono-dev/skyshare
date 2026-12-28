@@ -74,15 +74,6 @@ export type CursorPageFetchResult<TItem> = {
   error?: string
 }
 
-export type CursorPaginationViewModel = {
-  hasPrevPage: boolean
-  hasNextPage: boolean
-  currentPage: number
-  loading: boolean
-  onPrev: () => void
-  onNext: () => void
-}
-
 export type ComponentListProps<
   TItem,
   TItemProps extends object = DefaultItemProps,

@@ -8,7 +8,9 @@ import { useT } from "@/components/i18n/useTranslation"
 import type { PlainMessageKey } from "@/lib/i18n/translate"
 import React, { useEffect, useRef, useState } from "react"
 import Avatar from "@/components/common/media/Avatar"
-import { type CounterSpec } from "@/components/common/input/CountedTextInput"
+import CharacterCounters, {
+  type CounterSpec,
+} from "@/components/common/input/CharacterCounters"
 import ImagePicker, {
   type ImagePickerHandle,
 } from "@/components/composer/ThreadComposer/ImagePicker"
@@ -22,10 +24,15 @@ import VideoPicker, {
   type VideoUpload,
 } from "@/components/composer/ThreadComposer/ThreadSegmentForm/VideoPicker"
 import ThumbnailAdjustButton from "@/components/composer/ThreadComposer/ThreadSegmentForm/ThumbnailAdjustButton"
-import LanguageSelect from "@/components/composer/ThreadComposer/ThreadSegmentForm/LanguageSelect"
-import PostGateDialog from "@/components/composer/PostGateDialog"
+import LanguageSelect, {
+  postLanguageName,
+} from "@/components/composer/ThreadComposer/ThreadSegmentForm/LanguageSelect"
+import SettingsDialog from "@/components/common/dialog/SettingsDialog"
+import PostGateFields from "@/components/composer/PostGateFields"
 import ThumbnailMaskControl from "@/components/composer/ThreadComposer/ThreadSegmentForm/ThumbnailMaskControl"
-import SelfLabelsSelect from "@/components/composer/ThreadComposer/SelfLabelsSelect"
+import SelfLabelsSelect, {
+  selfLabelNameKey,
+} from "@/components/composer/ThreadComposer/SelfLabelsSelect"
 import SuggestPopover from "@/components/composer/ThreadComposer/ThreadSegmentForm/SuggestPopover"
 import {
   defaultThumbnailMask,
@@ -44,9 +51,9 @@ import {
   type CounterTarget,
 } from "@/lib/share/counterReserve"
 import PostBodyEditor from "@/components/composer/ThreadComposer/ThreadSegmentForm/PostBodyEditor"
-import { useKeyboardRows } from "@/components/composer/ThreadComposer/hooks/useKeyboardRows"
 import { useSuggest } from "@/components/composer/ThreadComposer/hooks/useSuggest"
 import {
+  MAX_POST_GRAPHEMES,
   revokeImageEntry,
   revokeVideoEntry,
   type SegmentState,
@@ -54,6 +61,7 @@ import {
 import { resolveVideoMimeType } from "@/lib/video/probeVideo"
 import styles from "./index.module.css"
 import ui from "@/styles/ui.module.css"
+import globeIcon from "@/images/globe.svg"
 import plusIcon from "@/images/plus.svg"
 
 type Props = {
@@ -68,19 +76,31 @@ type Props = {
   uploadVideo?: VideoUpload
   disabled: boolean
   variant: "dialog" | "page"
-  formRef: React.RefObject<HTMLDivElement | null>
   hashtagSuggestEnabled: boolean
   mentionSuggestEnabled: boolean
   onActivate: () => void
   /** 末尾へセグメントを追加できるか（上限到達時はfalse） */
   canAddSegment: boolean
-  /** 投稿ボタンが押せない理由（動画のアップロード待ち等）。無ければ null */
+  /** 投稿ボタンが押せない理由（動画のアップロード待ち・文字数の超過など）。無ければ null */
   submitBlockedReason: PlainMessageKey | null
   onAddSegment: () => void
   /** スレッドに追加のボタンの左に置く、予約の日時の指定のボタン（編集中のセグメントだけに渡す） */
   runAtPicker?: React.ReactNode
   /** 予約の実行日時が設定されているか。設定中は動画を添付できない */
   scheduled?: boolean
+  /** フォーム全体の操作。編集中のセグメントの中に、決まった場所で出す */
+  formActions: {
+    /** 文字数の左: 書きかけをやめる */
+    cancel: React.ReactNode
+    /** 文字数のすぐ下: やめる前の確認（開いているときだけ） */
+    quitPanel: React.ReactNode
+    /** 投稿の設定の右: 下書きを開く */
+    drafts: React.ReactNode
+    /** 道具の行の上: 投稿後に開く共有先 */
+    shareTarget: React.ReactNode
+    /** 道具の行の右端: 投稿する */
+    submit: React.ReactNode
+  }
   onRemove: () => void
   onChange: (next: SegmentState) => void
   onRequestSubmit: () => void
@@ -95,7 +115,6 @@ type Props = {
   onThumbnailPendingChange?: (pending: boolean) => void
 }
 
-const bskyMaxCount = 300
 const xWarnCount = 140
 const taittsuuWarnCount = 140
 
@@ -151,8 +170,8 @@ const buildTextCounters = (
     key: "bsky",
     label: "Bluesky",
     count: countGraphemes,
-    maxAssumed: bskyMaxCount,
-    errorAt: bskyMaxCount,
+    maxAssumed: MAX_POST_GRAPHEMES,
+    errorAt: MAX_POST_GRAPHEMES,
   })
   return specs
 }
@@ -194,7 +213,6 @@ const Component: React.FC<Props> = ({
   uploadVideo,
   disabled,
   variant,
-  formRef,
   hashtagSuggestEnabled,
   mentionSuggestEnabled,
   onActivate,
@@ -203,6 +221,7 @@ const Component: React.FC<Props> = ({
   onAddSegment,
   runAtPicker,
   scheduled = false,
+  formActions,
   onRemove,
   onChange,
   onRequestSubmit,
@@ -230,7 +249,18 @@ const Component: React.FC<Props> = ({
     },
     t("post.composer.counterLabel.taittsuu"),
   )
-  const [postGateDialogOpen, setPostGateDialogOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  // 今の設定を、ボタンに「誰でも反応可能・日本語」のようにまとめて出す
+  const labelNameKey = selfLabelNameKey(segment.selfLabel)
+  const settingsSummary = [
+    isDefaultPostGateValue(segment.postGate)
+      ? t("post.segment.gateOpen")
+      : t("post.segment.gateRestricted"),
+    labelNameKey && t(labelNameKey),
+    postLanguageName(segment.languageCode),
+  ]
+    .filter(Boolean)
+    .join("・")
   const [isDraggingMedia, setIsDraggingMedia] = useState(false)
   const imagePickerRef = useRef<ImagePickerHandle>(null)
   // 画像か動画を添付しているか（サムネの調整とぼかしの操作を出す条件）
@@ -270,8 +300,6 @@ const Component: React.FC<Props> = ({
   }
   const videoPickerRef = useRef<VideoPickerHandle>(null)
   const imagePreviewContainerRef = useRef<HTMLDivElement>(null)
-  const inputAreaRef = useRef<HTMLDivElement>(null)
-  const toolboxRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<HTMLDivElement>(null)
 
   const update = (partial: Partial<SegmentState>) =>
@@ -324,22 +352,6 @@ const Component: React.FC<Props> = ({
   })
 
   const autoGrowText = variant === "page"
-  const {
-    rows: keyboardRows,
-    keyboardMaxRows,
-    handleTextareaFocus,
-    handleTextareaBlur,
-    isKeyboardPlatform,
-  } = useKeyboardRows({
-    formRef,
-    inputAreaRef,
-    toolboxRef,
-    defaultRows: 12,
-    minRows: pageMinRows,
-    nonKeyboardFixedRows: pageMaxRows,
-    persistToStorage: variant === "dialog",
-    enabled: variant === "dialog",
-  })
 
   const handlePaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
     if (disabled) return
@@ -358,6 +370,13 @@ const Component: React.FC<Props> = ({
     // 動画を添付済みの segment には画像を追加できない（排他）
     if (segment.videoEntry) return
     void imagePickerRef.current?.addFiles(files)
+  }
+
+  /** スレッドからこの投稿を外す */
+  const removeSelf = () => {
+    revokeImageEntry(segment.imageEntry)
+    revokeVideoEntry(segment.videoEntry)
+    onRemove()
   }
 
   const handleTextareaKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -414,7 +433,10 @@ const Component: React.FC<Props> = ({
   )
 
   return (
-    <div className={styles.segment} data-testid={`thread-segment-${index}`}>
+    <div
+      className={`${styles.segment} ${variant === "dialog" && isActive ? styles.fill : ""}`}
+      data-testid={`thread-segment-${index}`}
+    >
       <>
         {/* isActiveで丸ごと出し分けず、両ブロックを常時マウントしたままhidden属性で
             表示/非表示を切り替える。ImagePicker等の重い入力コンポーネントをアンマウント
@@ -438,21 +460,10 @@ const Component: React.FC<Props> = ({
 
           <div className={styles.row}>
             {avatarCol}
-            <div className={styles.body} ref={inputAreaRef}>
+            <div className={styles.body}>
               <PostBodyEditor
-                rows={
-                  keyboardRows ??
-                  (variant === "page"
-                    ? pageMinRows
-                    : isKeyboardPlatform
-                      ? 6
-                      : pageMaxRows)
-                }
-                maxRows={
-                  autoGrowText && variant === "page"
-                    ? Math.max(pageMaxRows, keyboardMaxRows ?? pageMaxRows)
-                    : undefined
-                }
+                rows={variant === "page" ? pageMinRows : pageMaxRows}
+                maxRows={autoGrowText ? pageMaxRows : undefined}
                 autoGrow={autoGrowText}
                 placeholder={
                   index === 0
@@ -461,11 +472,7 @@ const Component: React.FC<Props> = ({
                 }
                 value={segment.text}
                 onChange={text => update({ text })}
-                onFocus={handleTextareaFocus}
-                onBlur={() => {
-                  suggest.handleBlur()
-                  handleTextareaBlur()
-                }}
+                onBlur={suggest.handleBlur}
                 onKeyDown={e => {
                   suggest.handleKeyDown(e)
                   handleTextareaKeyDown(e)
@@ -474,7 +481,6 @@ const Component: React.FC<Props> = ({
                 onCompositionEnd={suggest.handleCompositionEnd}
                 onCaretMove={suggest.handleCaretMove}
                 disabled={disabled}
-                counters={textCounters}
                 wrapperClassName={styles["text-input-wrapper"]}
                 editorRef={editorRef}
               />
@@ -488,50 +494,80 @@ const Component: React.FC<Props> = ({
                 onDismiss={suggest.close}
               />
             </div>
+            {canRemove && (
+              <button
+                type="button"
+                className={styles["remove-text-button"]}
+                aria-label={t("post.segment.removeActive")}
+                disabled={disabled}
+                onClick={removeSelf}
+              >
+                {t("post.segment.remove")}
+              </button>
+            )}
           </div>
 
-          <div
-            className={`${ui["base-component"]} ${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-left"]} ${ui["toolbar-wrap"]}`}
-          >
+          <div className={styles["counter-row"]}>
+            <div>{isActive && formActions.cancel}</div>
+            <CharacterCounters value={segment.text} counters={textCounters} />
+          </div>
+          {isActive && formActions.quitPanel}
+          <div className={styles["settings-row"]}>
             <button
               type="button"
-              className={`${ui["base-button"]} ${ui["text-button"]} ${ui["gray-button"]} ${!isDefaultPostGateValue(segment.postGate) ? styles["gate-button-active"] : ""}`}
+              className={styles["settings-button"]}
               disabled={disabled}
-              aria-label={
-                isDefaultPostGateValue(segment.postGate)
-                  ? t("post.segment.gateOpen")
-                  : t("post.segment.gateRestricted")
-              }
-              onClick={() => setPostGateDialogOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={settingsOpen}
+              onClick={() => setSettingsOpen(true)}
             >
-              {isDefaultPostGateValue(segment.postGate)
-                ? t("post.segment.gateOpen")
-                : t("post.segment.gateRestricted")}
+              <img src={globeIcon.src} width={18} height={18} alt="" />
+              <span className={styles["settings-summary"]}>
+                {settingsSummary}
+              </span>
             </button>
-            <SelfLabelsSelect
-              id={`thread-segment-${index}-self-label`}
-              value={segment.selfLabel}
-              onChange={selfLabel => update({ selfLabel })}
-              disabled={disabled}
-              autoWidth
-            />
+            {isActive && formActions.drafts}
           </div>
+          <SettingsDialog
+            open={settingsOpen}
+            title={t("post.settings.title")}
+            onClose={() => setSettingsOpen(false)}
+          >
+            <PostGateFields
+              value={segment.postGate}
+              accountDid={accountDid}
+              disabled={disabled}
+              onChange={postGate => update({ postGate })}
+            />
+            <div className={styles["settings-pair"]}>
+              <div>
+                <span className={styles["settings-label"]} aria-hidden>
+                  {t("post.settings.label")}
+                </span>
+                <SelfLabelsSelect
+                  id={`thread-segment-${index}-self-label`}
+                  value={segment.selfLabel}
+                  onChange={selfLabel => update({ selfLabel })}
+                  disabled={disabled}
+                />
+              </div>
+              <div>
+                <span className={styles["settings-label"]} aria-hidden>
+                  {t("post.settings.language")}
+                </span>
+                <LanguageSelect
+                  id={`thread-segment-${index}-language`}
+                  value={segment.languageCode}
+                  onChange={languageCode => update({ languageCode })}
+                  disabled={disabled}
+                />
+              </div>
+            </div>
+          </SettingsDialog>
 
-          <PostGateDialog
-            open={postGateDialogOpen}
-            onClose={() => setPostGateDialogOpen(false)}
-            value={segment.postGate}
-            accountDid={accountDid}
-            disabled={disabled}
-            onChange={next => {
-              update({ postGate: next })
-              setPostGateDialogOpen(false)
-            }}
-          />
-
+          {isActive && formActions.shareTarget}
           <div
-            ref={toolboxRef}
-            className={`${ui["base-component"]} ${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-between"]} ${ui["toolbar-wrap"]}`}
+            className={`${styles.tools} ${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-between"]} ${ui["toolbar-wrap"]}`}
           >
             <div
               className={`${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-left"]} ${ui["toolbar-wrap"]} ${ui["toolbar-auto-width"]}`}
@@ -580,11 +616,6 @@ const Component: React.FC<Props> = ({
                   setMaskPending(prev => ({ ...prev, video }))
                 }
               />
-            </div>
-
-            <div
-              className={`${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-right"]} ${ui["toolbar-wrap"]} ${ui["toolbar-auto-width"]}`}
-            >
               {runAtPicker}
               <button
                 type="button"
@@ -605,14 +636,8 @@ const Component: React.FC<Props> = ({
                   alt=""
                 />
               </button>
-              <LanguageSelect
-                id={`thread-segment-${index}-language`}
-                value={segment.languageCode}
-                onChange={languageCode => update({ languageCode })}
-                disabled={disabled}
-                autoWidth
-              />
             </div>
+            {isActive && formActions.submit}
           </div>
           {/* 添付に応じて現れる追加操作は、現れたときに上の行の並びを崩さないよう別の行に置く */}
           {(hasMedia || ogpFetch.detectedUrl) && (
@@ -737,9 +762,7 @@ const Component: React.FC<Props> = ({
                   aria-label={t("post.segment.removeAria")}
                   onClick={e => {
                     e.stopPropagation()
-                    revokeImageEntry(segment.imageEntry)
-                    revokeVideoEntry(segment.videoEntry)
-                    onRemove()
+                    removeSelf()
                   }}
                 >
                   {t("post.segment.remove")}

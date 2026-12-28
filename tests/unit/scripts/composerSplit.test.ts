@@ -31,8 +31,7 @@ const NON_INDEX_FILES = [
     "hooks/useScheduleEdit.ts",
     "hooks/useThreadSubmit.ts",
     "hooks/useSuggest.ts",
-    "hooks/useKeyboardRows.ts",
-    "ComposerOptions/index.tsx",
+    "QuitPanel/index.tsx",
     "ComposerDialogs/index.tsx",
 ] as const
 

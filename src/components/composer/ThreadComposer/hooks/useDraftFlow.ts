@@ -43,6 +43,9 @@ import {
     type SegmentState,
 } from "../rules/segments"
 
+/** 下書きを 1 回に取得する件数 */
+const DRAFT_PAGE_SIZE = 20
+
 // 読み込んだ下書きの元の内容。保存のときに更新するか、新規に作るかを決める
 export type LoadedDraft = {
     id: string
@@ -95,6 +98,7 @@ export const useDraftFlow = ({
     const [draftItems, setDraftItems] = useState<
         ReturnType<typeof normalizeDraftList>
     >([])
+    const [draftCursor, setDraftCursor] = useState<string | undefined>()
     const [draftListLoading, setDraftListLoading] = useState(false)
     const [draftListError, setDraftListError] =
         useState<PlainMessageKey | null>(null)
@@ -137,39 +141,45 @@ export const useDraftFlow = ({
         setRestoredFailedId(null)
     }
 
-    /**
-     * 下書き一覧を取得して選択ダイアログを開く。
-     *
-     * Input:
-     * - なし
-     *
-     * Output:
-     * - なし（state 更新のみ）
-     */
-    const openDraftPicker = async () => {
-        setDraftTab("drafts")
-        setDraftModalOpen(true)
+    /** 下書きを 1 回分取得する。`cursor` があれば続きを末尾に足し、無ければ置き換える */
+    const loadDrafts = async (cursor?: string) => {
         setDraftListLoading(true)
         setDraftListError(null)
+        if (!cursor) {
+            setDraftItems([])
+            setDraftCursor(undefined)
+        }
 
         try {
             const res = await (guestMode
                 ? getGuestDrafts()
-                : getDrafts({ limit: 100 }))
+                : getDrafts({ limit: DRAFT_PAGE_SIZE, cursor }))
             if (res.status !== 200) {
-                setDraftItems([])
                 setDraftListError("post.composer.draftListLoadFailed")
                 return
             }
 
-            setDraftItems(normalizeDraftList(res.data.drafts))
+            const items = normalizeDraftList(res.data.drafts)
+            setDraftItems(prev => (cursor ? [...prev, ...items] : items))
+            setDraftCursor("cursor" in res.data ? res.data.cursor : undefined)
         } catch (error) {
             console.error("ThreadComposer: failed to load drafts", error)
-            setDraftItems([])
             setDraftListError("post.composer.draftListLoadFailed")
         } finally {
             setDraftListLoading(false)
         }
+    }
+
+    /** 下書きの画面を開き、先頭から取得する */
+    const openDraftPicker = async () => {
+        setDraftTab("drafts")
+        setDraftModalOpen(true)
+        await loadDrafts()
+    }
+
+    /** 続きの下書きを取得する。取得中と、続きが無いときは何もしない */
+    const loadMoreDrafts = () => {
+        if (draftCursor && !draftListLoading) void loadDrafts(draftCursor)
     }
 
     /**
@@ -402,7 +412,8 @@ export const useDraftFlow = ({
         draftItems,
         setDraftItems,
         draftListLoading,
-        setDraftListLoading,
+        hasMoreDrafts: draftCursor !== undefined,
+        loadMoreDrafts,
         draftListError,
         setDraftListError,
         loadedDraft,

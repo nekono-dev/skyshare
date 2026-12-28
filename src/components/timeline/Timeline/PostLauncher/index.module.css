@@ -32,6 +32,19 @@
   visibility: hidden;
 }
 
+/* スマホでは、中の投稿フォームを画面いっぱいに伸ばす。.body の中の 2 つは、フォームの置き場所と入れ物
+   （MovableSlot） */
+@media (max-width: 639px) {
+  .dialog,
+  .body,
+  .body > div,
+  .body > div > div {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+  }
+}
+
 .header {
   display: flex;
   align-items: center;

@@ -7,9 +7,8 @@ import { useT } from "@/components/i18n/useTranslation"
 import type { PlainMessageKey } from "@/lib/i18n/translate"
 import React, { useEffect, useMemo, useRef, useState } from "react"
 import { updateEntry } from "@/client/openapi/client"
-import CountedTextInput, {
-  type CounterSpec,
-} from "@/components/common/input/CountedTextInput"
+import type { CounterSpec } from "@/components/common/input/CharacterCounters"
+import CountedTextInput from "@/components/common/input/CountedTextInput"
 import Loading from "@/components/common/Loading"
 import Overlay from "@/components/common/dialog/Overlay"
 import { countUtf8Bytes } from "@/util/utf8Bytes"

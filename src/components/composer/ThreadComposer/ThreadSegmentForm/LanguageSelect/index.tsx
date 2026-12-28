@@ -254,6 +254,10 @@ const toDropdownOption = (language: LanguageOption): DropdownOption => {
 const LANGUAGE_DROPDOWN_OPTIONS: DropdownOption[] =
   UNIQUE_BLUESKY_POST_LANGUAGES.map(toDropdownOption)
 
+/** 言語コードの表示名。一覧になければコードのまま返す */
+export const postLanguageName = (code: string): string =>
+  BLUESKY_POST_LANGUAGES.find(language => language.code === code)?.label ?? code
+
 type Props = {
   value: string
   onChange: (code: string) => void
@@ -261,8 +265,6 @@ type Props = {
   className?: string
   id?: string
   ariaLabel?: string
-  /** true の場合、選択中の言語名に合わせて横幅を可変にする（既定は固定幅） */
-  autoWidth?: boolean
 }
 
 /**
@@ -273,7 +275,6 @@ type Props = {
  * - `onChange`: 選択変更時に呼ぶコールバック
  * - `disabled`: 入力可否
  * - `className`/`id`/`ariaLabel`: 表示・属性制御
- * - `autoWidth`: 選択内容に応じて横幅を可変にするか
  *
  * Output:
  * - 言語候補を持つ `Dropdown`（絞り込み入力欄つき）
@@ -289,11 +290,9 @@ export const Component: React.FC<Props> = ({
   className,
   id = "post-language",
   ariaLabel,
-  autoWidth = false,
 }) => {
   const { t } = useT()
   // Intl を使わない: ラベルはすでに自称（autonym）になっているのでそのまま表示する
-  const widthClassName = autoWidth ? styles["select-auto"] : styles.select
   return (
     <Dropdown
       id={id}
@@ -302,9 +301,8 @@ export const Component: React.FC<Props> = ({
       onChange={onChange}
       disabled={disabled}
       searchable
-      autoWidth={autoWidth}
       ariaLabel={ariaLabel ?? t("common.postLanguage")}
-      className={className ? `${widthClassName} ${className}` : widthClassName}
+      className={className}
     />
   )
 }

@@ -8,12 +8,12 @@ const fakeElement = () => {
     const values = new Map<string, string>()
     return {
         values,
-        element: {
+        element: Object.assign(new EventTarget(), {
             style: {
                 setProperty: (k: string, v: string) => values.set(k, v),
                 removeProperty: (k: string) => values.delete(k),
             },
-        } as unknown as HTMLElement,
+        }) as unknown as HTMLElement,
     }
 }
 
@@ -48,6 +48,28 @@ describe("attachVisibleArea", () => {
         Object.assign(viewport, { height: 300, scale: 1 })
         viewport.dispatchEvent(new Event("resize"))
         expect(values.size).toBe(0)
+    })
+
+    it("通知が来なくても、入力欄に入った後に何度か測り直す", () => {
+        vi.useFakeTimers()
+        const viewport = Object.assign(new EventTarget(), {
+            offsetTop: 0,
+            height: 844,
+            scale: 1,
+        })
+        vi.stubGlobal("window", { visualViewport: viewport })
+        const { values, element } = fakeElement()
+        const detach = attachVisibleArea(element)
+        element.dispatchEvent(new Event("focusin"))
+        Object.assign(viewport, { height: 364 })
+        vi.advanceTimersByTime(300)
+        expect(values.get("--visible-height")).toBe("364px")
+
+        detach()
+        Object.assign(viewport, { height: 700 })
+        vi.advanceTimersByTime(2000)
+        expect(values.size).toBe(0)
+        vi.useRealTimers()
     })
 
     it("visualViewport がなければ何もしない", () => {

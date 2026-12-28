@@ -3,7 +3,7 @@
  *
  * - 差分だけを DOM に反映し、ブラウザのネイティブ編集と Undo/Redo を保つ。
  * - IME 変換中は DOM 同期を止め、カーソル移動や変換中断を防ぐ。
- * - 汎用の `CountedTextInput` に影響させず、同じ制御契約とカウンター処理を保つ。
+ * - 汎用の `CountedTextInput` に影響させず、同じ制御の決まりを保つ。
  */
 import React, { useLayoutEffect, useRef } from "react"
 import {
@@ -11,7 +11,6 @@ import {
   computeAutoGrowBounds,
   resolveLineHeightPx,
 } from "@/components/common/input/CountedTextInput/autoGrowHeight"
-import type { CounterSpec } from "@/components/common/input/CountedTextInput"
 import {
   extractPlainText,
   getPlainTextSelection,
@@ -43,54 +42,8 @@ type Props = {
   onCompositionEnd?: () => void
   /** クリック・キー操作でのカーソル移動と、変換中の入力の通知（候補を出すかの判定に使う） */
   onCaretMove?: () => void
-  counters?: CounterSpec[]
   wrapperClassName?: string
   editorRef: React.RefObject<HTMLDivElement | null>
-}
-
-type CounterState = "normal" | "warn" | "error"
-const STATE_RANK: Record<CounterState, number> = {
-  normal: 0,
-  warn: 1,
-  error: 2,
-}
-
-const resolveCounterState = (
-  count: number,
-  spec: CounterSpec,
-): CounterState => {
-  if (spec.errorAt !== undefined && count > spec.errorAt) return "error"
-  if (spec.warnAt !== undefined && count > spec.warnAt) return "warn"
-  return "normal"
-}
-
-const resolveAggregateState = (
-  value: string,
-  counters: CounterSpec[],
-): CounterState =>
-  counters.reduce<CounterState>((worst, spec) => {
-    const state = resolveCounterState(spec.count(value), spec)
-    return STATE_RANK[state] > STATE_RANK[worst] ? state : worst
-  }, "normal")
-
-const isFullWidthChar = (char: string): boolean => {
-  const code = char.codePointAt(0) ?? 0
-  return (
-    (code >= 0x1100 && code <= 0x115f) ||
-    (code >= 0x2e80 && code <= 0xa4cf) ||
-    (code >= 0xac00 && code <= 0xd7a3) ||
-    (code >= 0xf900 && code <= 0xfaff) ||
-    (code >= 0xff00 && code <= 0xff60) ||
-    (code >= 0xffe0 && code <= 0xffe6)
-  )
-}
-
-const estimateDisplayWidthCh = (text: string): number =>
-  Array.from(text).reduce((sum, c) => sum + (isFullWidthChar(c) ? 2 : 1), 0)
-
-const computeCounterCellWidthCh = (spec: CounterSpec): number => {
-  const maxDigits = String(spec.maxAssumed).length
-  return maxDigits * 2 + 2 + estimateDisplayWidthCh(spec.label)
 }
 
 /**
@@ -136,7 +89,6 @@ const Component: React.FC<Props> = ({
   onCompositionStart,
   onCompositionEnd,
   onCaretMove,
-  counters = [],
   wrapperClassName,
   editorRef,
 }) => {
@@ -334,16 +286,6 @@ const Component: React.FC<Props> = ({
     onKeyDown?.(e)
   }
 
-  const aggregateState = resolveAggregateState(value, counters)
-  const aggregateClass =
-    aggregateState === "error"
-      ? styles["counters-error"]
-      : aggregateState === "warn"
-        ? styles["counters-warn"]
-        : counters.some(spec => spec.reduced)
-          ? styles["counters-reduced"]
-          : ""
-
   const wrapperClass = [ui["base-input-box"], styles.wrapper, wrapperClassName]
     .filter(Boolean)
     .join(" ")
@@ -373,23 +315,6 @@ const Component: React.FC<Props> = ({
         onClick={handleClick}
         onKeyUp={handleKeyUp}
       />
-      {counters.length > 0 && (
-        <div
-          className={[styles.counters, aggregateClass]
-            .filter(Boolean)
-            .join(" ")}
-        >
-          {counters.map(spec => (
-            <span
-              key={spec.key}
-              className={styles["counter-item"]}
-              style={{ width: `${computeCounterCellWidthCh(spec)}ch` }}
-            >
-              {spec.count(value)}/{spec.maxAssumed}:{spec.label}
-            </span>
-          ))}
-        </div>
-      )}
     </div>
   )
 }

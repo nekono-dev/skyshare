@@ -93,7 +93,9 @@ export const post = {
     "post.shareDialog.mastodon": "Mastodonに投稿",
     "post.shareDialog.misskey": "Misskeyに投稿",
 
-    "post.gate.title": "返信・引用の設定",
+    "post.gate.audience": "返信できる人",
+    "post.gate.or": "返信できる人をしぼる",
+    "post.gate.orWithLimit": "または、返信できる人をしぼる（最大{max}件）",
     "post.gate.mentioned": "メンションされた人",
     "post.gate.follower": "フォロワー",
     "post.gate.following": "フォロー中の人",
@@ -103,7 +105,6 @@ export const post = {
     "post.gate.listsLoading": "リストを読み込み中...",
     "post.gate.listsLoadFailed": "リスト一覧の取得に失敗しました。",
     "post.gate.listsEmpty": "リストがありません。",
-    "post.gate.limit": "最大{max}件まで選択できます。",
     "post.gate.allowQuote": "引用を許可する",
 
     "post.segment.dropMedia": "画像・動画をドロップして添付",
@@ -114,6 +115,7 @@ export const post = {
     "post.segment.addToThread": "スレッドに追加",
     "post.segment.emptyText": "（本文未入力）",
     "post.segment.removeAria": "このセグメントを削除",
+    "post.segment.removeActive": "この投稿を削除",
     "post.segment.remove": "削除",
 
     "post.composer.draftListLoadFailed": "下書き一覧の取得に失敗しました。",
@@ -132,13 +134,12 @@ export const post = {
         "お試しの投稿です。Blueskyには投稿されません",
     "post.composer.submitAll": "すべて投稿",
     "post.composer.submit": "投稿",
-    "post.composer.manualImageAttach":
-        "画像を自分で添付する（URLを発行しない）",
-    "post.composer.linkCardPriority": "Skyshareのリンクカードを優先表示",
     "post.composer.counterLabel.taittsuu": "ﾀｲｯﾂｰ",
-    "post.composer.truncateIntentText": "長文を省略して共有",
-    "post.composer.moreOptions": "詳細オプション",
+    "post.settings.title": "投稿の設定",
+    "post.settings.label": "ラベル",
+    "post.settings.language": "言語",
 
+    "post.submit.overlong": "300文字を超えているため、投稿できません",
     "post.submit.postFailed": "Blueskyへの投稿に失敗しました。",
     "post.submit.entryCreateFailed":
         "Blueskyへの投稿は成功しましたが、SkyShareレコード作成に失敗しました。",
