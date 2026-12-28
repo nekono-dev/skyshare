@@ -61,9 +61,9 @@
 | [x] | **16. 投稿カードと「…」のメニュー**  | 削除と Bluesky で開くがメニューに入る。Entry がない投稿では「Skyshare Entryを作成」が出る                                  | `PostCard`・`PostCardEntryActions`       | 2            |
 | [x] | **17. 共有をその場で開く**           | 共有の行が、共有メニュー・X・タイッツー・Mastodon・Misskey に入れ替わる。WebShare が使えない端末では共有メニューを出さない | `PostCard`・`IntentShareDialog`          | 16           |
 | [ ] | **18. 「投稿時に選択」を一覧で開く** | 投稿後、新しい投稿で共有先が開く。**一覧にまだ載っていない・一覧を隠している・検索中のときは、今のダイアログを出す**       | `Timeline`・`useThreadSubmit`            | 6・17        |
-| [ ] | **19. 削除の確認をその場で行う**     | 範囲の選択と最終確認の 2 段階を保つ。削除できない理由も同じ場所に出す                                                      | `EntryDeleteConfirmDialog`               | 3・16        |
+| [x] | **19. 削除の確認をその場で行う**     | 範囲の選択と最終確認の 2 段階を保つ。削除できない理由も同じ場所に出す                                                      | `EntryDeleteConfirmDialog`               | 3・16        |
 | [ ] | **20. 検索**                         | 見出しの行が検索欄に変わる。検索の動きと条件は今と同じ                                                                     | `PostSearch`                             | 3            |
-| [ ] | **21. Entry 一覧**                   | 編集と削除が行の中で終わる                                                                                                 | `EntryCard`・`EntryEditForm`             | 3・19        |
+| [x] | **21. Entry 一覧**                   | 編集と削除が行の中で終わる                                                                                                 | `EntryCard`・`EntryEditForm`             | 3・19        |
 | [x] | **22. 設定**                         | 表示テーマを切り替えボタンにする。項目と保存先は今と同じ                                                                   | `Settings`・`SettingList`                | 3・8         |
 | [x] | **23. アカウント**                   | 行で切り替わる。ログアウトの前に、その場で確認する                                                                         | `AccountSwitchPanel`                     | 3            |
 | [ ] | **24. ログイン**                     | 「画面を試す」が上に出る。パスワードマネージャーの自動入力が今と同じく働く                                                 | `login.astro`・`LoginForm`・`GuestIntro` | 2            |
