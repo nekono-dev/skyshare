@@ -12,6 +12,7 @@ import { buildEntryText } from "@/lib/entry/entryText"
 import { warmOgpCache } from "@/lib/entry/warmOgpCache"
 import { waitForImageLoad } from "@/util/waitForImageLoad"
 import type { SegmentState } from "./segments"
+import { findCardSegmentIndex } from "./segments"
 
 export type SubmitThreadParams = {
     segments: SegmentState[]
@@ -202,11 +203,9 @@ export const buildThreadRequestBody = async (
 
     // entry作成候補（画像投稿かつmanualImageAttachが無効）のうち、先頭のsegmentのみを
     // visual元として自動選択する（複数候補があっても、entryはリクエスト全体で最大1件）。
-    const entryCandidateIndex = segments.findIndex(
-        segment =>
-            (!!segment.imageEntry || !!segment.videoEntry) &&
-            !manualImageAttach,
-    )
+    const entryCandidateIndex = manualImageAttach
+        ? -1
+        : findCardSegmentIndex(segments)
     const wantsSkyshareEntry = entryCandidateIndex !== -1
 
     const posts = await Promise.all(segments.map(buildPostItem))

@@ -1,6 +1,7 @@
 /**
  * 添付した画像を、共有したときのリンクカードの形で並べる。
  *
+ * - スレッドでカードにならない投稿（`plainNote` を渡したとき）では、カードの見た目にせず、普通に並べる。
  * - 先頭の 4 枚がカードに入る。5 枚目からは、カードに入らない画像として別に並べる。
  * - 画像を押すと選んだことを伝える。選んだ画像の操作（`panel`）は呼び出し側が渡す。
  */
@@ -8,6 +9,7 @@ import type { ReactNode } from "react"
 import LinkCard from "@/components/common/media/LinkCard"
 import CardGrid from "@/components/common/media/LinkCard/CardGrid"
 import MediaCardLayout from "@/components/composer/ThreadComposer/MediaCardLayout"
+import MediaGrid from "@/components/composer/ThreadComposer/MediaGrid"
 import MediaSlot from "@/components/composer/ThreadComposer/MediaSlot"
 import { useT } from "@/components/i18n/useTranslation"
 import {
@@ -20,8 +22,10 @@ import styles from "./index.module.css"
 export type ImageCardItem = {
   key: string
   hasAlt: boolean
-  /** 枠の中に敷く絵 */
+  /** 枠の中に敷く絵（カードでの見え方） */
   picture: ReactNode
+  /** 切り抜きも加工もしない絵の場所 */
+  src: string
 }
 
 type Props = {
@@ -30,6 +34,8 @@ type Props = {
   onSelect: (index: number | null) => void
   /** 真のとき、カードを作らないことを示し、調整を出さない */
   cardDisabled: boolean
+  /** この投稿の画像がカードにならないときの説明。カードになる投稿では null */
+  plainNote: string | null
   onAdjust: () => void
   onAdd: () => void
   disabled: boolean
@@ -42,6 +48,7 @@ const ImageCard = ({
   selected,
   onSelect,
   cardDisabled,
+  plainNote,
   onAdjust,
   onAdd,
   disabled,
@@ -52,7 +59,7 @@ const ImageCard = ({
   const outside = items.slice(VISUAL_IMAGE_COUNT)
 
   const slot = (item: ImageCardItem, index: number) => {
-    const isOutside = index >= VISUAL_IMAGE_COUNT
+    const isOutside = plainNote === null && index >= VISUAL_IMAGE_COUNT
     return (
       <MediaSlot
         key={item.key}
@@ -65,11 +72,19 @@ const ImageCard = ({
         disabled={disabled}
         number={isOutside ? index + 1 : undefined}
         small={isOutside}
-        style={isOutside ? undefined : { gridArea: `slot${index}` }}
+        style={
+          isOutside || plainNote !== null
+            ? undefined
+            : { gridArea: `slot${index}` }
+        }
         testId="image-thumb"
         onClick={() => onSelect(selected === index ? null : index)}
       >
-        {item.picture}
+        {plainNote === null ? (
+          item.picture
+        ) : (
+          <img src={item.src} className={styles.plain} alt="" />
+        )}
       </MediaSlot>
     )
   }
@@ -97,44 +112,54 @@ const ImageCard = ({
           </button>
         )
       }
-      note={t(selected === null ? "image.card.hintCount" : "image.card.count", {
+      note={t("image.card.count", {
         count: items.length,
         max: MAX_POST_IMAGES,
       })}
     >
-      <LinkCard
-        testId="image-card"
-        title={t(
-          cardDisabled ? "image.card.disabledTitle" : "image.card.title",
-        )}
-        note={note}
-        action={
-          cardDisabled ? undefined : (
-            <button
-              type="button"
-              className={`${ui["base-button"]} ${ui["text-button"]} ${ui["gray-button"]} ${ui["compact-button"]}`}
-              aria-label={t("image.card.adjustAria")}
-              disabled={disabled}
-              onClick={onAdjust}
-            >
-              {t("image.card.adjust")}
-            </button>
-          )
-        }
-      >
-        <CardGrid count={inCard.length}>
-          {inCard.map((item, index) => slot(item, index))}
-        </CardGrid>
-      </LinkCard>
-      {outside.length > 0 && (
-        <div className={styles.outside}>
-          <p className={styles.caption}>{t("image.card.outside")}</p>
-          <div className={styles["outside-list"]}>
-            {outside.map((item, offset) =>
-              slot(item, VISUAL_IMAGE_COUNT + offset),
+      {plainNote !== null ? (
+        <MediaGrid count={items.length} note={plainNote} testId="image-plain">
+          {items.map(slot)}
+        </MediaGrid>
+      ) : (
+        <>
+          <LinkCard
+            testId="image-card"
+            title={t(
+              cardDisabled ? "image.card.disabledTitle" : "image.card.title",
             )}
-          </div>
-        </div>
+            note={note}
+            onCaptionClick={() => onSelect(0)}
+            captionDisabled={disabled}
+            action={
+              cardDisabled ? undefined : (
+                <button
+                  type="button"
+                  className={`${ui["base-button"]} ${ui["text-button"]} ${ui["gray-button"]} ${ui["compact-button"]}`}
+                  aria-label={t("image.card.adjustAria")}
+                  disabled={disabled}
+                  onClick={onAdjust}
+                >
+                  {t("image.card.adjust")}
+                </button>
+              )
+            }
+          >
+            <CardGrid count={inCard.length}>
+              {inCard.map((item, index) => slot(item, index))}
+            </CardGrid>
+          </LinkCard>
+          {outside.length > 0 && (
+            <div className={styles.outside}>
+              <p className={styles.caption}>{t("image.card.outside")}</p>
+              <div className={styles["outside-list"]}>
+                {outside.map((item, offset) =>
+                  slot(item, VISUAL_IMAGE_COUNT + offset),
+                )}
+              </div>
+            </div>
+          )}
+        </>
       )}
     </MediaCardLayout>
   )

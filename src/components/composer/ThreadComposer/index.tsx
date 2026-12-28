@@ -46,6 +46,7 @@ import { estimateSkyshareEntryUrl } from "@/lib/entry/estimateEntryUrl"
 import { resolveCounterTargets } from "@/lib/share/counterReserve"
 import ThreadSegmentForm from "./ThreadSegmentForm"
 import {
+  findCardSegmentIndex,
   addSegment,
   areAllSegmentsPostable,
   hasOverlongPost,
@@ -517,6 +518,8 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
       ),
     }
 
+    const cardIndex = findCardSegmentIndex(segments)
+
     return (
       <>
         <ComposerDialogs
@@ -645,6 +648,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
                 }
                 scheduled={scheduledRunAt !== null}
                 linkCardDisabled={shareToggles.manualImageAttach}
+                cardIndex={cardIndex}
                 formActions={formActions}
                 counterTargets={counterTargets}
                 estimatedEntryUrl={estimatedEntryUrl}

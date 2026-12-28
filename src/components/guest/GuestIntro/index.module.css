@@ -52,6 +52,50 @@
 @media (min-width: 848px) {
   .steps {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    column-gap: var(--space-5);
+    gap: var(--space-4);
+    border-bottom: none;
+  }
+
+  .step {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    padding: 1.5rem;
+    border-top: none;
+    border-radius: var(--radius-lg);
+    background: var(--color-field-bg);
+  }
+
+  .figure {
+    justify-content: flex-start;
+    height: 5.5rem;
+  }
+
+  .figure > img:only-child:not(.card-image) {
+    width: 5.25rem;
+    height: 5.25rem;
+  }
+
+  .card-image {
+    width: auto;
+    height: 100%;
+  }
+
+  .services {
+    align-content: center;
+    justify-content: start;
+    gap: var(--space-3) var(--space-4);
+  }
+
+  .services > img {
+    width: 2.125rem;
+    height: 2.125rem;
+  }
+
+  .title {
+    font-size: 1.1875rem;
+  }
+
+  .body {
+    font-size: 0.9375rem;
   }
 }

@@ -52,7 +52,7 @@ const OgpPreview = ({ ogpFetch, onRemove, disabled }: Props) => {
               disabled={disabled}
               onClick={onRemove}
             >
-              {t("image.panel.remove")}
+              {t("image.ogp.removeShort")}
             </button>
           }
         >

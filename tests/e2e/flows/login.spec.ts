@@ -31,6 +31,21 @@ test.describe("login flow", () => {
         expect(response?.status()).toBe(404)
     })
 
+    for (const width of [390, 1440])
+        test(`keeps the pressed toggle in place when it opens (${width}px)`, async ({
+            page,
+        }) => {
+            await page.setViewportSize({ width, height: 900 })
+            await page.goto("/login/")
+            const toggle = page.getByRole("button", {
+                name: "従来形式でのログイン",
+            })
+            const before = (await toggle.boundingBox())!.y
+            await toggle.click()
+            await expect(page.locator("#username")).toBeVisible()
+            expect((await toggle.boundingBox())!.y).toBe(before)
+        })
+
     test("logs in with an app password through the login form", async ({
         page,
         context,

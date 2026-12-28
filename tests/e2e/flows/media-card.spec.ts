@@ -60,7 +60,7 @@ test("動画を押すと操作が開き、説明文は選び直しても残る�
     await expect(picture).not.toHaveAttribute("src", before!)
     await expect(described).toBeVisible()
 
-    await panel(page).getByRole("button", { name: "外す" }).click()
+    await panel(page).getByRole("button", { name: "削除" }).click()
     await expect(card(page)).toHaveCount(0)
     await attachVideo(page)
     await expect(panel(page)).toHaveCount(0)

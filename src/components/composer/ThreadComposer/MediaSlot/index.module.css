@@ -53,6 +53,24 @@
   left: var(--space-1);
 }
 
+.edit {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: rgb(255 255 255 / 94%);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 25%);
+  /* 白い面の上に置くため、暗い表示でも明るい表示の青を使う */
+  color: #0068c9;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  line-height: 1.6;
+}
+
 .small {
   width: 5.5rem;
   aspect-ratio: 6 / 5;
@@ -62,4 +80,10 @@
 .small .alt {
   left: var(--space-1);
   bottom: var(--space-1);
+}
+
+.small .edit {
+  top: var(--space-1);
+  right: var(--space-1);
+  padding: var(--space-1);
 }

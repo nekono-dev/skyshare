@@ -22,6 +22,7 @@ import type { VideoEntry } from "@/components/composer/ThreadComposer/rules/segm
 import CardGrid from "@/components/common/media/LinkCard/CardGrid"
 import LinkCard from "@/components/common/media/LinkCard"
 import MediaCardLayout from "@/components/composer/ThreadComposer/MediaCardLayout"
+import MediaGrid from "@/components/composer/ThreadComposer/MediaGrid"
 import MediaPanel from "@/components/composer/ThreadComposer/MediaPanel"
 import MediaSlot from "@/components/composer/ThreadComposer/MediaSlot"
 import ImageCropDialog from "@/components/composer/ThreadComposer/ImageCropDialog"
@@ -80,6 +81,8 @@ type Props = {
   onChange: (entry: VideoEntry | null) => void
   /** 真のとき、リンクカードを作らないことを示す（「画像を自分で添付する」がオンのとき） */
   cardDisabled?: boolean
+  /** この投稿の動画がカードにならないときの説明。カードになる投稿では null */
+  plainNote?: string | null
   /** 画像/OGP添付済み、または投稿処理中 */
   disabled?: boolean
   /** プレビューを描画するポータル先（フォーム全幅を使えるコンテナ） */
@@ -113,6 +116,7 @@ export const Component = forwardRef<VideoPickerHandle, Props>(
       upload: uploadFile = uploadToVideoService,
       onChange,
       cardDisabled = false,
+      plainNote = null,
       disabled = false,
       previewContainerRef,
       mask,
@@ -373,6 +377,34 @@ export const Component = forwardRef<VideoPickerHandle, Props>(
     // 動画は1本だけ。添付済みの間は追加ボタンを無効にする（差し替えは取り外すか選び直す）。
     const upload = value?.upload
     const hasAlt = !!value?.alt.trim()
+    const progress = upload?.state === "uploading" && (
+      <progress
+        className={styles.progress}
+        aria-label={t("video.picker.progressAria")}
+        max={100}
+        value={upload.progress.percent}
+      />
+    )
+    const slot = value && (
+      <MediaSlot
+        ariaLabel={t(hasAlt ? "video.card.selectWithAlt" : "video.card.select")}
+        selected={isSelected}
+        hasAlt={hasAlt}
+        disabled={disabled}
+        style={plainNote === null ? { gridArea: "slot0" } : undefined}
+        onClick={() => setIsSelected(prev => !prev)}
+      >
+        <img
+          className={styles.poster}
+          src={
+            plainNote === null ? value.thumbnailPreview : value.posterPreview
+          }
+          alt=""
+        />
+        {plainNote !== null && <span className={styles.play} aria-hidden />}
+        {plainNote !== null && progress}
+      </MediaSlot>
+    )
     const preview = value && (
       <MediaCardLayout
         panel={
@@ -418,53 +450,39 @@ export const Component = forwardRef<VideoPickerHandle, Props>(
           ) : null
         }
       >
-        <LinkCard
-          testId="video-preview"
-          title={t(
-            cardDisabled ? "image.card.disabledTitle" : "image.card.title",
-          )}
-          note={t(cardDisabled ? "video.card.disabledNote" : "video.card.note")}
-          action={
-            !cardDisabled && (
-              <button
-                type="button"
-                className={`${ui["base-button"]} ${ui["text-button"]} ${ui["gray-button"]} ${ui["compact-button"]}`}
-                aria-label={t("image.card.adjustAria")}
-                disabled={disabled}
-                onClick={() => setCropDialogOpen(true)}
-              >
-                {t("image.card.adjust")}
-              </button>
-            )
-          }
-        >
-          <CardGrid count={1}>
-            <MediaSlot
-              ariaLabel={t(
-                hasAlt ? "video.card.selectWithAlt" : "video.card.select",
-              )}
-              selected={isSelected}
-              hasAlt={hasAlt}
-              disabled={disabled}
-              style={{ gridArea: "slot0" }}
-              onClick={() => setIsSelected(prev => !prev)}
-            >
-              <img
-                className={styles.poster}
-                src={value.thumbnailPreview}
-                alt=""
-              />
-            </MediaSlot>
-          </CardGrid>
-          {upload?.state === "uploading" && (
-            <progress
-              className={styles.progress}
-              aria-label={t("video.picker.progressAria")}
-              max={100}
-              value={upload.progress.percent}
-            />
-          )}
-        </LinkCard>
+        {plainNote !== null ? (
+          <MediaGrid count={1} note={plainNote} testId="video-plain">
+            {slot}
+          </MediaGrid>
+        ) : (
+          <LinkCard
+            testId="video-preview"
+            title={t(
+              cardDisabled ? "image.card.disabledTitle" : "image.card.title",
+            )}
+            note={t(
+              cardDisabled ? "video.card.disabledNote" : "video.card.note",
+            )}
+            onCaptionClick={() => setIsSelected(true)}
+            captionDisabled={disabled}
+            action={
+              !cardDisabled && (
+                <button
+                  type="button"
+                  className={`${ui["base-button"]} ${ui["text-button"]} ${ui["gray-button"]} ${ui["compact-button"]}`}
+                  aria-label={t("image.card.adjustAria")}
+                  disabled={disabled}
+                  onClick={() => setCropDialogOpen(true)}
+                >
+                  {t("image.card.adjust")}
+                </button>
+              )
+            }
+          >
+            <CardGrid count={1}>{slot}</CardGrid>
+            {progress}
+          </LinkCard>
+        )}
         {upload?.state === "error" && (
           <p className={styles["status-error"]} role="alert">
             {t(upload.messageKey)}

@@ -71,6 +71,8 @@ type Props = {
   onMaskChange: (mask: ThumbnailMask) => void
   /** 真のとき、リンクカードを作らないことを示す（「画像を自分で添付する」がオンのとき） */
   cardDisabled?: boolean
+  /** この投稿の画像がカードにならないときの説明。カードになる投稿では null */
+  plainNote?: string | null
   /** 「画像を追加」が押されたとき。ファイルを選ぶ画面を開く */
   onRequestAdd: () => void
   /** 加工後のサムネを作り直している間 true。送信前に待たせるために親へ伝える */
@@ -109,6 +111,7 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
       mask,
       onMaskChange,
       cardDisabled = false,
+      plainNote = null,
       onRequestAdd,
       onMaskPendingChange,
     },
@@ -714,11 +717,13 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
               items={slots.map((slot, index) => ({
                 key: slot.objectUrl,
                 hasAlt: slot.alt.trim() !== "",
+                src: slot.objectUrl,
                 picture: renderPicture(slot, index),
               }))}
               selected={selected}
               onSelect={setSelectedIndex}
               cardDisabled={cardDisabled}
+              plainNote={plainNote}
               onAdjust={handleOpenCrop}
               onAdd={onRequestAdd}
               disabled={disabled}
@@ -726,11 +731,15 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
                 selected === null ? null : (
                   <MediaPanel
                     title={t("image.panel.title", { index: selected + 1 })}
-                    note={t(
-                      !cardDisabled && selected < VISUAL_IMAGE_COUNT
-                        ? "image.panel.inCard"
-                        : "image.panel.outside",
-                    )}
+                    note={
+                      plainNote !== null
+                        ? undefined
+                        : t(
+                            !cardDisabled && selected < VISUAL_IMAGE_COUNT
+                              ? "image.panel.inCard"
+                              : "image.panel.outside",
+                          )
+                    }
                     move={{
                       canPrev: selected > 0,
                       canNext: selected < slots.length - 1,

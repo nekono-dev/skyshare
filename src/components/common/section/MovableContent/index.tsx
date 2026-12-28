@@ -55,6 +55,38 @@ const moveHost = (host: HTMLElement, slot: HTMLElement): void => {
   })
 }
 
+/**
+ * 入れ物が移った後の場所に残す、動かない写しを作る。
+ *
+ * - 重ねた画面の後ろに空白が見えないようにするための絵で、操作・読み上げ・送信の対象にしない。
+ */
+const createStill = (host: HTMLElement): HTMLElement => {
+  const still = host.cloneNode(true) as HTMLElement
+  const originals = host.querySelectorAll("*")
+  still.querySelectorAll("*").forEach((element, index) => {
+    // 本物と取り違えられる手がかり（id・data-*・入力の名前など）を残さない
+    for (const { name } of [...element.attributes]) {
+      // 案内文は CSS が data-placeholder から出すため、残す
+      if (
+        name !== "data-placeholder" &&
+        /^(id|for|form|name|contenteditable|role|aria-|data-)/.test(name)
+      )
+        element.removeAttribute(name)
+    }
+    const original = originals[index]
+    if (
+      element instanceof HTMLCanvasElement &&
+      original instanceof HTMLCanvasElement &&
+      original.width > 0 &&
+      original.height > 0
+    )
+      element.getContext("2d")?.drawImage(original, 0, 0)
+  })
+  still.inert = true
+  still.setAttribute("aria-hidden", "true")
+  return still
+}
+
 type SlotProps = {
   host: HTMLElement | null
   /** 真のとき、入れ物を受け取る（既定は真） */
@@ -67,7 +99,7 @@ type SlotProps = {
 }
 
 /**
- * 入れ物の置き場所。入れ物を渡している間は、後ろの内容が動かないよう元の高さを保つ。
+ * 入れ物の置き場所。入れ物を渡している間は、元の高さを保ち、動かない写しを見せておく。
  */
 export const MovableSlot = ({
   host,
@@ -82,6 +114,9 @@ export const MovableSlot = ({
     slot.style.minHeight = ""
     return () => {
       slot.style.minHeight = `${slot.offsetHeight}px`
+      // 入れ物は、この後に次の置き場所が受け取って出ていく
+      if (slot.isConnected && slot.contains(host))
+        slot.append(createStill(host))
     }
   }, [host, active])
 

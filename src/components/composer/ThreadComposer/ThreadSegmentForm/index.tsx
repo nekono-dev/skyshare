@@ -87,6 +87,8 @@ type Props = {
   runAtPicker?: React.ReactNode
   /** 真なら、画像からリンクカードを作らない（「画像を自分で添付する」がオンのとき） */
   linkCardDisabled: boolean
+  /** リンクカードの元になる投稿の位置。なければ -1 */
+  cardIndex: number
   /** 予約の実行日時が設定されているか。設定中は動画を添付できない */
   scheduled?: boolean
   /** フォーム全体の操作。編集中のセグメントの中に、決まった場所で出す */
@@ -223,6 +225,7 @@ const Component: React.FC<Props> = ({
   runAtPicker,
   scheduled = false,
   linkCardDisabled,
+  cardIndex,
   formActions,
   onRemove,
   onChange,
@@ -266,6 +269,13 @@ const Component: React.FC<Props> = ({
   const [isDraggingMedia, setIsDraggingMedia] = useState(false)
   const imagePickerRef = useRef<ImagePickerHandle>(null)
   // 画像か動画を添付しているか（作り直すサムネがある条件）
+  // カードになる投稿はスレッドで 1 つだけ。ほかの投稿の画像・動画は、カードの見た目にしない
+  const plainNote =
+    cardIndex === -1 || cardIndex === index
+      ? null
+      : linkCardDisabled
+        ? t("image.card.plainNote")
+        : t("image.card.plainNoteWithCard", { index: cardIndex + 1 })
   const hasMedia = !!segment.imageEntry || !!segment.videoEntry
   const isMaskReason = submitBlockedReason === "image.submit.waitMask"
   const [maskPending, setMaskPending] = useState({ image: false, video: false })
@@ -682,6 +692,7 @@ const Component: React.FC<Props> = ({
           <ImagePicker
             ref={imagePickerRef}
             cardDisabled={linkCardDisabled}
+            plainNote={plainNote}
             onRequestAdd={() => mediaInputRef.current?.click()}
             value={segment.imageEntry}
             onChange={entry => {
@@ -703,6 +714,7 @@ const Component: React.FC<Props> = ({
           <VideoPicker
             ref={videoPickerRef}
             cardDisabled={linkCardDisabled}
+            plainNote={plainNote}
             value={segment.videoEntry}
             upload={uploadVideo}
             onChange={entry => update({ videoEntry: entry })}
@@ -769,12 +781,19 @@ const Component: React.FC<Props> = ({
                   aria-hidden
                 />
               )}
-              <span
-                className={`${styles["summary-text"]} ${!segment.text ? styles["summary-placeholder"] : ""}`}
-              >
-                {segment.text
-                  ? summarizeText(segment.text)
-                  : t("post.segment.emptyText")}
+              <span className={styles["summary-main"]}>
+                <span
+                  className={`${styles["summary-text"]} ${!segment.text ? styles["summary-placeholder"] : ""}`}
+                >
+                  {segment.text
+                    ? summarizeText(segment.text)
+                    : t("post.segment.emptyText")}
+                </span>
+                {cardIndex === index && !linkCardDisabled && (
+                  <span className={styles["card-tag"]} data-testid="card-tag">
+                    {t("image.card.source")}
+                  </span>
+                )}
               </span>
               {canRemove && (
                 <button

@@ -9,6 +9,7 @@ import {
     hasOverlongPost,
     canRemoveSegment,
     createEmptySegment,
+    findCardSegmentIndex,
     removeSegment,
     type SegmentState,
 } from "@/components/composer/ThreadComposer/rules/segments"
@@ -80,5 +81,25 @@ describe("hasOverlongPost", () => {
         expect(
             hasOverlongPost([withText("a"), withText("あ".repeat(301))]),
         ).toBe(true)
+    })
+})
+
+describe("the post used for the link card", () => {
+    const media = {} as NonNullable<SegmentState["imageEntry"]>
+    const withImage = (text: string) => ({
+        ...withText(text),
+        imageEntry: media,
+    })
+
+    it("is the topmost post with media, and moves on when it is removed", () => {
+        const segments = [
+            withText("text"),
+            withImage("a"),
+            withText("b"),
+            withImage("c"),
+        ]
+        expect(findCardSegmentIndex(segments)).toBe(1)
+        expect(findCardSegmentIndex(removeSegment(segments, 1))).toBe(2)
+        expect(findCardSegmentIndex([withText("a")])).toBe(-1)
     })
 })

@@ -403,3 +403,16 @@ export const scheduleDetailToSegments = (
 /** 画像を持つ最初の投稿の位置。無ければ -1 */
 const firstImageIndex = (detail: ScheduleDetail): number =>
     detail.posts.findIndex(post => (post.images?.length ?? 0) > 0)
+
+/**
+ * リンクカード（Entry の visual）の元になる投稿の位置を返す。
+ *
+ * - 画像か動画のある、最も上の投稿。1 回の投稿でカードは 1 つだけのため、ほかの投稿の画像はカードにならない。
+ * - 投稿の追加・取り外しや画像の付け外しのたびに求め直す（カードの投稿を抜くと、次に近い投稿へ移る）。
+ *
+ * Input: `segments`（スレッドの各投稿） / Output: 位置（0 から）。なければ -1
+ */
+export const findCardSegmentIndex = (
+    segments: Pick<SegmentState, "imageEntry" | "videoEntry">[],
+): number =>
+    segments.findIndex(segment => !!segment.imageEntry || !!segment.videoEntry)
