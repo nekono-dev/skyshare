@@ -82,7 +82,7 @@
 /* 名前と数字の幅を決め、値が変わってもスライダーの位置を動かさない */
 .zoom {
   display: grid;
-  grid-template-columns: 3.25rem minmax(0, 1fr) 3rem;
+  grid-template-columns: minmax(3.25rem, max-content) minmax(0, 1fr) 3rem;
   align-items: center;
   gap: var(--space-2);
   font-size: var(--font-size-sm);
@@ -111,6 +111,10 @@
   gap: var(--space-2);
   padding-block: var(--space-2);
   background: var(--color-card-bg);
+  /* 下端の余白（iPhone の操作線のぶん）に、送っている中身を見せない */
+  box-shadow:
+    0 3rem 0 4px var(--color-card-bg),
+    0 0 0 4px var(--color-card-bg);
 }
 
 .actions > button {
@@ -152,6 +156,7 @@
 
   .actions {
     position: static;
+    box-shadow: none;
     grid-area: actions;
     padding-block: 0;
   }

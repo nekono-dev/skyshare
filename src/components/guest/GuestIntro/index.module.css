@@ -33,6 +33,11 @@
   gap: var(--space-2);
 }
 
+/* 黒いアイコンは、暗い表示では明るくする */
+.dark-ink {
+  filter: var(--filter-dark-ink);
+}
+
 .title {
   margin: 0;
   font-size: var(--font-size-md);
