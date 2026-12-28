@@ -139,6 +139,11 @@
   min-width: 0;
 }
 
+/* 隣の「下書き・予約」は切らさず、返信などの要約のほうを省く */
+.settings-button ~ * {
+  flex: none;
+}
+
 /* 狭い画面でも「誰でも反応可能・日本語」が省略されず、「下書き・予約」と並ぶ大きさ */
 @media (max-width: 639px) {
   .settings-row {

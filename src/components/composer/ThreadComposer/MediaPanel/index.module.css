@@ -16,7 +16,7 @@
 /* 狭い所では 2 つずつ、入るなら 1 列に並べる */
 .operations {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(4.25rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(3.4rem, 1fr));
   gap: var(--space-2);
 }
 

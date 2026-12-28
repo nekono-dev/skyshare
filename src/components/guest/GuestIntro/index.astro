@@ -39,7 +39,17 @@ const shareIcons = [twitterIcon, taittsuuIcon, mastodonIcon, misskeyIcon]
     </li>
     <li class={styles.step}>
         <div class={`${styles.figure} ${styles.services}`} aria-hidden="true">
-            {shareIcons.map(icon => <img src={icon.src} width={28} height={28} alt="" />)}
+            {
+                shareIcons.map(icon => (
+                    <img
+                        class={icon === twitterIcon ? styles["dark-ink"] : undefined}
+                        src={icon.src}
+                        width={28}
+                        height={28}
+                        alt=""
+                    />
+                ))
+            }
         </div>
         <div>
             <h2 class={styles.title} data-i18n="page.guest.share.title">{t("page.guest.share.title")}</h2>

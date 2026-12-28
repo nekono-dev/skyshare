@@ -30,8 +30,8 @@
   font-family: inherit;
   font-size: var(--font-size-xs);
   font-weight: 600;
-  line-height: 1.6;
-  white-space: nowrap;
+  line-height: 1.4;
+  text-align: center;
   cursor: pointer;
 }
 
@@ -63,7 +63,7 @@
 /* 名前と数字の幅を決め、値が変わってもスライダーの位置を動かさない */
 .row {
   display: grid;
-  grid-template-columns: 3.25rem minmax(0, 1fr) 3rem;
+  grid-template-columns: minmax(3.25rem, max-content) minmax(0, 1fr) 3rem;
   align-items: center;
   gap: var(--space-2);
   font-size: var(--font-size-sm);
