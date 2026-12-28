@@ -6,6 +6,15 @@
   gap: calc(var(--space-2, 8px));
 }
 
+/* 主な操作のボタン。アイコンと文字を中央に並べる */
+:local(.main) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  text-decoration: none;
+}
+
 /* 折りたたみの中のアプリパスワードのフォーム */
 :local(.password) {
   display: flex;

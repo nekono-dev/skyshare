@@ -16,31 +16,34 @@
 .title {
   margin: 0;
   padding-left: var(--space-2);
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-lg);
 }
 
 .panel {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-2);
 }
 
-/* 確定した語と入力欄を同じ枠に並べ、収まらない分は次の行へ送る。1行のときの高さはボタンに揃える */
+/* 見出しと同じ高さの、左右の丸い入力欄 */
 .input-box {
-  --word-height: calc(var(--size-button-md) - var(--space-1) * 2 - 2px);
+  flex: 1;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
   box-sizing: border-box;
-  min-height: var(--size-button-md);
-  padding: var(--space-1);
+  min-width: 0;
+  height: var(--size-button-md);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
 }
 
-/* 語を入力欄と同じ並びに置くため、リスト自体の箱は作らない */
 .words {
-  display: contents;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
   list-style: none;
 }
 
@@ -55,8 +58,8 @@
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
-  height: var(--word-height);
-  padding: 0 var(--space-2);
+  height: 2rem;
+  padding: 0 var(--space-3);
   border-radius: var(--radius-pill);
   background: var(--color-info-soft-bg);
   color: var(--color-info-soft-text);
@@ -76,28 +79,29 @@
 }
 
 .input-box > .input {
-  flex: 1 0 6.5rem;
-  box-sizing: border-box;
-  width: 6.5rem;
+  flex: 1;
   min-width: 0;
-  height: var(--word-height);
   padding: 0 var(--space-1);
 }
 
 .input-box:focus-within {
   outline: 2px solid var(--color-bluesky);
-  /* 親のカードが外側を切り取るため、内側に描く */
   outline-offset: -2px;
 }
 
-.options,
-.more {
-  display: flex;
-  flex-wrap: wrap;
+.options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
 }
 
+.options > [data-dropdown] {
+  width: 100%;
+  max-width: none;
+}
+
 .more {
+  display: flex;
   justify-content: center;
 }
 

@@ -6,6 +6,7 @@
 graph TD
   AccountSwitchPanel --> AccountSwitcher
   AccountSwitchPanel --> LoginForm
+  LoginPage --> LoginForm
   LoginForm --> commonExt
   AccountSwitcher --> commonExt
 
