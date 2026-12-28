@@ -99,7 +99,7 @@ export const submitGuestThread = async ({
 }: {
     segments: GuestSegment[]
     manualImageAttach: boolean
-}): Promise<{ ok: true; skyshareUri: string }> => {
+}): Promise<{ ok: true; skyshareUri: string; postUri: string }> => {
     const { t } = createTranslator(getLocale())
     const postedAt = Date.now()
     postedCount += 1
@@ -208,5 +208,9 @@ export const submitGuestThread = async ({
         media,
     })
     serveGuestSamples()
-    return { ok: true, skyshareUri: (linked && entry?.webUrl) || "" }
+    return {
+        ok: true,
+        skyshareUri: (linked && entry?.webUrl) || "",
+        postUri: rootPost.uri,
+    }
 }
