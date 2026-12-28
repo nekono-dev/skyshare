@@ -14,6 +14,7 @@ import type {
 } from "@/components/common/list/ComponentList"
 import { useInfiniteScrollController } from "@/components/common/list/ComponentList"
 import InfiniteScrollSentinel from "@/components/common/list/InfiniteScrollSentinel"
+import QuickLauncher from "@/components/composer/QuickLauncher"
 import EntryCard from "@/components/entry/EntryList/EntryCard"
 import { isSessionKnownUnauthenticated } from "@/lib/session/activeAccountSession"
 import { getGuestEntries } from "@/lib/guest"
@@ -106,13 +107,15 @@ const Component = () => {
   )
 
   // ゲスト表示のダミーデータは表示言語で文言が変わるため、言語が変わったら再取得して差し替える。
-  const guestReloadKey = guestMode ? translator.locale : undefined
+  // 投稿で Entry が増えたときも、先頭から取り直す。
+  const [postedCount, setPostedCount] = useState(0)
+  const reloadKey = `${postedCount}:${guestMode ? translator.locale : ""}`
 
   const infiniteController = useInfiniteScrollController<TimelineSkyshareEntry>(
     {
       infiniteScrollPagination: {
         fetchPage,
-        reloadKey: guestReloadKey,
+        reloadKey,
         loadingText: t("common.loading"),
         emptyText: t("entry.list.empty"),
       },
@@ -129,6 +132,7 @@ const Component = () => {
 
   return (
     <section>
+      <QuickLauncher onPosted={() => setPostedCount(count => count + 1)} />
       {loading || error || empty ? (
         <p className={error ? styles["error-state"] : styles["empty-state"]}>
           {message}

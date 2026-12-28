@@ -47,19 +47,28 @@
   }
 }
 
-/* スマホ幅での置き方。sheet は画面の下側、full は上端に固定して画面いっぱい。上端の短い線は、下に引ける
+/* スマホ幅での置き方。sheet は画面の下側、tall-sheet はその変種で、キーボードの上に収まり、半分ほどの高さから上へ広がる。上端の短い線は、下に引ける
    ことの目印。幅と余白は、共通UI（ui.width-* など）より優先させる。 */
 @media (max-width: 639px) {
   .sheet {
     align-items: flex-end;
   }
 
-  .full {
-    align-items: flex-start;
+  /* 見えている範囲（キーボードを除く）の下端にそろえる。範囲は rules/visibleArea.ts が渡す */
+  .tall-sheet {
+    --sheet-max-height: calc(
+      var(--visible-height, 100dvh) - var(--space-3) - env(safe-area-inset-top)
+    );
+    display: grid;
+    grid-template-rows: calc(
+      var(--visible-top, 0px) + var(--visible-height, 100dvh)
+    );
+    align-items: end;
+    justify-items: center;
   }
 
   .sheet .content,
-  .full .content {
+  .tall-sheet .content {
     width: 100%;
     max-width: none;
     max-height: calc(100dvh - 48px);
@@ -69,24 +78,22 @@
     animation: sheet-in 0.28s cubic-bezier(0.2, 0.9, 0.25, 1);
   }
 
-  /* 見えている範囲（キーボードを除く）は rules/visibleArea.ts が渡す */
-  .full .content {
-    box-sizing: border-box;
-    height: var(--visible-height, 100dvh);
-    max-height: none;
-    margin-top: var(--visible-top, 0);
+  /* 画面の半分ほどで開き、中身が増えると上へ広がる */
+  .tall-sheet .content {
     display: flex;
     flex-direction: column;
-    padding-top: env(safe-area-inset-top);
-    border-radius: 0;
-    /* iOS では、開きながらキーボードが出ると、動かしている途中の大きさで中身が切れることがある */
+    box-sizing: border-box;
+    min-height: min(50dvh, var(--sheet-max-height));
+    max-height: var(--sheet-max-height);
+    /* 開きながらキーボードが出ると、iOS では動かしている途中の大きさで中身が切れることがある */
     animation: none;
-    /* キーボードの上や画面の下端に、後ろの一覧が見えないよう、下へ同じ色を伸ばす */
+    /* キーボードの上に、後ろの一覧が見えないよう、下へ同じ色を伸ばす */
     box-shadow: 0 60vh 0 60vh var(--color-card-bg);
+    clip-path: inset(0 0 -120vh 0 round var(--radius-lg) var(--radius-lg) 0 0);
   }
 
   .sheet .content::before,
-  .full .content::before {
+  .tall-sheet .content::before {
     flex: none;
     content: "";
     display: block;
@@ -106,7 +113,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .sheet .content,
-  .full .content {
+  .tall-sheet .content {
     animation: none;
   }
 }

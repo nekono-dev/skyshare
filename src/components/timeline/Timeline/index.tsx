@@ -28,7 +28,7 @@ import IntentShareDialog, {
 } from "@/components/share/IntentShareDialog"
 import PostSearch from "@/components/timeline/Timeline/PostSearch"
 import { replaceThreadEntry } from "@/components/timeline/Timeline/PostSearch/usePostSearch"
-import PostLauncher from "@/components/timeline/Timeline/PostLauncher"
+import PostLauncher from "@/components/composer/PostLauncher"
 import SurveyGate from "@/components/timeline/Timeline/SurveyGate"
 import {
   getActiveAccountInfo,

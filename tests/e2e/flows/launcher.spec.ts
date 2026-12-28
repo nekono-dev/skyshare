@@ -2,6 +2,7 @@
  * 新規投稿の画面の開き方と、スマホ幅の新規投稿ボタンの出し方を確かめる。
  */
 import { expect, test, type Page } from "@playwright/test"
+import { loginWithAppPassword } from "./support"
 
 const dialogOf = (page: Page) =>
     page.getByRole("dialog", { name: "投稿フォーム" })
@@ -17,53 +18,103 @@ test.describe("post launcher", () => {
     test.describe("スマホ幅", () => {
         test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
-        test("画面いっぱいに開き、中身が増えても上端が動かず、×で閉じる", async ({
-            page,
-        }) => {
+        const sheetOf = (page: Page) => page.locator("[data-overlay-content]")
+        const open = async (page: Page) => {
             await openTimeline(page)
             await buttonOf(page).click()
-            const dialog = dialogOf(page)
-            const heading = dialog.getByRole("heading", { name: "新規投稿" })
-            await expect(heading).toBeVisible()
+            await expect(sheetOf(page)).toBeVisible()
+            // 開いた直後の、高さの測り直しが終わるのを待つ
+            await page.waitForTimeout(1200)
+            return dialogOf(page)
+        }
+        const topOf = async (page: Page) =>
+            Math.round((await sheetOf(page).boundingBox())!.y)
+        /** 指で縦に動かす */
+        const swipe = async (page: Page, x: number, y: number, dy: number) => {
+            const client = await page.context().newCDPSession(page)
+            const touch = (
+                type: "touchStart" | "touchMove" | "touchEnd",
+                at?: number,
+            ) =>
+                client.send("Input.dispatchTouchEvent", {
+                    type,
+                    touchPoints: at === undefined ? [] : [{ x, y: at }],
+                })
+            await touch("touchStart", y)
+            for (let i = 1; i <= 10; i++) {
+                await touch("touchMove", y + (dy * i) / 10)
+                await page.waitForTimeout(20)
+            }
+            await touch("touchEnd")
+            await page.waitForTimeout(400)
+        }
 
-            const content = page.locator("[data-overlay-content]")
-            await expect
-                .poll(() => content.boundingBox())
-                .toEqual({ x: 0, y: 0, width: 390, height: 844 })
-            const top = (await heading.boundingBox())!.y
-            await page.keyboard.type("本文")
-            await dialog.getByRole("button", { name: "スレッドに追加" }).click()
-            expect((await heading.boundingBox())!.y).toBe(top)
-
-            // 本文の欄が伸び、「投稿」は画面の下の、指の届く所に来る
+        test("画面の下半分に開き、文章が増えると上へ広がり、×で閉じる", async ({
+            page,
+        }) => {
+            const dialog = await open(page)
+            expect(await topOf(page)).toBeGreaterThan(844 * 0.4)
             const submit = dialog.getByTestId("composer-submit")
-            const box = (await submit.boundingBox())!
-            expect(box.y + box.height).toBeGreaterThan(780)
-            expect(box.y + box.height).toBeLessThanOrEqual(844)
+            const bottom = async () => {
+                const box = (await submit.boundingBox())!
+                return Math.round(box.y + box.height)
+            }
+            const before = await bottom()
+            expect(before).toBeLessThanOrEqual(844)
+
+            await page.keyboard.insertText("長い本文です。\n".repeat(25))
+            expect(await topOf(page)).toBeLessThan(844 * 0.4)
+            // 下端のボタンは動かない
+            expect(await bottom()).toBe(before)
+
+            await page.keyboard.insertText("長い本文です。\n".repeat(10))
+            expect(await topOf(page)).toBeGreaterThanOrEqual(0)
+            expect(await bottom()).toBe(before)
 
             await dialog.getByRole("button", { name: "閉じる" }).click()
             await expect(dialog).toHaveCount(0)
         })
 
-        test("キーボードで見える範囲が狭まっても、「投稿」まで見える", async ({
+        test("キーボードが出て文章が長くても、はみ出さずに欄の中を送れる", async ({
             page,
         }) => {
-            await openTimeline(page)
-            await buttonOf(page).click()
-            const dialog = dialogOf(page)
+            const dialog = await open(page)
+            // iPhone でキーボードを出したときの、見えている高さ
+            await sheetOf(page).evaluate(element =>
+                element.parentElement!.style.setProperty(
+                    "--visible-height",
+                    "364px",
+                ),
+            )
             await page.keyboard.insertText("長い本文です。\n".repeat(30))
-            // 開いた直後の測り直しが終わるのを待ってから、iPhone でキーボードを出した高さにする
-            await page.waitForTimeout(1200)
-            await page
-                .locator("[data-overlay-content]")
-                .evaluate((element: HTMLElement) =>
-                    element.style.setProperty("--visible-height", "364px"),
-                )
             const box = (await dialog
                 .getByTestId("composer-submit")
                 .boundingBox())!
+            expect(await topOf(page)).toBeGreaterThanOrEqual(0)
             expect(box.y + box.height).toBeLessThanOrEqual(364)
-            expect(box.y).toBeGreaterThan(250)
+            await expect(
+                dialog.getByRole("heading", { name: "新規投稿" }),
+            ).toBeInViewport()
+            const editor = dialog.locator("[data-post-body-editor]")
+            const scrolled = await editor.evaluate(
+                element => element.scrollHeight - element.clientHeight,
+            )
+            expect(scrolled).toBeGreaterThan(200)
+        })
+
+        test("本文の上からでも、下に引くと閉じて前の画面に戻る", async ({
+            page,
+        }) => {
+            const dialog = await open(page)
+            const box = (await dialog
+                .locator("[data-post-body-editor]")
+                .boundingBox())!
+            const x = box.x + box.width / 2
+            const y = box.y + box.height / 2
+            await swipe(page, x, y, 50)
+            await expect(dialog).toBeVisible()
+            await swipe(page, x, y, 200)
+            await expect(dialog).toHaveCount(0)
         })
 
         test("フォームと重なる間だけ、新規投稿のボタンを隠す", async ({
@@ -97,4 +148,30 @@ test.describe("post launcher", () => {
         expect(box.y).toBeGreaterThan(0)
         expect(Math.round(box.x + box.width / 2)).toBe(600)
     })
+
+    for (const [path, heading] of [
+        ["/entries/", "Skyshare Entry一覧"],
+        ["/accounts/", "アカウントを切り替え"],
+    ])
+        test(`${path} でも、新規投稿をその場で開ける`, async ({ page }) => {
+            await page.setViewportSize({ width: 390, height: 844 })
+            // アカウントの画面は、ログインしていないと開けない
+            if (path === "/accounts/") await loginWithAppPassword(page)
+            await page.goto(path === "/accounts/" ? path : `${path}?guest=1`)
+            await expect(
+                page.getByRole("heading", { name: heading }),
+            ).toBeVisible()
+            await buttonOf(page).click()
+            await page.keyboard.type("書きかけ")
+            // 固定したフォームが無いため、閉じる前に確認する
+            await page.keyboard.press("Escape")
+            await page
+                .getByRole("group", {
+                    name: "書きかけの投稿を下書きに保存しますか？",
+                })
+                .getByRole("button", { name: "破棄" })
+                .click()
+            await expect(dialogOf(page)).toHaveCount(0)
+            await expect(page).toHaveURL(new RegExp(path))
+        })
 })

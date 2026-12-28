@@ -123,26 +123,10 @@
   min-height: 44px;
 }
 
-/* スレッドに加えた投稿を外す。本文の右上に置く（編集していない投稿の「削除」と同じ位置） */
-.remove-text-button {
+/* 本文の右上に置く（編集していない投稿の「削除」と同じ位置） */
+.remove-active {
   flex: none;
   align-self: flex-start;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--color-red-text);
-  font: inherit;
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.remove-text-button:focus-visible {
-  outline: 2px solid var(--color-bluesky);
-  outline-offset: -2px;
-  border-radius: var(--radius-sm);
 }
 
 /* 道具と「投稿」の行 */
@@ -153,20 +137,6 @@
 /* 今の投稿の設定をまとめて示し、押すと設定の画面を開く */
 .settings-button {
   min-width: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  max-width: 100%;
-  min-height: 44px;
-  padding: 0 var(--space-1) 0 0;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-accent-text);
-  font: inherit;
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  cursor: pointer;
 }
 
 /* 狭い画面でも「誰でも反応可能・日本語」が省略されず、「下書き・予約」と並ぶ大きさ */
@@ -174,27 +144,6 @@
   .settings-row {
     --font-size-sm: 0.875rem;
   }
-}
-
-.settings-button::after {
-  content: "";
-  flex: none;
-  width: 0.45rem;
-  height: 0.45rem;
-  margin-top: -0.2rem;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: rotate(45deg);
-}
-
-.settings-button:focus-visible {
-  outline: 2px solid var(--color-bluesky);
-  outline-offset: -2px;
-}
-
-.settings-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 .settings-summary {
@@ -251,7 +200,8 @@
   pointer-events: none;
 }
 
-/* スマホの新規投稿では、本文の欄が残りの高さを埋める。高さが足りなければ 2 行を残し、欄の中を送る */
+/* スマホの新規投稿では、本文の欄が文章に合わせて伸び、見えている高さに収まらない分は欄の中を送る。
+   ほかの部品の高さ（--composer-rest）は index.tsx が測る。それでも足りないときは、画面全体を送る */
 @media (max-width: 639px) {
   .fill,
   .fill .editor-area:not([hidden]),
@@ -266,7 +216,14 @@
   }
 
   .fill .text-input-wrapper > [data-post-body-editor] {
-    flex: 1 1 0;
+    flex: 1 0 auto;
+    /* 行数から決めた高さ（style 属性）を使わず、文章に合わせる */
+    height: auto !important;
     min-height: 2lh;
+    max-height: max(
+      2lh,
+      calc(var(--sheet-max-height, 100dvh) - var(--composer-rest, 20rem))
+    );
+    overscroll-behavior: contain;
   }
 }

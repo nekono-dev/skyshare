@@ -81,7 +81,6 @@
 /* 切り替えが主な操作のため、ログアウトは控えめにする */
 .logout-button {
   flex: 0 0 auto;
-  color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
 

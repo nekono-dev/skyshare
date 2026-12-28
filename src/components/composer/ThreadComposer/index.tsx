@@ -421,7 +421,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
       cancel: (variant === "dialog" || hasTextInput) && (
         <button
           type="button"
-          className={styles["plain-button"]}
+          className={`${textButton} ${ui["ghost-button"]}`}
           disabled={isSubmitting}
           aria-expanded={draftSaveConfirmOpen || editChoiceOpen}
           onClick={requestClose}
@@ -477,7 +477,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
       drafts: (
         <button
           type="button"
-          className={`${styles["plain-button"]} ${styles["accent-button"]}`}
+          className={`${textButton} ${ui["ghost-button"]} ${ui["ghost-accent"]}`}
           disabled={isSubmitting}
           onClick={() => {
             void openDraftPicker()
