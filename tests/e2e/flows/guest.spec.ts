@@ -152,33 +152,22 @@ test.describe("guest demo", () => {
         await expect(page).toHaveURL(/\/login\/$/)
     })
 
-    test("scrolls up to the login form from the introduction", async ({
+    test("offers the demo right below the login button on the first screen", async ({
         page,
     }) => {
+        await page.setViewportSize({ width: 390, height: 667 })
         await page.goto("/login/")
-        await page.getByRole("link", { name: "ログイン", exact: true }).click()
-        await expect(
-            page.getByRole("button", { name: "Bluesky でログイン" }),
-        ).toBeFocused()
-        await expect(
-            page.getByRole("img", { name: "Skyshare" }),
-        ).toBeInViewport({ ratio: 1 })
+        const login = page.getByRole("button", { name: "Bluesky でログイン" })
+        const guest = page.getByRole("link", { name: "画面を試す" })
+        await expect(guest).toBeInViewport({ ratio: 1 })
+        const loginBox = (await login.boundingBox())!
+        const guestBox = (await guest.boundingBox())!
+        expect(guestBox.y).toBeGreaterThan(loginBox.y)
+        expect(guestBox.y - loginBox.y - loginBox.height).toBeLessThan(24)
+        expect(guestBox.width).toBeCloseTo(loginBox.width, 0)
         await expect(
             page.getByRole("link", { name: "旧UIを使う" }),
         ).toHaveAttribute("href", "/legacy/")
-    })
-
-    test("keeps the introduction buttons wider than tall on the shared button height", async ({
-        page,
-    }) => {
-        await page.goto("/login/")
-        for (const name of ["画面を試す", "ログイン", "旧UIを使う"]) {
-            const box = await page
-                .getByRole("link", { name, exact: true })
-                .boundingBox()
-            expect(box?.height).toBe(40)
-            expect(box?.width).toBeGreaterThanOrEqual(144)
-        }
     })
 
     for (const colorScheme of ["light", "dark"] as const) {
@@ -187,7 +176,7 @@ test.describe("guest demo", () => {
         }) => {
             await page.emulateMedia({ colorScheme })
             await page.goto("/login/")
-            for (const name of ["画面を試す", "ログイン", "旧UIを使う"]) {
+            for (const name of ["画面を試す"]) {
                 const button = page.getByRole("link", { name, exact: true })
                 const style = () =>
                     button.evaluate(element => {

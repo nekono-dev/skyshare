@@ -20,6 +20,7 @@ import { renderSlots } from "@/components/i18n/renderSlots"
 import type { PlainMessageKey } from "@/lib/i18n/translate"
 import { readAuthorizationFragment } from "@/lib/oauth/callbackFragment"
 import { publicAuthServer } from "@/env"
+import blueskyIcon from "@/images/bluesky-white.svg"
 import styles from "./index.module.css"
 import ui from "@/styles/ui.module.css"
 
@@ -67,6 +68,8 @@ type Props = {
    * アプリパスワードのフォームのハンドル欄と、OAuth の開始の入力済みの指定（`loginHint`）に使う。
    */
   initialHandle?: string
+  /** お試し表示の場所。渡すと、ログインのボタンのすぐ下に入口を出す */
+  guestHref?: string
 }
 
 /**
@@ -82,7 +85,7 @@ type Props = {
  * 例:
  * - 出力: 「Bluesky でログイン」のボタン。折りたたみを開くとハンドル入力・パスワード入力・ログインボタン
  */
-export const Component = ({ initialHandle }: Props = {}) => {
+export const Component = ({ initialHandle, guestHref }: Props = {}) => {
   const { t, raw } = useT()
   const [handle, setHandle] = useState(initialHandle ?? "")
   const [password, setPassword] = useState("")
@@ -240,14 +243,23 @@ export const Component = ({ initialHandle }: Props = {}) => {
         <div className={styles["controls"]}>
           <button
             type="button"
-            className={`${ui["base-button"]} ${ui["text-button"]} ${ui["blue-button"]}`}
+            className={`${ui["base-button"]} ${ui["text-button"]} ${ui["blue-button"]} ${styles.main}`}
             disabled={oauthStarting}
             onClick={() => {
               void startOAuth()
             }}
           >
+            <img src={blueskyIcon.src} width={20} height={20} alt="" />
             {t("account.login.oauthSubmit")}
           </button>
+          {guestHref ? (
+            <a
+              className={`${ui["base-button"]} ${ui["text-button"]} ${ui["soft-button"]} ${styles.main}`}
+              href={guestHref}
+            >
+              {t("page.guest.try")}
+            </a>
+          ) : null}
 
           <Collapsible label={t("account.login.passwordToggle")}>
             <div className={styles.password}>

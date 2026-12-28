@@ -109,6 +109,7 @@
     .white-button: 白系統のボタンスタイル
     .blue-button: 青系統のボタンスタイル
     .gray-button: グレー系統のボタンスタイル
+    .soft-button: 淡い青のボタンスタイル。.blue-button のすぐ隣に置く、2 番目の操作に使う
     .ghost-button: 背景の無いボタンスタイル。行の中に並べる、控えめな操作に使う。色は既定が控えめな灰色で、
       .ghost-accent（青）・.ghost-red（取り消せない操作）を併用して変える
 
@@ -181,6 +182,16 @@
 }
 :local(.white-button):not(:disabled):not([aria-disabled="true"]):hover {
   background: var(--color-white-button-hover);
+}
+
+/* 淡い青のボタン */
+:local(.soft-button) {
+  background: var(--surface-muted);
+  color: var(--color-info-soft-text);
+  border-color: transparent;
+}
+:local(.soft-button):not(:disabled):not([aria-disabled="true"]):hover {
+  background: var(--color-info-soft-bg);
 }
 
 /* 青系統ボタン */
