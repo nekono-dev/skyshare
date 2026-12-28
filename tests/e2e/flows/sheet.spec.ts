@@ -83,7 +83,7 @@ test.describe("bottom sheet", () => {
             await page.goto("/?guest=1")
             await page.waitForLoadState("networkidle")
             await page
-                .locator('input[type="file"][accept="image/*"]')
+                .locator('input[data-testid="media-input"]')
                 .first()
                 .setInputFiles(IMAGE)
             await page.getByRole("button", { name: "サムネ調整" }).click()

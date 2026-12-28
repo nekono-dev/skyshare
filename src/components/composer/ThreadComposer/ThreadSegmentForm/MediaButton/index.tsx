@@ -1,0 +1,58 @@
+/**
+ * 画像と動画を選ぶボタン。どちらを付けるかは `pickMedia` で決め、付ける処理は呼び出し側が行う。
+ *
+ * - 動画を付けられないときは、選ぶ画面に画像だけを出す。
+ */
+import { useId, type ChangeEvent } from "react"
+import { useT } from "@/components/i18n/useTranslation"
+import mediaIcon from "@/images/media.svg"
+import type { PlainMessageKey } from "@/lib/i18n/translate"
+import { VIDEO_ACCEPT } from "@/lib/video/postVideoLimits"
+import ui from "@/styles/ui.module.css"
+import styles from "./index.module.css"
+
+type Props = {
+  /** ファイルが選ばれたとき。選ばれた順に渡す */
+  onSelect: (files: File[]) => void
+  /** 動画を付けられないとき、その理由 */
+  videoBlocked: PlainMessageKey | null
+  /** 何も付けられないとき、その理由 */
+  blocked: PlainMessageKey | null
+  disabled: boolean
+}
+
+const MediaButton = ({ onSelect, videoBlocked, blocked, disabled }: Props) => {
+  const { t } = useT()
+  const inputId = useId()
+  const unavailable = disabled || blocked !== null
+  const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? [])
+    // 同じファイルをもう一度選べるようにする
+    event.target.value = ""
+    if (files.length > 0) onSelect(files)
+  }
+  return (
+    <span title={t(blocked ?? "post.media.add")} className={styles.container}>
+      <label
+        htmlFor={inputId}
+        className={`${ui["base-button"]} ${ui["white-button"]} ${ui["nontext-button"]} ${ui["md-button"]} ${styles.button}`}
+        aria-disabled={unavailable}
+      >
+        <img src={mediaIcon.src} className={styles.icon} alt="" />
+      </label>
+      <input
+        id={inputId}
+        type="file"
+        data-testid="media-input"
+        aria-label={t("post.media.add")}
+        accept={videoBlocked ? "image/*" : `image/*,${VIDEO_ACCEPT}`}
+        multiple
+        className={styles.input}
+        onChange={handleChange}
+        disabled={unavailable}
+      />
+    </span>
+  )
+}
+
+export default MediaButton

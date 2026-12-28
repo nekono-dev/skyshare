@@ -41,7 +41,7 @@ test.describe("thumbnail mask flow", () => {
         await page.goto("/post/")
         await page.waitForLoadState("networkidle")
         await page
-            .locator('input[type="file"][accept="image/*"]')
+            .locator('input[data-testid="media-input"]')
             .first()
             .setInputFiles(IMAGE)
         await page.getByRole("button", { name: "誰でも反応可能" }).click()
@@ -90,7 +90,7 @@ test.describe("thumbnail mask flow", () => {
             await page.goto("/post/")
             await page.waitForLoadState("networkidle")
             await page
-                .locator('input[type="file"][accept="image/*"]')
+                .locator('input[data-testid="media-input"]')
                 .first()
                 .setInputFiles(IMAGE)
             await expect(page.getByTestId("image-thumb").first()).toBeVisible()
@@ -132,7 +132,7 @@ test.describe("thumbnail mask flow", () => {
         await page.goto("/post/")
         await page.waitForLoadState("networkidle")
         await page
-            .locator('input[type="file"][accept="image/*"]')
+            .locator('input[data-testid="media-input"]')
             .first()
             .setInputFiles(IMAGE)
         await expect(page.getByTestId("image-thumb").first()).toBeVisible()

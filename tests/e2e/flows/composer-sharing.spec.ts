@@ -55,7 +55,7 @@ test.describe("shared composer", () => {
         await editorOf(page).click()
         await page.keyboard.type("書きかけ")
         await page
-            .locator('input[type="file"][accept="image/*"]')
+            .locator('input[data-testid="media-input"]')
             .setInputFiles(IMAGE)
         const thumb = page.getByTestId("image-thumb").locator("img")
         await expect(thumb.first()).toBeVisible()
@@ -114,7 +114,7 @@ test.describe("shared composer", () => {
         await editorOf(page).filter({ visible: true }).click()
         await page.keyboard.type("2 件目")
         await page
-            .locator('input[type="file"][accept*="video/mp4"]')
+            .locator('input[data-testid="media-input"]')
             .last()
             .setInputFiles(videoFile())
         await expect(

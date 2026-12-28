@@ -333,7 +333,7 @@ test.describe("guest demo", () => {
         const writes = recordWrites(page)
         await openComposer(page, "お試しの写真です #旅行")
         await page
-            .locator('input[type="file"][accept="image/*"]')
+            .locator('input[data-testid="media-input"]')
             .first()
             .setInputFiles(IMAGE)
         await expect(
@@ -403,7 +403,7 @@ test.describe("guest demo", () => {
         const writes = recordWrites(page)
         await openComposer(page, "お試しの動画です")
         await page
-            .locator('input[type="file"][accept*="video/mp4"]')
+            .locator('input[data-testid="media-input"]')
             .first()
             .setInputFiles(videoFile())
         await expect(
@@ -460,7 +460,7 @@ test.describe("guest demo", () => {
         )
         await openComposer(page, "写真と記事です")
         await page
-            .locator('input[type="file"][accept="image/*"]')
+            .locator('input[data-testid="media-input"]')
             .first()
             .setInputFiles(IMAGE)
         await expect(

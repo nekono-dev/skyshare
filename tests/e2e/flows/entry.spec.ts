@@ -22,7 +22,7 @@ test.describe("entry flow", () => {
         await page.waitForLoadState("networkidle")
 
         await page
-            .locator('input[type="file"][accept="image/*"]')
+            .locator('input[data-testid="media-input"]')
             .first()
             .setInputFiles(IMAGE)
         const body = page.locator('[contenteditable="true"]').first()

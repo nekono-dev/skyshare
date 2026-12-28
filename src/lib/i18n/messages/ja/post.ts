@@ -107,6 +107,11 @@ export const post = {
     "post.gate.listsEmpty": "リストがありません。",
     "post.gate.allowQuote": "引用を許可する",
 
+    "post.media.add": "写真・動画を追加",
+    "post.media.imagesOnly":
+        "画像だけを添付しました。動画と画像は一緒に付けられません",
+    "post.media.videoOnly":
+        "動画を1本だけ添付しました。ほかのファイルは付けられません",
     "post.segment.dropMedia": "画像・動画をドロップして添付",
     "post.segment.placeholderFirst": "最近どう？",
     "post.segment.placeholderNext": "スレッドに追加...",
