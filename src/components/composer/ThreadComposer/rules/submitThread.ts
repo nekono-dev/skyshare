@@ -19,7 +19,8 @@ export type SubmitThreadParams = {
 }
 
 export type SubmitThreadResult =
-    | { ok: true; skyshareUri: string }
+    /** `postUri` は起点の投稿の AT URI */
+    | { ok: true; skyshareUri: string; postUri: string }
     | { ok: false; messageKey: PlainMessageKey }
 
 type ImageSizeCandidate = {
@@ -291,5 +292,6 @@ export const submitThread = async (
     return {
         ok: true,
         skyshareUri: skyshareEntry?.uri ?? "",
+        postUri: res.data.posts[0]?.uri ?? "",
     }
 }

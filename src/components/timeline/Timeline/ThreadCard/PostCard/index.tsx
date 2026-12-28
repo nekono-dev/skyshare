@@ -5,7 +5,7 @@
  */
 
 import { useT } from "@/components/i18n/useTranslation"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import ui from "@/styles/ui.module.css"
 import styles from "./index.module.css"
 import type { TimelinePost, TimelineSkyshareEntry } from "@/lib/timeline/posts"
@@ -19,6 +19,7 @@ import { parseAtUri } from "@/lib/atproto/atUri"
 import Loading from "@/components/common/Loading"
 import MenuButton from "@/components/common/dialog/MenuButton"
 import ShareButtons from "@/components/share/ShareButtons"
+import type { IntentShareRequest } from "@/components/share/IntentShareDialog"
 import EntryDeletePanel from "@/components/entry/EntryDeletePanel"
 import { guestEntryPath } from "@/lib/guest"
 import openIcon from "@/images/open.svg"
@@ -77,6 +78,10 @@ type PostCardProps = {
   highlightWords?: string[]
   /** Entry の作成・削除の成功後に、投稿の uri と新しい Entry（削除時は null）を渡して呼ぶ */
   onEntryChange?: (postUri: string, entry: TimelineSkyshareEntry | null) => void
+  /** 投稿した直後の共有内容。渡すと、共有先を開いて画面の中へ送る */
+  shareRequest?: IntentShareRequest
+  /** 共有先を閉じたとき */
+  onShareClosed?: () => void
 }
 
 /**
@@ -103,11 +108,19 @@ const Component = ({
   muted,
   highlightWords,
   onEntryChange,
+  shareRequest,
+  onShareClosed,
 }: PostCardProps) => {
   const { t } = useT()
   // 下の行を、共有先のボタンに入れ替えているか
   const [isShareOpen, setIsShareOpen] = useState(false)
   const shareButtonRef = useRef<HTMLButtonElement>(null)
+  const footerRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!shareRequest) return
+    setIsShareOpen(true)
+    footerRef.current?.scrollIntoView({ block: "nearest" })
+  }, [shareRequest])
 
   const {
     display,
@@ -171,7 +184,8 @@ const Component = ({
     : (entryVisualImages ?? item.images)
   const imagesInteractive = entryVisualImages === undefined
   // カードのグレーアウト判定は、作成ボタンだけを抑制する postCreateEntryButton と独立している。
-  const isSkyshareIneligible = muted ?? display.kind === "ineligible"
+  // 共有先を開いている間は、ボタンが押せないように見えないよう、下げない。
+  const isMuted = !isShareOpen && (muted ?? display.kind === "ineligible")
 
   // false は操作ボタンだけを隠し、カード自体の適格性表示は変えない。
   const actionsDisplay: SkyshareEntryDisplayState =
@@ -183,7 +197,7 @@ const Component = ({
 
   return (
     <article
-      className={`${ui["base-card"]} ${styles.card} ${isSkyshareIneligible ? ui["card-muted"] : ""}`}
+      className={`${ui["base-card"]} ${styles.card} ${isMuted ? ui["card-muted"] : ""}`}
     >
       <PostBody
         author={item.author}
@@ -227,7 +241,7 @@ const Component = ({
       />
 
       {hideToolbar ? null : (
-        <footer className={styles.footer}>
+        <footer ref={footerRef} className={styles.footer}>
           {isDeleteOpen ? (
             <EntryDeletePanel
               deleteScope={deleteScope}
@@ -237,21 +251,24 @@ const Component = ({
             />
           ) : isShareOpen ? (
             <ShareButtons
-              getRequest={() => ({
-                postText: resolveShareBody({
-                  text: item.text,
-                  facets: item.facets ?? [],
+              getRequest={() =>
+                shareRequest ?? {
+                  postText: resolveShareBody({
+                    text: item.text,
+                    facets: item.facets ?? [],
+                    entryUrl: entryWebUrl ?? null,
+                    linkCardUrl: "",
+                    preferSkyshareLinkCard: readEffectiveLinkCardPriority(),
+                  }).text,
                   entryUrl: entryWebUrl ?? null,
                   linkCardUrl: "",
-                  preferSkyshareLinkCard: readEffectiveLinkCardPriority(),
-                }).text,
-                entryUrl: entryWebUrl ?? null,
-                linkCardUrl: "",
-              })}
+                }
+              }
               onOpenMenu={isWebShareSupported ? shareViaWebApi : null}
               isMenuBusy={isWebSharing}
               onClose={() => {
                 setIsShareOpen(false)
+                onShareClosed?.()
                 requestAnimationFrame(() =>
                   shareButtonRef.current?.focus({ preventScroll: true }),
                 )
