@@ -107,6 +107,11 @@ export const post = {
     "post.gate.listsEmpty": "You have no lists.",
     "post.gate.allowQuote": "Allow quoting",
 
+    "post.media.add": "Add photos or a video",
+    "post.media.imagesOnly":
+        "Only the images were attached. Videos and images can't be combined",
+    "post.media.videoOnly":
+        "Only one video was attached. Other files can't be added",
     "post.segment.dropMedia": "Drop an image or video to attach",
     "post.segment.placeholderFirst": "What's up?",
     "post.segment.placeholderNext": "Add to thread...",

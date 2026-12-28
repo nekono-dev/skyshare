@@ -27,6 +27,8 @@ import ThumbnailAdjustButton from "@/components/composer/ThreadComposer/ThreadSe
 import LanguageSelect, {
   postLanguageName,
 } from "@/components/composer/ThreadComposer/ThreadSegmentForm/LanguageSelect"
+import MediaButton from "@/components/composer/ThreadComposer/ThreadSegmentForm/MediaButton"
+import { pickMedia } from "@/components/composer/ThreadComposer/ThreadSegmentForm/MediaButton/pickMedia"
 import SettingsDialog from "@/components/common/dialog/SettingsDialog"
 import PostGateFields from "@/components/composer/PostGateFields"
 import ThumbnailMaskControl from "@/components/composer/ThreadComposer/ThreadSegmentForm/ThumbnailMaskControl"
@@ -58,7 +60,6 @@ import {
   revokeVideoEntry,
   type SegmentState,
 } from "@/components/composer/ThreadComposer/rules/segments"
-import { resolveVideoMimeType } from "@/lib/video/probeVideo"
 import styles from "./index.module.css"
 import ui from "@/styles/ui.module.css"
 import globeIcon from "@/images/globe.svg"
@@ -370,6 +371,28 @@ const Component: React.FC<Props> = ({
 
   const autoGrowText = variant === "page"
 
+  // 動画を付けられない理由。付けられるときは null
+  const videoBlocked: PlainMessageKey | null = segment.imageEntry
+    ? "video.picker.exclusiveWithImage"
+    : segment.ogpResult
+      ? "video.picker.exclusiveWithOgp"
+      : scheduled
+        ? "video.picker.exclusiveWithSchedule"
+        : null
+  // 選んだもののうち、付けなかったファイルがあるときの知らせ
+  const [mediaNotice, setMediaNotice] = useState<PlainMessageKey | null>(null)
+
+  /** 選ばれた・ドロップされたファイルから、画像か動画のどちらかを付ける */
+  const addMedia = (files: File[]) => {
+    if (disabled || segment.videoEntry) return
+    const picked = pickMedia(files, videoBlocked)
+    setMediaNotice(picked?.notice ?? null)
+    if (!picked || picked.files.length === 0) return
+    if (picked.kind === "image")
+      void imagePickerRef.current?.addFiles(picked.files)
+    else void videoPickerRef.current?.addFile(picked.files[0])
+  }
+
   const handlePaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
     if (disabled) return
 
@@ -384,9 +407,7 @@ const Component: React.FC<Props> = ({
     if (files.length === 0) return
 
     e.preventDefault()
-    // 動画を添付済みの segment には画像を追加できない（排他）
-    if (segment.videoEntry) return
-    void imagePickerRef.current?.addFiles(files)
+    addMedia(files)
   }
 
   /** スレッドからこの投稿を外す */
@@ -420,22 +441,7 @@ const Component: React.FC<Props> = ({
     setIsDraggingMedia(false)
     if (disabled) return
 
-    const dropped = Array.from(e.dataTransfer.files)
-    const images = dropped.filter(file => file.type.startsWith("image/"))
-    if (images.length > 0) {
-      // 動画を添付済みの segment には画像を追加できない（排他）
-      if (!segment.videoEntry) void imagePickerRef.current?.addFiles(images)
-      return
-    }
-
-    // 動画は1本だけ。対応外の動画形式も VideoPicker 側で検査して通知する。
-    // MIME が空の対応形式（.mov 等）も動画として扱う。
-    const video = dropped.find(
-      file =>
-        file.type.startsWith("video/") ||
-        resolveVideoMimeType(file) !== undefined,
-    )
-    if (video) void videoPickerRef.current?.addFile(video)
+    addMedia(Array.from(e.dataTransfer.files))
   }
 
   // アバター列（アバター＋後続segmentへの連結線）。編集表示・簡略表示のそれぞれの
@@ -589,49 +595,13 @@ const Component: React.FC<Props> = ({
             <div
               className={`${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-left"]} ${ui["toolbar-wrap"]} ${ui["toolbar-auto-width"]}`}
             >
-              <ImagePicker
-                ref={imagePickerRef}
-                value={segment.imageEntry}
-                onChange={entry => {
-                  if (entry && segment.ogpResult) {
-                    update({ imageEntry: entry, ogpResult: null })
-                    ogpFetch.clearOgpStatus()
-                    return
-                  }
-                  update({ imageEntry: entry })
-                }}
-                disabled={disabled || !!segment.videoEntry}
-                previewContainerRef={imagePreviewContainerRef}
-                mask={thumbnailMask}
-                onMaskPendingChange={image =>
-                  setMaskPending(prev => ({ ...prev, image }))
+              <MediaButton
+                onSelect={addMedia}
+                videoBlocked={videoBlocked}
+                blocked={
+                  segment.videoEntry ? "video.picker.exclusiveWithVideo" : null
                 }
-              />
-              <VideoPicker
-                ref={videoPickerRef}
-                value={segment.videoEntry}
-                upload={uploadVideo}
-                onChange={entry => update({ videoEntry: entry })}
-                disabled={
-                  disabled ||
-                  !!segment.imageEntry ||
-                  !!segment.ogpResult ||
-                  scheduled
-                }
-                disabledReason={
-                  segment.imageEntry
-                    ? t("video.picker.exclusiveWithImage")
-                    : segment.ogpResult
-                      ? t("video.picker.exclusiveWithOgp")
-                      : scheduled
-                        ? t("video.picker.exclusiveWithSchedule")
-                        : undefined
-                }
-                previewContainerRef={imagePreviewContainerRef}
-                mask={thumbnailMask}
-                onMaskPendingChange={video =>
-                  setMaskPending(prev => ({ ...prev, video }))
-                }
+                disabled={disabled}
               />
               {runAtPicker}
               <button
@@ -656,6 +626,46 @@ const Component: React.FC<Props> = ({
             </div>
             {isActive && formActions.submit}
           </div>
+          <ImagePicker
+            ref={imagePickerRef}
+            value={segment.imageEntry}
+            onChange={entry => {
+              if (entry && segment.ogpResult) {
+                update({ imageEntry: entry, ogpResult: null })
+                ogpFetch.clearOgpStatus()
+                return
+              }
+              update({ imageEntry: entry })
+            }}
+            disabled={disabled || !!segment.videoEntry}
+            previewContainerRef={imagePreviewContainerRef}
+            mask={thumbnailMask}
+            onMaskPendingChange={image =>
+              setMaskPending(prev => ({ ...prev, image }))
+            }
+          />
+          <VideoPicker
+            ref={videoPickerRef}
+            value={segment.videoEntry}
+            upload={uploadVideo}
+            onChange={entry => update({ videoEntry: entry })}
+            disabled={
+              disabled ||
+              !!segment.imageEntry ||
+              !!segment.ogpResult ||
+              scheduled
+            }
+            previewContainerRef={imagePreviewContainerRef}
+            mask={thumbnailMask}
+            onMaskPendingChange={video =>
+              setMaskPending(prev => ({ ...prev, video }))
+            }
+          />
+          {mediaNotice && (
+            <p role="status" className={styles["submit-reason"]}>
+              {t(mediaNotice)}
+            </p>
+          )}
           {/* 添付に応じて現れる追加操作は、現れたときに上の行の並びを崩さないよう別の行に置く */}
           {(hasMedia || ogpFetch.detectedUrl) && (
             <div

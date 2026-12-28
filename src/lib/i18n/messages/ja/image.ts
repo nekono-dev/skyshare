@@ -16,7 +16,6 @@ export const image = {
     "image.picker.removeAria": "画像{index}を削除",
     "image.picker.altAria": "画像{index}のaltテキストを編集",
     "image.picker.preparing": "画像プレビューを生成中...",
-    "image.picker.addAria": "画像追加",
     "image.picker.adjustThumbnail": "サムネ調整",
     "image.ogp.button": "リンクカードを取得",
     "image.ogp.remove": "リンクカードを取り外す",

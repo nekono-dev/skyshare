@@ -35,7 +35,7 @@ const openCropDialog = async (page: Page) => {
     await page.goto("/post/")
     await page.waitForLoadState("networkidle")
     await page
-        .locator('input[type="file"][accept="image/*"]')
+        .locator('input[data-testid="media-input"]')
         .first()
         .setInputFiles(await createImage(page))
     await page.getByRole("button", { name: "サムネ調整" }).click()

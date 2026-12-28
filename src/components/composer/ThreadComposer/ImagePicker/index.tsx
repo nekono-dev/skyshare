@@ -9,11 +9,9 @@ import type { DeferredMessage } from "@/lib/i18n/translate"
 import {
   forwardRef,
   useEffect,
-  useId,
   useImperativeHandle,
   useRef,
   useState,
-  type ChangeEvent,
   type RefObject,
 } from "react"
 import { createPortal } from "react-dom"
@@ -38,9 +36,7 @@ import type { ImageEntry } from "@/components/composer/ThreadComposer/rules/entr
 import { computeCroppedImageStyle } from "./croppedImageStyle"
 import MaskedSlotPreview from "./MaskedSlotPreview"
 import { maskKey, type ThumbnailMask } from "@/lib/image/thumbnailMask"
-import ui from "@/styles/ui.module.css"
 import styles from "./index.module.css"
-import pic from "@/images/image.svg"
 
 export type SlotCropState = {
   crop: { x: number; y: number }
@@ -64,7 +60,7 @@ type Props = {
   disabled?: boolean
   /**
    * 個別画像プレビューのグリッドを描画するポータル先。
-   * 画像追加ボタン列は内容量に合わせて幅を縮める領域に置かれるため、
+   * この部品はお知らせだけを置き場所に出すため、
    * プレビューグリッドはそこに直接描画せず、フォーム全幅を使えるこの
    * コンテナへポータルする。
    */
@@ -93,11 +89,11 @@ export type ImagePickerHandle = {
  * - `disabled`: 操作可否
  *
  * Output:
- * - 画像追加・個別サムネイル（削除/alt編集）UI と、命令的ハンドル経由で開くクロップダイアログ
+ * - 個別サムネイル（削除/alt編集）UI と、命令的ハンドル経由で開くクロップダイアログ
  *
  * 例:
  * - 入力: `{ value: null, disabled: false }`
- * - 出力: 画像追加ボタン（「サムネ調整」ボタンは `ThumbnailAdjustButton` として親が置く）
+ * - 出力: 何も出さない（画像を選ぶボタンは `MediaButton`、「サムネ調整」は `ThumbnailAdjustButton` を親が置く）
  */
 export const Component = forwardRef<ImagePickerHandle, Props>(
   function ImagePicker(
@@ -122,7 +118,6 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
     const [previewContainer, setPreviewContainer] =
       useState<HTMLDivElement | null>(null)
     const slotsRef = useRef<ImageSlot[]>([])
-    const inputId = useId()
     // 非同期処理が古い値を掴まないよう、最新の加工設定・値・通知先を ref で持つ。
     const maskRef = useRef(mask)
     maskRef.current = mask
@@ -438,22 +433,6 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
     }
 
     /**
-     * ファイル選択イベントを処理する。
-     *
-     * Input:
-     * - `event`: `<input type="file">` の change イベント
-     *
-     * Output:
-     * - 返り値なし（`addFiles` へ委譲）
-     */
-    const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
-      const input = event.currentTarget
-      const newFiles = input.files ? Array.from(input.files) : []
-      input.value = ""
-      await addFiles(newFiles)
-    }
-
-    /**
      * クロップダイアログを開く。
      *
      * 失敗時の方針:
@@ -659,37 +638,6 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
         {isPreparingPreview && (
           <Loading message={t("image.picker.preparing")} />
         )}
-        <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-          <label
-            htmlFor={inputId}
-            className={`${ui["base-button"]} ${ui["white-button"]} ${ui["nontext-button"]} ${ui["md-button"]}`}
-            aria-label={t("image.picker.addAria")}
-            aria-disabled={disabled}
-            style={{ cursor: disabled ? "default" : "pointer" }}
-          >
-            <img
-              src={pic.src}
-              width={18}
-              height={18}
-              style={{
-                width: "var(--size-icon-button)",
-                height: "var(--size-icon-button)",
-              }}
-              alt=""
-            />
-          </label>
-
-          <input
-            id={inputId}
-            type="file"
-            accept="image/*"
-            multiple
-            style={{ display: "none" }}
-            onChange={handleFileChange}
-            disabled={disabled}
-          />
-        </div>
-
         {overflowNotice && (
           <p role="status" className={styles["overflow-notice"]}>
             {overflowNotice.format(translator)}

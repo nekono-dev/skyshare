@@ -49,7 +49,6 @@ import {
 } from "@/lib/video/videoUploader"
 import ui from "@/styles/ui.module.css"
 import styles from "./index.module.css"
-import icon from "@/images/video.svg"
 
 /**
  * 動画の選択・先行アップロード・プレビューを担うコンポーネント。
@@ -80,8 +79,6 @@ type Props = {
   onChange: (entry: VideoEntry | null) => void
   /** 画像/OGP添付済み、または投稿処理中 */
   disabled?: boolean
-  /** `disabled` の理由（ボタンのツールチップに表示する） */
-  disabledReason?: string
   /** プレビューを描画するポータル先（フォーム全幅を使えるコンテナ） */
   previewContainerRef?: RefObject<HTMLDivElement | null>
   /** セルフラベル付きのときのサムネ加工（poster に加工してから再生ボタンを重ねる） */
@@ -115,7 +112,6 @@ export const Component = forwardRef<VideoPickerHandle, Props>(
       upload: uploadFile = uploadToVideoService,
       onChange,
       disabled = false,
-      disabledReason,
       previewContainerRef,
       mask,
       onMaskPendingChange,
@@ -123,7 +119,6 @@ export const Component = forwardRef<VideoPickerHandle, Props>(
     ref,
   ) {
     const { t } = useT()
-    const inputId = useId()
     const reselectId = useId()
     const [notice, setNotice] = useState<PlainMessageKey | null>(null)
     const [isPreparing, setIsPreparing] = useState(false)
@@ -368,14 +363,7 @@ export const Component = forwardRef<VideoPickerHandle, Props>(
     }
 
     // 動画は1本だけ。添付済みの間は追加ボタンを無効にする（差し替えは取り外すか選び直す）。
-    const pickerDisabled = disabled || isPreparing || value !== null
-    const buttonTitle = value
-      ? t("video.picker.exclusiveWithVideo")
-      : disabled
-        ? disabledReason
-        : t("video.picker.add")
     const upload = value?.upload
-
     const preview = value && (
       <div className={styles.preview} data-testid="video-preview">
         <MediaThumb
@@ -459,37 +447,6 @@ export const Component = forwardRef<VideoPickerHandle, Props>(
 
     return (
       <>
-        <span title={buttonTitle} style={{ display: "inline-flex" }}>
-          <label
-            htmlFor={inputId}
-            className={`${ui["base-button"]} ${ui["white-button"]} ${ui["nontext-button"]} ${ui["md-button"]}`}
-            aria-label={t("video.picker.addAria")}
-            aria-disabled={pickerDisabled}
-            style={{
-              cursor: pickerDisabled ? "default" : "pointer",
-              opacity: pickerDisabled ? 0.5 : undefined,
-            }}
-          >
-            <img
-              src={icon.src}
-              width={18}
-              height={18}
-              style={{
-                width: "var(--size-icon-button)",
-                height: "var(--size-icon-button)",
-              }}
-              alt=""
-            />
-          </label>
-          <input
-            id={inputId}
-            type="file"
-            accept={VIDEO_ACCEPT}
-            className={styles["hidden-input"]}
-            onChange={handleFileChange}
-            disabled={pickerDisabled}
-          />
-        </span>
         {notice && (
           <p className={styles.notice} role="alert">
             {t(notice)}

@@ -2,8 +2,6 @@
 import type { MessageEntries } from "../../messageEntries"
 
 export const video = {
-    "video.picker.add": "Add video",
-    "video.picker.addAria": "Add video",
     "video.picker.remove": "Remove video",
     "video.picker.reselect": "Choose another video",
     "video.picker.altAria": "Edit alt text for the video",

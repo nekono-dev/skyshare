@@ -19,7 +19,6 @@ export const image = {
     "image.picker.removeAria": "Delete image {index}",
     "image.picker.altAria": "Edit alt text for image {index}",
     "image.picker.preparing": "Generating image preview...",
-    "image.picker.addAria": "Add images",
     "image.picker.adjustThumbnail": "Adjust thumbnail",
     "image.ogp.button": "Fetch link card",
     "image.ogp.remove": "Remove link card",

@@ -1,7 +1,5 @@
 /** 動画投稿（添付・アップロード・再生）関連の文言（日本語）。 */
 export const video = {
-    "video.picker.add": "動画を追加",
-    "video.picker.addAria": "動画追加",
     "video.picker.remove": "動画を取り外す",
     "video.picker.reselect": "別の動画を選ぶ",
     "video.picker.altAria": "動画のaltテキストを編集",
