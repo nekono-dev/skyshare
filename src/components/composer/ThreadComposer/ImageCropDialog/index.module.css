@@ -1,78 +1,179 @@
-.title {
-  margin: 0;
-  font-family: var(--font-family-sans);
-  font-size: var(--font-size-lg);
-  line-height: var(--line-height-tight);
-  /* 黒の直書きはダークで読めないため、テーマの文字色にする */
-  color: var(--color-text);
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
 }
 
 .caption {
   margin: 0;
-  color: var(--color-muted);
-  font-family: var(--font-family-sans);
+  color: var(--color-text-muted);
   font-size: var(--font-size-sm);
   line-height: var(--line-height-normal);
 }
 
-.composite-area {
-  display: grid;
-  gap: var(--space-3);
-  width: 100%;
-  max-width: 920px;
-  margin-inline: auto;
+/* 指とマウスで、動かし方の説明を分ける */
+.for-mouse {
+  display: none;
 }
 
-.slot-container {
+@media (hover: hover) {
+  .for-mouse {
+    display: inline;
+  }
+  .for-touch {
+    display: none;
+  }
+}
+
+.slot {
+  position: relative;
   min-width: 0;
+  min-height: 0;
+}
+
+/* 選んでいる画像。絵より手前に枠を描き、指の操作は下の絵へ通す */
+.slot[data-selected]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--color-bluesky);
+  pointer-events: none;
+}
+
+.controls {
   display: flex;
-  justify-content: center;
-}
-
-.layout1 {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "slot0";
-}
-
-.layout2 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-areas: "slot0 slot1";
-}
-
-.layout3 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-areas:
-    "slot0 slot1"
-    "slot0 slot2";
-}
-
-.layout4 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-areas:
-    "slot0 slot1"
-    "slot2 slot3";
-}
-
-/*
-  ズームスライダー行。クロップビュー群とキャンセル/OKボタンの間に、
-  画像ごとのスライダーを横並び（flex）で配置する。各スライダーの並び順は
-  composite-area 内のスロット順（slot0, slot1, ...）に対応する。
-*/
-.zoom-controls {
-  display: flex;
+  flex-direction: column;
   gap: var(--space-3);
-  width: 100%;
-  max-width: 920px;
-  margin-inline: auto;
-}
-
-.zoom-slider {
-  flex: 1;
   min-width: 0;
 }
 
-.actions {
+.images {
   display: flex;
-  justify-content: flex-end;
   gap: var(--space-2);
+}
+
+.image {
+  width: 3.5rem;
+  height: 2.75rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--color-field-bg);
+  cursor: pointer;
+}
+
+.image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.image[aria-pressed="true"] {
+  box-shadow: 0 0 0 3px var(--color-bluesky);
+}
+
+.image:focus-visible {
+  outline: 2px solid var(--color-bluesky);
+  outline-offset: 4px;
+}
+
+/* 名前と数字の幅を決め、値が変わってもスライダーの位置を動かさない */
+.zoom {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr) 3rem;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.value {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.line {
+  width: 100%;
+  margin: 0;
+  border: none;
+  border-top: 1px solid var(--color-border);
+}
+
+/* 操作が画面に収まらなくても、OK をいつでも押せるよう下端に留める */
+.actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  background: var(--color-card-bg);
+}
+
+.actions > button {
+  flex: 1;
+}
+
+.fold.fold {
+  display: none;
+}
+
+@media (min-width: 848px) {
+  .fold.fold {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  .body {
+    grid-template-columns: minmax(0, 2.35fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas:
+      "card caption"
+      "card controls"
+      "card actions";
+    column-gap: var(--space-4);
+  }
+
+  .caption {
+    grid-area: caption;
+  }
+
+  .card {
+    grid-area: card;
+  }
+
+  .controls {
+    grid-area: controls;
+  }
+
+  .actions {
+    position: static;
+    grid-area: actions;
+    padding-block: 0;
+  }
+
+  .folded {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    grid-template-areas:
+      "card"
+      "actions";
+  }
+
+  .folded .caption,
+  .folded .controls {
+    display: none;
+  }
+
+  .folded .actions {
+    justify-content: flex-end;
+  }
+
+  .folded .actions > button {
+    flex: 0 0 9rem;
+  }
 }

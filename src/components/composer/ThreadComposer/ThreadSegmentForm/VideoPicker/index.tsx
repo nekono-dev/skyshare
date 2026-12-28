@@ -81,8 +81,10 @@ type Props = {
   disabled?: boolean
   /** プレビューを描画するポータル先（フォーム全幅を使えるコンテナ） */
   previewContainerRef?: RefObject<HTMLDivElement | null>
-  /** セルフラベル付きのときのサムネ加工（poster に加工してから再生ボタンを重ねる） */
-  mask?: ThumbnailMask | null
+  /** リンクカードの加工（poster に加工してから再生ボタンを重ねる） */
+  mask: ThumbnailMask
+  /** 調整の画面で加工を確定したとき */
+  onMaskChange: (mask: ThumbnailMask) => void
   /** 加工後のサムネを作り直している間 true。送信前に待たせるために親へ伝える */
   onMaskPendingChange?: (pending: boolean) => void
 }
@@ -114,6 +116,7 @@ export const Component = forwardRef<VideoPickerHandle, Props>(
       disabled = false,
       previewContainerRef,
       mask,
+      onMaskChange,
       onMaskPendingChange,
     },
     ref,
@@ -344,8 +347,12 @@ export const Component = forwardRef<VideoPickerHandle, Props>(
       _originalBlobs: Blob[],
       thumbnailBlob: Blob,
       cropStates: SlotCropState[],
+      newMask: ThumbnailMask,
     ) => {
       setCropDialogOpen(false)
+      // この絵には新しい加工が入っているため、作り直しを起こさないよう反映済みにしてから伝える
+      maskRef.current = newMask
+      onMaskChange(newMask)
       appliedMaskKeyRef.current = maskKey(maskRef.current)
       const latest = valueRef.current
       if (!latest) return

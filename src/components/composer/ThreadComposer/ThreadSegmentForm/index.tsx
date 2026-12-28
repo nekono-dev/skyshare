@@ -31,7 +31,6 @@ import MediaButton from "@/components/composer/ThreadComposer/ThreadSegmentForm/
 import { pickMedia } from "@/components/composer/ThreadComposer/ThreadSegmentForm/MediaButton/pickMedia"
 import SettingsDialog from "@/components/common/dialog/SettingsDialog"
 import PostGateFields from "@/components/composer/PostGateFields"
-import ThumbnailMaskControl from "@/components/composer/ThreadComposer/ThreadSegmentForm/ThumbnailMaskControl"
 import SelfLabelsSelect, {
   selfLabelNameKey,
 } from "@/components/composer/ThreadComposer/SelfLabelsSelect"
@@ -267,7 +266,7 @@ const Component: React.FC<Props> = ({
     .join("・")
   const [isDraggingMedia, setIsDraggingMedia] = useState(false)
   const imagePickerRef = useRef<ImagePickerHandle>(null)
-  // 画像か動画を添付しているか（サムネの調整とぼかしの操作を出す条件）
+  // 画像か動画を添付しているか（作り直すサムネがある条件）
   const hasMedia = !!segment.imageEntry || !!segment.videoEntry
   const isMaskReason = submitBlockedReason === "image.submit.waitMask"
   const [maskPending, setMaskPending] = useState({ image: false, video: false })
@@ -557,7 +556,7 @@ const Component: React.FC<Props> = ({
               )}
             </div>
           </div>
-          {((hasMedia && !linkCardDisabled) || ogpFetch.detectedUrl) && (
+          {(segment.videoEntry || ogpFetch.detectedUrl) && (
             <div
               className={`${ui["base-component"]} ${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-left"]} ${ui["toolbar-wrap"]}`}
               data-testid={`thread-segment-${index}-media-actions`}
@@ -567,13 +566,6 @@ const Component: React.FC<Props> = ({
                   disabled={disabled}
                   className={ui["compact-button"]}
                   onClick={() => videoPickerRef.current?.openCropDialog()}
-                />
-              )}
-              {hasMedia && !linkCardDisabled && (
-                <ThumbnailMaskControl
-                  mask={thumbnailMask}
-                  onChange={handleMaskChange}
-                  disabled={disabled}
                 />
               )}
               <span
@@ -705,6 +697,7 @@ const Component: React.FC<Props> = ({
             disabled={disabled || !!segment.videoEntry}
             previewContainerRef={imagePreviewContainerRef}
             mask={thumbnailMask}
+            onMaskChange={handleMaskChange}
             onMaskPendingChange={image =>
               setMaskPending(prev => ({ ...prev, image }))
             }
@@ -722,6 +715,7 @@ const Component: React.FC<Props> = ({
             }
             previewContainerRef={imagePreviewContainerRef}
             mask={thumbnailMask}
+            onMaskChange={handleMaskChange}
             onMaskPendingChange={video =>
               setMaskPending(prev => ({ ...prev, video }))
             }

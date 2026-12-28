@@ -6,8 +6,7 @@ import { loginWithAppPassword } from "./support"
 
 test.use({ hasTouch: true })
 
-const zoomSlider = (page: Page) =>
-    page.locator('input[type="range"][max="8"]').first()
+const zoomSlider = (page: Page) => page.getByRole("slider", { name: "拡大率" })
 const zoomValue = async (page: Page) =>
     Number(await zoomSlider(page).inputValue())
 

@@ -1,0 +1,34 @@
+/* 分け方は src/lib/image/postImageProcessing/geometry.ts の getSlotDefs と同じにする */
+.grid {
+  position: absolute;
+  inset: 0;
+  display: grid;
+}
+
+.layout1 {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "slot0";
+}
+
+.layout2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "slot0 slot1";
+}
+
+.layout3 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  grid-template-areas:
+    "slot0 slot1"
+    "slot0 slot2";
+}
+
+.layout4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  grid-template-areas:
+    "slot0 slot1"
+    "slot2 slot3";
+}

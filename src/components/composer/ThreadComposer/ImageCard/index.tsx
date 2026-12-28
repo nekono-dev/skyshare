@@ -1,12 +1,12 @@
 /**
  * 添付した画像を、共有したときのリンクカードの形で並べる。
  *
- * - 先頭の 4 枚がカードに入る。分け方は、実際に作る画像（`lib/image/postImageProcessing` の `getSlotDefs`）と
- *   同じにする。5 枚目からは、カードに入らない画像として別に並べる。
+ * - 先頭の 4 枚がカードに入る。5 枚目からは、カードに入らない画像として別に並べる。
  * - 画像を押すと選んだことを伝える。選んだ画像の操作（`panel`）は呼び出し側が渡す。
  */
 import type { ReactNode } from "react"
 import LinkCard from "@/components/common/media/LinkCard"
+import CardGrid from "@/components/common/media/LinkCard/CardGrid"
 import { useT } from "@/components/i18n/useTranslation"
 import {
   MAX_POST_IMAGES,
@@ -113,11 +113,9 @@ const ImageCard = ({
               )
             }
           >
-            <div
-              className={`${styles.grid} ${styles[`layout${inCard.length}`]}`}
-            >
+            <CardGrid count={inCard.length}>
               {inCard.map((item, index) => slot(item, index, ""))}
-            </div>
+            </CardGrid>
           </LinkCard>
           {outside.length > 0 && (
             <div className={styles.outside}>
