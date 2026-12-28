@@ -1,0 +1,37 @@
+.root {
+  scroll-margin-block: var(--space-3);
+}
+
+.root:focus {
+  outline: none;
+}
+
+/* スマホでは、下のメニューと新規投稿の丸いボタンに重ならない位置まで送る */
+@media (max-width: 639px) {
+  .root {
+    scroll-margin-bottom: 11rem;
+  }
+}
+
+.text {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.neutral.neutral:not(:disabled) {
+  color: var(--color-text);
+}
+
+/* 件数が増えても、確定とキャンセルのボタンが画面の中に残る高さで、中だけを送る */
+.root .posts {
+  max-height: min(40vh, 360px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

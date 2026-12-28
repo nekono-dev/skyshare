@@ -19,7 +19,7 @@ import { parseAtUri } from "@/lib/atproto/atUri"
 import Loading from "@/components/common/Loading"
 import MenuButton from "@/components/common/dialog/MenuButton"
 import ShareButtons from "@/components/share/ShareButtons"
-import EntryDeleteConfirmDialog from "@/components/entry/EntryDeleteConfirmDialog"
+import EntryDeletePanel from "@/components/entry/EntryDeletePanel"
 import { guestEntryPath } from "@/lib/guest"
 import openIcon from "@/images/open.svg"
 import shareIcon from "@/images/share.svg"
@@ -113,7 +113,7 @@ const Component = ({
     display,
     createError,
     deleteError,
-    isDeleteDialogOpen,
+    isDeleteOpen,
     isResolvingDeleteScope,
     deleteScope,
     createEntryFromPost,
@@ -228,7 +228,14 @@ const Component = ({
 
       {hideToolbar ? null : (
         <footer className={styles.footer}>
-          {isShareOpen ? (
+          {isDeleteOpen ? (
+            <EntryDeletePanel
+              deleteScope={deleteScope}
+              onDeleteLink={() => confirmDeleteEntry(false)}
+              onDeletePost={() => confirmDeleteEntry(true)}
+              onCancel={cancelDeleteEntry}
+            />
+          ) : isShareOpen ? (
             <ShareButtons
               getRequest={() => ({
                 postText: resolveShareBody({
@@ -318,15 +325,6 @@ const Component = ({
       {isWebSharing && !entryWebUrl && item.images.length > 0 ? (
         <Loading overlay message={t("post.card.loadingImages")} />
       ) : null}
-
-      <EntryDeleteConfirmDialog
-        open={isDeleteDialogOpen}
-        isDeleting={display.kind === "deleting"}
-        deleteScope={deleteScope}
-        onDeleteLink={() => confirmDeleteEntry(false)}
-        onDeletePost={() => confirmDeleteEntry(true)}
-        onCancel={cancelDeleteEntry}
-      />
     </article>
   )
 }

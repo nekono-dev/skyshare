@@ -45,10 +45,10 @@ export type UseSkyshareEntryStatusResult = {
     display: SkyshareEntryDisplayState
     createError: PlainMessageKey | null
     deleteError: PlainMessageKey | null
-    isDeleteDialogOpen: boolean
+    isDeleteOpen: boolean
     /** 削除範囲を判定中か */
     isResolvingDeleteScope: boolean
-    /** 削除確認ダイアログに渡す削除範囲の判定結果 */
+    /** 削除の確認に渡す削除範囲の判定結果 */
     deleteScope: EntryDeleteScope
     createEntryFromPost: () => void
     requestDeleteEntry: () => void
@@ -96,7 +96,7 @@ type Options = {
  * - `display`: 現在の表示状態（ineligible/creatable/creating/entry/deleting）
  * - `createError`/`deleteError`: 直近の操作エラーメッセージ
  * - `createEntryFromPost`: 作成ボタンの onClick から呼び出す実行関数
- * - `requestDeleteEntry`/`cancelDeleteEntry`/`confirmDeleteEntry`: 削除確認ダイアログの開閉・確定を行う関数
+ * - `requestDeleteEntry`/`cancelDeleteEntry`/`confirmDeleteEntry`: 削除の確認の開閉・確定を行う関数
  */
 export const useSkyshareEntryStatus = (
     item: TimelinePost,
@@ -109,7 +109,7 @@ export const useSkyshareEntryStatus = (
     }))
     const [createError, setCreateError] = useState<PlainMessageKey | null>(null)
     const [deleteError, setDeleteError] = useState<PlainMessageKey | null>(null)
-    const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
+    const [isDeleteOpen, setIsDeleteOpen] = useState(false)
     const [isResolvingDeleteScope, setIsResolvingDeleteScope] = useState(false)
     const [deleteScope, setDeleteScope] = useState<EntryDeleteScope>({
         kind: "unknown",
@@ -239,15 +239,15 @@ export const useSkyshareEntryStatus = (
     }
 
     /**
-     * Entry削除確認ダイアログを開く。
+     * Entry削除の確認を開く。
      *
      * 処理の趣旨:
-     * - 削除範囲と件数を確定してからダイアログを開く。ゲスト表示では通信せず
+     * - 削除範囲と件数を確定してから開く。ゲスト表示では通信せず
      *   `resolveGuestDeleteScope` で判定する。
      * - 判定中は`isResolvingDeleteScope`をtrueにし、連打による多重判定を防ぐ。
      *
      * Output:
-     * - なし（判定完了後、`isDeleteDialogOpen`をtrueにする）
+     * - なし（判定完了後、`isDeleteOpen`をtrueにする）
      */
     const requestDeleteEntry = () => {
         if (
@@ -271,7 +271,7 @@ export const useSkyshareEntryStatus = (
                       )
                     : resolveEntryDeleteScope(entry.sourceUri))
                 setDeleteScope(scope)
-                setIsDeleteDialogOpen(true)
+                setIsDeleteOpen(true)
             } finally {
                 isResolvingDeleteScopeRef.current = false
                 setIsResolvingDeleteScope(false)
@@ -280,10 +280,10 @@ export const useSkyshareEntryStatus = (
     }
 
     /**
-     * Entry削除確認ダイアログを閉じる（削除を実行しない）。
+     * Entry削除の確認を閉じる（削除を実行しない）。
      */
     const cancelDeleteEntry = () => {
-        setIsDeleteDialogOpen(false)
+        setIsDeleteOpen(false)
     }
 
     /**
@@ -302,7 +302,7 @@ export const useSkyshareEntryStatus = (
         }
         const entry = state.entry
 
-        setIsDeleteDialogOpen(false)
+        setIsDeleteOpen(false)
         isDeletingRef.current = true
         setState({ phase: "deleting", entry })
         setDeleteError(null)
@@ -347,7 +347,7 @@ export const useSkyshareEntryStatus = (
         display,
         createError,
         deleteError,
-        isDeleteDialogOpen,
+        isDeleteOpen,
         isResolvingDeleteScope,
         deleteScope,
         createEntryFromPost,

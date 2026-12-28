@@ -9,7 +9,11 @@ export const entry = {
     "entry.edit.aria": "Edit Entry",
     "entry.edit.heading": "Heading",
     "entry.edit.caption": "Caption",
+    "entry.edit.remaining": "Left",
     "entry.edit.updateFailed": "Failed to update the Entry.",
+    "entry.card.open": "Open",
+    "entry.deleteConfirm.title": "Choose what to delete",
+    "entry.deleteConfirm.orphanTitle": "Delete this Entry?",
     "entry.deleteConfirm.legacy":
         "This Entry was created with an older format and can't be deleted together with its Bluesky post. Delete only the Skyshare link, or delete the post directly on Bluesky.",
     "entry.deleteConfirm.unknown":
