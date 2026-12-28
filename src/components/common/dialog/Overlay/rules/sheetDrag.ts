@@ -3,7 +3,8 @@
  *
  * - 中身が一番上まで戻っているときだけ引ける。途中まで送っているときは中身が先に戻り、一番上に着いて
  *   からさらに引くと動き出す。指を離さずに続けられる。
- * - 文字の入力欄・スライダー・`data-no-sheet-drag` を付けた要素（画像をずらす枠など）からは引けない。
+ * - 投稿の本文は、欄の中を送っていなければ引ける。1 行の入力欄・スライダー・`data-no-sheet-drag` を
+ *   付けた要素（画像をずらす枠など）からは引けない。
  * - 引いている間は、中身のスクロールと iOS の伸び縮みを止める（一緒に動くと二重に動いて見えるため）。
  */
 
@@ -20,7 +21,6 @@ const SETTLE_MS = 180
 const NOT_DRAGGABLE = [
     "[data-no-sheet-drag]",
     "textarea",
-    '[contenteditable="true"]',
     'input:not([type="checkbox"]):not([type="radio"]):not([type="button"])',
 ].join(",")
 
@@ -29,6 +29,21 @@ const isScrolled = (target: Element, sheet: HTMLElement): boolean => {
     let element: Element | null = target
     while (element) {
         if (element.scrollTop > 0) return true
+        if (element === sheet) return false
+        element = element.parentElement
+    }
+    return false
+}
+
+/** `target` から `sheet` までの間に、中を送れる要素があるか。 */
+const isScrollable = (target: Element, sheet: HTMLElement): boolean => {
+    let element: Element | null = target
+    while (element) {
+        if (
+            element.scrollHeight > element.clientHeight + 1 &&
+            /auto|scroll/.test(getComputedStyle(element).overflowY)
+        )
+            return true
         if (element === sheet) return false
         element = element.parentElement
     }
@@ -93,6 +108,12 @@ export const attachSheetDrag = (
             const dy = clientY - start.y
             // 上へ送る動きと、中身が戻りきるまでの動きは、引いた距離に数えない
             if (dy < 0 || isScrolled(event.target as Element, sheet)) {
+                // 送る中身が無いのに動かすと、iOS では後ろの画面ごと動いてしまう
+                if (
+                    event.cancelable &&
+                    !isScrollable(event.target as Element, sheet)
+                )
+                    event.preventDefault()
                 start = { x: clientX, y: clientY, time: event.timeStamp }
                 return
             }

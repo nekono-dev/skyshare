@@ -56,7 +56,7 @@ const QuitPanel = ({ title, discard, keep, back, busy = false }: Props) => {
       />
       <button
         type="button"
-        className={styles.back}
+        className={`${button} ${ui["ghost-button"]} ${styles.back}`}
         disabled={busy}
         onClick={back.onClick}
       >

@@ -302,6 +302,23 @@ const Component: React.FC<Props> = ({
   const imagePreviewContainerRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<HTMLDivElement>(null)
 
+  // スマホの新規投稿で、本文以外（見出し・ボタン・添付など）の高さを測り、本文の欄の上限を決められるようにする
+  useEffect(() => {
+    const editor = editorRef.current
+    const sheet = editor?.closest<HTMLElement>("[data-overlay-content]")
+    if (!editor || !sheet || !isActive || variant !== "dialog") return
+    const measure = () => {
+      const rest = sheet.scrollHeight - editor.offsetHeight
+      editor.style.setProperty("--composer-rest", `${rest}px`)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(sheet)
+    for (const child of sheet.querySelectorAll("form, form > *"))
+      observer.observe(child)
+    return () => observer.disconnect()
+  }, [isActive, variant])
+
   const update = (partial: Partial<SegmentState>) =>
     onChange({ ...segment, ...partial })
 
@@ -497,7 +514,7 @@ const Component: React.FC<Props> = ({
             {canRemove && (
               <button
                 type="button"
-                className={styles["remove-text-button"]}
+                className={`${ui["base-button"]} ${ui["text-button"]} ${ui["compact-button"]} ${ui["ghost-button"]} ${ui["ghost-red"]} ${styles["remove-active"]}`}
                 aria-label={t("post.segment.removeActive")}
                 disabled={disabled}
                 onClick={removeSelf}
@@ -515,7 +532,7 @@ const Component: React.FC<Props> = ({
           <div className={styles["settings-row"]}>
             <button
               type="button"
-              className={styles["settings-button"]}
+              className={`${ui["base-button"]} ${ui["text-button"]} ${ui["compact-button"]} ${ui["ghost-button"]} ${ui["ghost-accent"]} ${ui["disclosure-button"]} ${styles["settings-button"]}`}
               disabled={disabled}
               aria-haspopup="dialog"
               aria-expanded={settingsOpen}
@@ -757,7 +774,7 @@ const Component: React.FC<Props> = ({
               {canRemove && (
                 <button
                   type="button"
-                  className={`${ui["base-button"]} ${ui["text-button"]} ${ui["white-button"]} ${styles["remove-button"]}`}
+                  className={`${ui["base-button"]} ${ui["text-button"]} ${ui["compact-button"]} ${ui["ghost-button"]} ${ui["ghost-red"]} ${styles["remove-button"]}`}
                   disabled={disabled}
                   aria-label={t("post.segment.removeAria")}
                   onClick={e => {

@@ -29,7 +29,7 @@ import styles from "./index.module.css"
  *   一番外側が保存したスクロール位置だけを基準に正しく復元されるようにする。
  * - ブラウザ環境では `createPortal` で `document.body` 配下へ描画する。
  * - `mobile` で、スマホ幅での置き方を選ぶ。どちらも、中身のどこからでも下に引いて閉じられる。
- *   `sheet` は画面の下側に置く。`full` は上端に固定して画面いっぱいに広げ、キーボードの上に収める。
+ *   `sheet` は画面の下側に置く。`tall-sheet` は、半分ほどの高さで開いて中身に合わせて上へ広がり、キーボードの上に収まる。
  *   それより広い画面では、どちらも中央に置く。
  */
 
@@ -41,7 +41,7 @@ type Props = {
   contentClassName?: string
   contentStyle?: React.CSSProperties
   /** スマホ幅での置き方。指定しなければ、広い画面と同じく中央に置く */
-  mobile?: "sheet" | "full"
+  mobile?: "sheet" | "tall-sheet"
 }
 
 /** スマホ幅の置き方を使う幅。index.module.css の境界と揃える */
@@ -114,7 +114,8 @@ const Overlay: React.FC<Props> = ({
     if (!open || !mobile || !content) return
     if (!window.matchMedia(MOBILE_QUERY).matches) return
     const detach = [attachSheetDrag(content, () => onCloseRef.current())]
-    if (mobile === "full") detach.push(attachVisibleArea(content))
+    if (mobile === "tall-sheet")
+      detach.push(attachVisibleArea(content.parentElement!))
     return () => detach.forEach(fn => fn())
   }, [open, mobile])
 

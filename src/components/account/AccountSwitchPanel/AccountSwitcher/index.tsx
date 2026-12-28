@@ -106,7 +106,7 @@ const AccountCard = ({
         )}
         <button
           type="button"
-          className={`${ui["base-button"]} ${ui["text-button"]} ${ui["white-button"]} ${styles["logout-button"]}`}
+          className={`${ui["base-button"]} ${ui["text-button"]} ${ui["ghost-button"]} ${styles["logout-button"]}`}
           aria-expanded={confirming}
           onClick={() => setConfirming(open => !open)}
         >

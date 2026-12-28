@@ -22,6 +22,7 @@ import {
   toggleGateRule,
   type GateRule,
 } from "./rules/gateSelection"
+import ui from "@/styles/ui.module.css"
 import styles from "./index.module.css"
 
 const RULES: { rule: GateRule; labelKey: PlainMessageKey }[] = [
@@ -30,7 +31,9 @@ const RULES: { rule: GateRule; labelKey: PlainMessageKey }[] = [
   { rule: "allowFollowing", labelKey: "post.gate.following" },
 ]
 
-/** 選択を切り替える、丸いボタン */
+const CHIP = `${ui["base-button"]} ${ui["text-button"]} ${ui["gray-button"]} ${ui["chip-button"]}`
+
+/** 選択を切り替えるボタン */
 const Chip = ({
   pressed,
   disabled,
@@ -44,7 +47,7 @@ const Chip = ({
 }) => (
   <button
     type="button"
-    className={styles.chip}
+    className={CHIP}
     aria-pressed={pressed}
     disabled={disabled}
     onClick={onClick}
@@ -132,7 +135,7 @@ const PostGateFields = ({
           ))}
           <button
             type="button"
-            className={`${styles.chip} ${styles["list-toggle"]}`}
+            className={`${CHIP} ${ui["disclosure-button"]}`}
             aria-expanded={listsOpen}
             aria-controls={listPanelId}
             disabled={disabled || !accountDid}

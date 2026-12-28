@@ -4,7 +4,7 @@
  * - ボタンは、サイドバーのある幅ではその中に、スマホ幅では右下に浮かべる。固定表示のフォームと重なる間は、
  *   フォームの中のボタンを覆わないよう隠す。
  * - 投稿フォームは持たず、`children`（置き場所）として受け取る。固定表示のフォームと同じものを使うため。
- * - スマホ幅では、上端に固定して画面いっぱいに開く。中身が増えても上端が動かない。
+ * - スマホ幅では、画面の下半分に開き、文章が増えると上へ広がる。
  */
 import { useT } from "@/components/i18n/useTranslation"
 import React, { useEffect, useRef, useState } from "react"
@@ -123,7 +123,7 @@ const PostLauncher: React.FC<{
           sidebarActionEl,
         )}
 
-      <Overlay open={open} onClose={onRequestClose} mobile="full">
+      <Overlay open={open} onClose={onRequestClose} mobile="tall-sheet">
         <div
           role="dialog"
           aria-label={t("post.composer.formAria")}

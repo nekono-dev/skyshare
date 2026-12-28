@@ -109,6 +109,13 @@
     .white-button: 白系統のボタンスタイル
     .blue-button: 青系統のボタンスタイル
     .gray-button: グレー系統のボタンスタイル
+    .ghost-button: 背景の無いボタンスタイル。行の中に並べる、控えめな操作に使う。色は既定が控えめな灰色で、
+      .ghost-accent（青）・.ghost-red（取り消せない操作）を併用して変える
+
+  選択
+    .chip-button: 押すたびに選択を切り替えるボタン。.text-button・.gray-button と併用し、選択中は
+      aria-pressed="true" で示す
+    .disclosure-button: 押すと何かが開くボタン。後ろに山形を付ける。開いている間は aria-expanded="true"
 
   サイズ
     .md-button: 中サイズのボタンスタイル
@@ -281,6 +288,53 @@
   border-color: var(--color-disabled-button-border);
 }
 
+/* 背景の無いボタン。押せる範囲と形は、ほかのテキストボタンと同じ */
+:local(.ghost-button) {
+  background: transparent;
+  color: var(--color-text-muted);
+  border-color: transparent;
+}
+:local(.ghost-button):local(.ghost-accent) {
+  color: var(--color-accent-text);
+}
+:local(.ghost-button):local(.ghost-red) {
+  color: var(--color-red-text);
+}
+:local(.ghost-button):not(:disabled):hover {
+  background: var(--color-gray-button-bg);
+}
+:local(.ghost-button):disabled {
+  color: var(--color-text-disabled);
+}
+
+/* 選択を切り替えるボタン */
+:local(.chip-button)[aria-pressed="true"]:not(:disabled) {
+  background: var(--surface-muted);
+  border-color: var(--color-bluesky);
+  color: var(--color-info-soft-text);
+}
+
+/* 押すと開くボタンの山形 */
+:local(.disclosure-button) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+:local(.disclosure-button)::after {
+  content: "";
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-top: -0.25rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+:local(.disclosure-button)[aria-expanded="true"]::after {
+  margin-top: 0.25rem;
+  transform: rotate(-135deg);
+}
+
 /* アイコンボタン（正方形なら円、幅≠高さでも楕円にせず左右を半円にするためピル形の値を使う） */
 :local(.nontext-button) {
   padding: 0;
@@ -317,6 +371,7 @@
     padding-inline: calc(var(--btn-padding-x) * 0.875);
   }
 
+  :local(.text-button):local(.compact-button):local(.ghost-button),
   :local(.text-button):local(.compact-button):local(.white-button) {
     padding-inline: var(--space-1);
   }

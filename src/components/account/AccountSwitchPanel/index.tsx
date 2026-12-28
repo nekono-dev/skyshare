@@ -8,6 +8,7 @@ import { useState } from "react"
 import AccountSwitcher, {
   type AccountItem,
 } from "@/components/account/AccountSwitchPanel/AccountSwitcher"
+import QuickLauncher from "@/components/composer/QuickLauncher"
 import LoginForm from "@/components/account/LoginForm"
 import ui from "@/styles/ui.module.css"
 
@@ -28,6 +29,7 @@ export const Component = () => {
 
   return (
     <>
+      <QuickLauncher />
       <AccountSwitcher onReauthRequired={setReauthTarget} />
 
       <h2 className={ui.subject} style={{ marginTop: "2rem" }}>

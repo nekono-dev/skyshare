@@ -1,35 +1,4 @@
-/* 「キャンセル」と「下書き」。行の中に収まる、背景の無い文字のボタン。左端は行の端にそろえる */
-.plain-button {
-  min-height: 44px;
-  padding: 0 var(--space-2) 0 0;
-  border: none;
-  background: transparent;
-  color: var(--color-text-muted);
-  font: inherit;
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-/* 行の右端に置く、青い文字のもの */
-.accent-button {
-  flex: none;
-  padding: 0 0 0 var(--space-2);
-  color: var(--color-accent-text);
-}
-
-.plain-button:focus-visible {
-  outline: 2px solid var(--color-bluesky);
-  outline-offset: -2px;
-  border-radius: var(--radius-sm);
-}
-
-.plain-button:disabled {
-  color: var(--color-text-disabled);
-  cursor: not-allowed;
-}
-
-/* スマホの新規投稿では、画面いっぱいに伸ばす（本文の欄が伸び、ボタンは画面の下に来る） */
+/* スマホの新規投稿では、画面の高さが余っていれば、本文の欄を伸ばして埋める */
 @media (max-width: 639px) {
   .fill {
     display: flex;
