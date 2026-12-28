@@ -57,7 +57,7 @@ export type UseSkyshareEntryStatusResult = {
 }
 
 type Options = {
-    /** 作成成功直後（共有ダイアログを開く等）に呼び出す副作用 */
+    /** 作成成功直後（共有先のボタンを出す等）に呼び出す副作用 */
     onCreated?: (entry: TimelineSkyshareEntry) => void
     /** Entry の作成・削除に成功した直後に、新しい Entry（削除時は null）を渡して呼び出す */
     onEntryChange?: (entry: TimelineSkyshareEntry | null) => void

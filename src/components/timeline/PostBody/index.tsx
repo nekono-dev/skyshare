@@ -2,6 +2,7 @@
  * Timeline と投稿詳細で共有する投稿本文・メディア・埋め込みの表示部。
  * カードの枠と背景は呼び出し側が担う。
  */
+import type { ReactNode } from "react"
 import { useFormat, useT } from "@/components/i18n/useTranslation"
 import Avatar from "@/components/common/media/Avatar"
 import ImageGallery from "@/components/image/ImageGallery"
@@ -20,6 +21,8 @@ import type {
 import styles from "./index.module.css"
 
 type Props = {
+  /** 作者の行の右端に置く操作 */
+  headerAction?: ReactNode
   author: { handle: string; displayName?: string; avatar?: string }
   /** ISO文字列 */
   createdAt: string
@@ -79,6 +82,7 @@ const PostBody = ({
   quote,
   sourceLinkUrl,
   engagement,
+  headerAction,
 }: Props) => {
   const { t } = useT()
   const { formatDateTime } = useFormat()
@@ -98,10 +102,13 @@ const PostBody = ({
 
         <div className={styles["author-meta"]}>
           <div className={styles["author-name-row"]}>
-            {author.displayName ? <strong>{author.displayName}</strong> : null}
-            <span className={styles.handle}>@{author.handle}</span>
+            <strong>{author.displayName || `@${author.handle}`}</strong>
           </div>
           <p className={styles["created-at"]}>
+            {author.displayName ? (
+              <span className={styles.handle}>@{author.handle}</span>
+            ) : null}
+            {author.displayName ? <span aria-hidden>・</span> : null}
             {postUrl ? (
               <a
                 className={styles["created-at-link"]}
@@ -116,6 +123,9 @@ const PostBody = ({
             )}
           </p>
         </div>
+        {headerAction ? (
+          <div className={styles["header-action"]}>{headerAction}</div>
+        ) : null}
       </div>
 
       {text ? (

@@ -8,13 +8,18 @@
 .author-block {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-width: 0;
 }
 
 .author-meta {
   flex: 1 1 auto;
   min-width: 0;
+}
+
+.header-action {
+  flex: none;
+  align-self: flex-start;
 }
 
 .author-name-row {
@@ -35,7 +40,22 @@
 
 .created-at {
   margin: var(--space-0) 0 0;
+  display: flex;
   font-size: var(--font-size-sm);
+  white-space: nowrap;
+}
+
+@media (max-width: 639px) {
+  .created-at {
+    font-size: var(--font-size-xs);
+  }
+}
+
+/* 長いハンドルは省き、日時まで 1 行に収める */
+.handle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .created-at-link {
@@ -50,7 +70,6 @@
 .text {
   min-width: 0;
   margin: 0;
-  margin-left: var(--space-2);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: 1.65;
