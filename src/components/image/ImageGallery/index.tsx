@@ -14,6 +14,8 @@ import styles from "./index.module.css"
 type Props = {
   images: SourceImage[]
   interactive?: boolean
+  /** 画像の左下に重ねる題名。X などのリンクカードの見え方に合わせる */
+  overlayTitle?: string
 }
 
 /**
@@ -22,11 +24,16 @@ type Props = {
  * Input:
  * - `images`: 最大 `MAX_POST_IMAGES` 枚（超過分は描画しない）
  * - `interactive`: 既定 `true`
+ * - `overlayTitle`: 左下に重ねる題名（空なら出さない）
  *
  * Output:
  * - 画像が0枚の場合 `null`
  */
-const ImageGallery = ({ images: allImages, interactive = true }: Props) => {
+const ImageGallery = ({
+  images: allImages,
+  interactive = true,
+  overlayTitle,
+}: Props) => {
   const { t } = useT()
   const images = allImages.slice(0, MAX_POST_IMAGES)
   const layout = resolveGalleryLayout(images)
@@ -107,6 +114,14 @@ const ImageGallery = ({ images: allImages, interactive = true }: Props) => {
             </button>
           )
         })}
+        {overlayTitle ? (
+          <span
+            className={styles["overlay-title"]}
+            data-testid="image-overlay-title"
+          >
+            {overlayTitle}
+          </span>
+        ) : null}
       </div>
       {interactive && openIndex !== null && (
         <ImageLightbox

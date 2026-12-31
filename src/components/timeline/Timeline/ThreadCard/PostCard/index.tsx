@@ -2,6 +2,7 @@
  * Bluesky 投稿と Entry の visual、共有・Entry 操作をカードに表示する。
  * 「共有」を押すと、同じ行が共有先のボタンに入れ替わる。削除などは「…」のメニューに入れる。
  * Entry visual は OGP 比率（1200×630）で全体を表示し、拡大操作の対象にしない。
+ * 共有後の X のリンクカードと同じく、左下に Entry の題名を重ねる。
  */
 
 import { useT } from "@/components/i18n/useTranslation"
@@ -210,6 +211,7 @@ const Component = ({
         unsupportedVideo={unsupportedVideo}
         videoFallbackUrl={guestMode ? undefined : item.url}
         imagesInteractive={imagesInteractive}
+        imageOverlayTitle={showEntryVisual ? activeEntry?.heading : undefined}
         headerAction={
           hideToolbar ? undefined : (
             <MenuButton

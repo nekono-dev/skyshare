@@ -7,6 +7,7 @@
  */
 .grid {
   display: grid;
+  position: relative;
   gap: 2px;
   border-radius: var(--radius-md);
   overflow: hidden;
@@ -43,6 +44,25 @@
 button.grid-cell,
 button.strip-cell {
   cursor: zoom-in;
+}
+
+/* 画像の明るさによらず読めるよう、表示テーマに関係なく黒地に白文字にする */
+.overlay-title {
+  position: absolute;
+  left: var(--space-2);
+  bottom: var(--space-2);
+  max-width: calc(100% - var(--space-2) * 2);
+  box-sizing: border-box;
+  padding: var(--space-0) var(--space-2);
+  border-radius: var(--radius-xs);
+  background: rgba(0, 0, 0, 0.72);
+  color: var(--color-white);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-loose);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .img {
