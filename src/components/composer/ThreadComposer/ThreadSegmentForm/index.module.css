@@ -159,6 +159,15 @@
   margin-left: calc(-1 * var(--icon-inset));
 }
 
+/* 絵のアイコンと同じ色と大きさで「Aa」を見せる */
+.special-button.special-button {
+  color: var(--color-bluesky);
+  font-family: inherit;
+  font-size: calc(var(--size-icon-button) * 0.85);
+  font-weight: 700;
+  line-height: 1;
+}
+
 /* 今の投稿の設定をまとめて示し、押すと設定の画面を開く */
 .settings-button {
   min-width: 0;
