@@ -1,15 +1,55 @@
 /**
- * 要素を、キーボードを除いた「実際に見えている範囲」に合わせる。
+ * 要素を、キーボードを除いた「実際に見えている範囲」に合わせ、キーボードが出ているかも伝える。
  *
- * iOS は、キーボードを出しても画面の大きさ（`dvh`）を変えず、上に重ねる。そのため CSS だけでは
- * 下の方がキーボードに隠れる。見えている範囲は `visualViewport` で得て、CSS の変数で渡す。
+ * - iOS は、キーボードを出しても画面の大きさ（`dvh`）を変えず、上に重ねる。見えている範囲は
+ *   `visualViewport` で得て、CSS の変数で渡す。
+ * - iOS は、キーボードが動き終わるまで新しい大きさを知らせず、その間にカーソルが見えるよう画面を押し上げる。
+ *   押し上げてから戻る動きを避けるため、前に測った高さを覚えておき、入力欄に移った時点で先に合わせる。
  */
 
 /** キーボードが動き終わるまでに測り直す時刻（ms） */
 const SETTLE_MS = [100, 300, 600, 1000]
+/** 見えている高さが画面のこの割合より低ければ、キーボードが出ているとみなす */
+const KEYBOARD_RATIO = 0.65
+/** 先に合わせた後、キーボードが出てこなければ（外付けのキーボードなど）測った大きさに戻すまでの時間（ms） */
+const EXPECT_MS = 900
+/** キーボードが出たときの見えている高さの保存先 */
+const STORAGE_KEY = "keyboardVisibleHeight"
+
+const EDITABLE =
+    'textarea, [contenteditable="true"], input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="file"])'
+
+const isEditable = (target: EventTarget | null): boolean =>
+    target instanceof Element && target.matches(EDITABLE)
+
+/** 画面の向きが変わると高さも変わるため、幅とともに保存する */
+const readRememberedHeight = (): number | null => {
+    try {
+        const [width, height] = (
+            window.localStorage.getItem(STORAGE_KEY) ?? ""
+        ).split(":")
+        return Number(width) === window.innerWidth && Number(height) > 0
+            ? Number(height)
+            : null
+    } catch {
+        return null
+    }
+}
+
+const rememberHeight = (height: number): void => {
+    try {
+        window.localStorage.setItem(
+            STORAGE_KEY,
+            `${window.innerWidth}:${Math.round(height)}`,
+        )
+    } catch {
+        // 保存できなければ、次もキーボードが動き終わってから合わせる
+    }
+}
 
 /**
- * Input: `element` は大きさを合わせる要素。`--visible-top` と `--visible-height` を受け取る
+ * Input: `element` は大きさを合わせる要素。`--visible-top`・`--visible-height` と、キーボードが出ている間だけ
+ *   `data-keyboard-open` を受け取る
  *
  * Output: 合わせるのをやめる関数。`visualViewport` がなければ何もせず、CSS の既定値に任せる
  */
@@ -17,11 +57,31 @@ export const attachVisibleArea = (element: HTMLElement): (() => void) => {
     const viewport = window.visualViewport
     if (!viewport) return () => {}
 
+    /** キーボードが出てくるのを見越して合わせている間か。この間は、動く前の大きさで上書きしない */
+    let expecting = false
+    let expectTimer: ReturnType<typeof setTimeout> | undefined
+    /** キーボードが閉じる途中か。途中で合わせると 2 段に動くため、閉じきるまで今のまま待つ */
+    let closing = false
+
+    const apply = (top: number, height: number, keyboardOpen: boolean) => {
+        element.style.setProperty("--visible-top", `${top}px`)
+        element.style.setProperty("--visible-height", `${height}px`)
+        element.toggleAttribute("data-keyboard-open", keyboardOpen)
+    }
+
     const update = () => {
         // 指で拡大しているときは、拡大した一部分に縮めず、そのまま見せる
         if (viewport.scale > 1.01) return
-        element.style.setProperty("--visible-top", `${viewport.offsetTop}px`)
-        element.style.setProperty("--visible-height", `${viewport.height}px`)
+        const isNarrow = viewport.height < window.screen.height * KEYBOARD_RATIO
+        const keyboardOpen = isNarrow && isEditable(document.activeElement)
+        if (expecting && !keyboardOpen) return
+        if (closing && isNarrow && !keyboardOpen) return
+        closing = false
+        if (keyboardOpen) {
+            expecting = false
+            rememberHeight(viewport.height)
+        }
+        apply(viewport.offsetTop, viewport.height, keyboardOpen)
     }
     // iOS は、キーボードの出入りの途中の大きさで通知を終えることがある。動き終わる頃まで何度か測り直す
     const timers = new Set<ReturnType<typeof setTimeout>>()
@@ -35,18 +95,56 @@ export const attachVisibleArea = (element: HTMLElement): (() => void) => {
             timers.add(timer)
         }
     }
+
+    const handleFocusIn = (event: FocusEvent) => {
+        // ボタンなどへ移ったときは、キーボードが閉じきるまで動かさない（押そうとした位置からずれるため）
+        if (!isEditable(event.target)) return
+        closing = false
+        const height = readRememberedHeight()
+        if (
+            height !== null &&
+            height < viewport.height &&
+            viewport.scale <= 1.01 &&
+            window.matchMedia("(pointer: coarse)").matches
+        ) {
+            expecting = true
+            apply(viewport.offsetTop, height, true)
+            clearTimeout(expectTimer)
+            expectTimer = setTimeout(() => {
+                expecting = false
+                update()
+            }, EXPECT_MS)
+        }
+        updateUntilSettled()
+    }
+    const handleFocusOut = () => {
+        expecting = false
+        clearTimeout(expectTimer)
+        closing = true
+        updateUntilSettled()
+        // 画面の高さがもともと低いときは閉じたと分からないため、待つのをやめて測った大きさに合わせる
+        const timer = setTimeout(() => {
+            timers.delete(timer)
+            closing = false
+            update()
+        }, EXPECT_MS)
+        timers.add(timer)
+    }
+
     updateUntilSettled()
     viewport.addEventListener("resize", update)
     viewport.addEventListener("scroll", update)
-    element.addEventListener("focusin", updateUntilSettled)
-    element.addEventListener("focusout", updateUntilSettled)
+    element.addEventListener("focusin", handleFocusIn)
+    element.addEventListener("focusout", handleFocusOut)
     return () => {
         timers.forEach(clearTimeout)
+        clearTimeout(expectTimer)
         viewport.removeEventListener("resize", update)
         viewport.removeEventListener("scroll", update)
-        element.removeEventListener("focusin", updateUntilSettled)
-        element.removeEventListener("focusout", updateUntilSettled)
+        element.removeEventListener("focusin", handleFocusIn)
+        element.removeEventListener("focusout", handleFocusOut)
         element.style.removeProperty("--visible-top")
         element.style.removeProperty("--visible-height")
+        element.removeAttribute("data-keyboard-open")
     }
 }

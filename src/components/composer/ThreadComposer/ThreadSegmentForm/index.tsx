@@ -108,7 +108,7 @@ type Props = {
     quitPanel: React.ReactNode
     /** 投稿の設定の右: 下書きを開く */
     drafts: React.ReactNode
-    /** 道具の行の上: 投稿後に開く共有先 */
+    /** いちばん下: 投稿後に開く共有先。「投稿」が画面の隅に来ないよう、その下に置く */
     shareTarget: React.ReactNode
     /** 道具の行の右端: クリエイターモードの切り替えと、投稿する */
     submit: React.ReactNode
@@ -343,7 +343,15 @@ const Component: React.FC<Props> = ({
     const sheet = editor?.closest<HTMLElement>("[data-overlay-content]")
     if (!editor || !sheet || !isActive || variant !== "dialog") return
     const measure = () => {
-      const rest = sheet.scrollHeight - editor.offsetHeight
+      // 上限に達していない欄の下の余白は、文章が増えれば使えるので、ほかの部品の高さに数えない
+      const wrapper = editor.parentElement!
+      const box = getComputedStyle(wrapper)
+      const edges =
+        parseFloat(box.paddingTop) +
+        parseFloat(box.paddingBottom) +
+        wrapper.offsetHeight -
+        wrapper.clientHeight
+      const rest = sheet.scrollHeight - wrapper.offsetHeight + edges
       editor.style.setProperty("--composer-rest", `${rest}px`)
     }
     measure()
@@ -632,7 +640,10 @@ const Component: React.FC<Props> = ({
             <CharacterCounters value={segment.text} counters={textCounters} />
           </div>
           {isActive && formActions.quitPanel}
-          <div className={styles["settings-row"]}>
+          <div
+            className={`${styles["settings-row"]} ${styles["hidden-with-keyboard"]}`}
+            data-testid="composer-settings-row"
+          >
             <button
               type="button"
               className={`${ui["base-button"]} ${ui["text-button"]} ${ui["compact-button"]} ${ui["ghost-button"]} ${ui["ghost-accent"]} ${ui["disclosure-button"]} ${ui["flush-start"]} ${styles["settings-button"]}`}
@@ -685,7 +696,6 @@ const Component: React.FC<Props> = ({
             </div>
           </SettingsDialog>
 
-          {isActive && formActions.shareTarget}
           <div
             className={`${styles.tools} ${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-between"]} ${ui["toolbar-wrap"]}`}
           >
@@ -803,6 +813,13 @@ const Component: React.FC<Props> = ({
             >
               {t(submitBlockedReason)}
             </p>
+          )}
+          {isActive && (
+            <div
+              className={`${styles["share-target"]} ${styles["hidden-with-keyboard"]}`}
+            >
+              {formActions.shareTarget}
+            </div>
           )}
         </div>
 
