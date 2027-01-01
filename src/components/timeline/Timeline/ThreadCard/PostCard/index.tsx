@@ -2,6 +2,7 @@
  * Bluesky 投稿と Entry の visual、共有・Entry 操作をカードに表示する。
  * 「共有」を押すと、同じ行が共有先のボタンに入れ替わる。削除などは「…」のメニューに入れる。
  * Entry visual は OGP 比率（1200×630）で全体を表示し、拡大操作の対象にしない。
+ * 共有後の X のリンクカードと同じく、左下に Entry の題名を重ねる。
  */
 
 import { useT } from "@/components/i18n/useTranslation"
@@ -185,13 +186,27 @@ const Component = ({
   const imagesInteractive = entryVisualImages === undefined
   // カードのグレーアウト判定は、作成ボタンだけを抑制する postCreateEntryButton と独立している。
   // 共有先を開いている間は、ボタンが押せないように見えないよう、下げない。
-  const isMuted = !isShareOpen && (muted ?? display.kind === "ineligible")
+  // リンクカードのある投稿も、カードの画像が薄れて見えないよう、下げない。
+  const isMuted =
+    !isShareOpen && !item.linkCard && (muted ?? display.kind === "ineligible")
 
   // false は操作ボタンだけを隠し、カード自体の適格性表示は変えない。
   const actionsDisplay: SkyshareEntryDisplayState =
     postCreateEntryButton === false && display.kind === "creatable"
       ? { kind: "ineligible" }
       : display
+
+  /** 共有文の本文とリンクカードの URL。リンクカードだけの投稿でも、URL が共有文に入る */
+  const sharedBody = () => {
+    const { text, linkCardUrl } = resolveShareBody({
+      text: item.text,
+      facets: item.facets ?? [],
+      entryUrl: entryWebUrl ?? null,
+      linkCardUrl: item.linkCard?.uri ?? "",
+      preferSkyshareLinkCard: readEffectiveLinkCardPriority(),
+    })
+    return { postText: text, linkCardUrl }
+  }
 
   const actionClass = `${ui["base-button"]} ${ui["text-button"]} ${ui["compact-button"]} ${ui["ghost-button"]} ${ui["ghost-accent"]} ${styles.action}`
 
@@ -210,6 +225,9 @@ const Component = ({
         unsupportedVideo={unsupportedVideo}
         videoFallbackUrl={guestMode ? undefined : item.url}
         imagesInteractive={imagesInteractive}
+        linkCard={showEntryVisual ? undefined : item.linkCard}
+        linkCardOverlay
+        imageOverlayTitle={showEntryVisual ? activeEntry?.heading : undefined}
         headerAction={
           hideToolbar ? undefined : (
             <MenuButton
@@ -253,15 +271,8 @@ const Component = ({
             <ShareButtons
               getRequest={() =>
                 shareRequest ?? {
-                  postText: resolveShareBody({
-                    text: item.text,
-                    facets: item.facets ?? [],
-                    entryUrl: entryWebUrl ?? null,
-                    linkCardUrl: "",
-                    preferSkyshareLinkCard: readEffectiveLinkCardPriority(),
-                  }).text,
+                  ...sharedBody(),
                   entryUrl: entryWebUrl ?? null,
-                  linkCardUrl: "",
                 }
               }
               onOpenMenu={isWebShareSupported ? shareViaWebApi : null}

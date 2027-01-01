@@ -40,12 +40,16 @@ type Props = {
   videoFallbackUrl?: string
   /** false の場合、画像を拡大表示できない静的な表示にする（既定 true） */
   imagesInteractive?: boolean
+  /** 画像の左下に重ねる題名 */
+  imageOverlayTitle?: string
   /** 指定時は日時表示を Bluesky ページへのリンク（target=_blank）にする */
   postUrl?: string
   /** 指定時のみ、メディア（画像・動画・リンクカード・引用）の下、リアクション数の上に「Bluesky上の元投稿を見る」リンクを表示する */
   sourceLinkUrl?: string
   /** 外部リンクの埋め込み。指定時は画像・動画の下にリンクカードを表示する */
   linkCard?: PostLinkCardData
+  /** リンクカードの題名を画像に重ねるか（既定 false） */
+  linkCardOverlay?: boolean
   /** 引用。指定時はリンクカードの下に引用の枠を表示する */
   quote?: PostQuoteData
   /** 指定時のみ画像の下に PostEngagementStats を表示する */
@@ -77,8 +81,10 @@ const PostBody = ({
   unsupportedVideo,
   videoFallbackUrl,
   imagesInteractive = true,
+  imageOverlayTitle,
   postUrl,
   linkCard,
+  linkCardOverlay,
   quote,
   sourceLinkUrl,
   engagement,
@@ -143,10 +149,16 @@ const PostBody = ({
       ) : unsupportedVideo ? (
         <VideoUnavailable video={unsupportedVideo} postUrl={videoFallbackUrl} />
       ) : images.length > 0 ? (
-        <ImageGallery images={images} interactive={imagesInteractive} />
+        <ImageGallery
+          images={images}
+          interactive={imagesInteractive}
+          overlayTitle={imageOverlayTitle}
+        />
       ) : null}
 
-      {linkCard ? <PostLinkCard card={linkCard} /> : null}
+      {linkCard ? (
+        <PostLinkCard card={linkCard} overlay={linkCardOverlay} />
+      ) : null}
 
       {quote ? <PostQuote quote={quote} /> : null}
 
