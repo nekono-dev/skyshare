@@ -254,9 +254,10 @@ const toDropdownOption = (language: LanguageOption): DropdownOption => {
 const LANGUAGE_DROPDOWN_OPTIONS: DropdownOption[] =
   UNIQUE_BLUESKY_POST_LANGUAGES.map(toDropdownOption)
 
-/** 言語コードの表示名。一覧になければコードのまま返す */
-export const postLanguageName = (code: string): string =>
-  BLUESKY_POST_LANGUAGES.find(language => language.code === code)?.label ?? code
+/** 文字だけのトリガーでは、隣のボタンと同じ見た目になるよう国旗を省く */
+const PLAIN_OPTIONS: DropdownOption[] = LANGUAGE_DROPDOWN_OPTIONS.map(
+  option => ({ ...option, inputText: option.label }),
+)
 
 type Props = {
   value: string
@@ -265,6 +266,8 @@ type Props = {
   className?: string
   id?: string
   ariaLabel?: string
+  /** 面の無い、青い文字だけの見た目にするか */
+  plain?: boolean
 }
 
 /**
@@ -290,6 +293,7 @@ export const Component: React.FC<Props> = ({
   className,
   id = "post-language",
   ariaLabel,
+  plain = false,
 }) => {
   const { t } = useT()
   // Intl を使わない: ラベルはすでに自称（autonym）になっているのでそのまま表示する
@@ -297,7 +301,8 @@ export const Component: React.FC<Props> = ({
     <Dropdown
       id={id}
       value={value}
-      options={LANGUAGE_DROPDOWN_OPTIONS}
+      options={plain ? PLAIN_OPTIONS : LANGUAGE_DROPDOWN_OPTIONS}
+      plain={plain}
       onChange={onChange}
       disabled={disabled}
       searchable

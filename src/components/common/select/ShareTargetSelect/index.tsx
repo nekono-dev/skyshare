@@ -1,13 +1,15 @@
 /**
  * 投稿後に開く共有先を選ぶ、横 1 列の切り替えボタン。
  *
- * - 狭い場所ではアイコンだけを、広い場所では名前も並べる。画面の幅ではなく、置いた場所の幅で決める。
+ * - 全部の名前が収まる場所では名前も並べ、収まらない場所では、選んだものだけ名前を出す。
  * - 値の保存は呼び出し側が行う。
  */
+import { useEffect, useRef } from "react"
 import InlineIcon, { type InlineIconName } from "@/components/common/InlineIcon"
 import SegmentedControl from "@/components/common/input/SegmentedControl"
 import { useT } from "@/components/i18n/useTranslation"
 import type { PlainMessageKey } from "@/lib/i18n/translate"
+import { watchFit } from "@/lib/platform/watchFit"
 import { SHARE_TARGETS, type ShareTarget } from "@/lib/share/shareTarget"
 import styles from "./index.module.css"
 
@@ -63,8 +65,14 @@ const ShareTargetSelect = ({
   note,
 }: Props) => {
   const { t } = useT()
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const host = ref.current
+    const row = host?.querySelector<HTMLElement>("[role=radiogroup]")
+    if (host && row) return watchFit(host, row)
+  }, [])
   return (
-    <div className={styles.container}>
+    <div ref={ref} className={styles.container}>
       <p className={styles.note}>{note ?? t(TARGETS[value].next)}</p>
       <SegmentedControl
         value={value}

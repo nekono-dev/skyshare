@@ -15,9 +15,7 @@ test.describe("post settings", () => {
         page,
     }) => {
         await openTimeline(page)
-        await page
-            .getByRole("button", { name: "誰でも反応可能・日本語" })
-            .click()
+        await page.getByRole("button", { name: "誰でも反応可能" }).click()
         const dialog = dialogOf(page)
         await dialog.getByRole("button", { name: "フォロワー" }).click()
         await expect(
@@ -26,16 +24,12 @@ test.describe("post settings", () => {
 
         await dialog.getByRole("combobox", { name: "コンテンツラベル" }).click()
         await page.getByRole("option", { name: "ネタバレ" }).click()
-        const language = dialog.getByRole("combobox", { name: "投稿言語" })
-        await language.click()
-        await language.fill("English")
-        await page.getByRole("option", { name: "English" }).click()
         await dialog.getByRole("button", { name: "閉じる" }).click()
         await expect(dialog).toHaveCount(0)
 
         await page
             .getByRole("button", {
-                name: /反応を制限しています・ネタバレ.*・English/,
+                name: /反応を制限しています・ネタバレ/,
             })
             .click()
         await expect(
@@ -49,6 +43,17 @@ test.describe("post settings", () => {
         await expect(
             dialog.getByRole("radio", { name: "誰でも返信可能" }),
         ).toBeChecked()
+    })
+
+    test("投稿の言語を、フォームの上でそのまま選べる", async ({ page }) => {
+        await page.setViewportSize({ width: 360, height: 800 })
+        await openTimeline(page)
+        const language = page.getByRole("combobox", { name: "投稿言語" })
+        await expect(language).toHaveValue("日本語")
+        await language.click()
+        await language.fill("English")
+        await page.getByRole("option", { name: "English" }).click()
+        await expect(language).toHaveValue("English")
     })
 
     test("設定画面で選んだ既定の返信設定が、投稿フォームの初期値になる", async ({
@@ -68,7 +73,7 @@ test.describe("post settings", () => {
 
         await openTimeline(page)
         await expect(
-            page.getByRole("button", { name: "反応を制限しています・日本語" }),
+            page.getByRole("button", { name: "反応を制限しています" }),
         ).toBeVisible()
     })
 })

@@ -38,8 +38,10 @@
   min-width: 100%;
   max-width: min(24rem, calc(100vw - 16px));
   background: var(--color-card-bg);
+  padding: var(--space-1);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
+  box-shadow: var(--shadow-floating);
   overflow: hidden;
   text-align: left;
 }
@@ -74,12 +76,14 @@
   pointer-events: none;
 }
 
-/* 一覧の行と同じ余白・太字（選択中）で測る。縦スクロールバー分の余白も足す */
+/* 一覧の行と同じ高さ・余白・太字（選択中）で測る。右端のチェックと縦スクロールバーの分も足す */
 .sizer-row {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-1) calc(var(--space-2) + 16px) var(--space-1)
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: var(--space-1) calc(var(--space-2) + 40px) var(--space-1)
     var(--space-2);
   font-weight: 600;
 }
@@ -114,4 +118,40 @@
 
 .sizer-stack > * {
   grid-area: 1 / 1;
+}
+
+/* 文字だけの見た目（plain）。青い文字のボタンと並べて置く */
+.plain {
+  min-width: 0;
+}
+
+.plain::after {
+  right: 2px;
+  border-color: var(--color-accent-text);
+}
+
+.plain .trigger {
+  border: 0;
+  background: transparent;
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+
+.plain .trigger:disabled {
+  color: var(--color-text-disabled);
+}
+
+.plain .trigger:focus-visible {
+  outline: 2px solid var(--color-bluesky);
+  outline-offset: 3px;
+}
+
+.plain .trigger,
+.plain .sizer-plain {
+  padding: 0 calc(var(--space-2) + 0.5rem) 0 0;
+}
+
+.sizer-plain {
+  border: 0;
+  font-weight: 600;
 }

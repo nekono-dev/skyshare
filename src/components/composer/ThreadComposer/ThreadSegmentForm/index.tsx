@@ -23,9 +23,7 @@ import VideoPicker, {
   type VideoPickerHandle,
   type VideoUpload,
 } from "@/components/composer/ThreadComposer/ThreadSegmentForm/VideoPicker"
-import LanguageSelect, {
-  postLanguageName,
-} from "@/components/composer/ThreadComposer/ThreadSegmentForm/LanguageSelect"
+import LanguageSelect from "@/components/composer/ThreadComposer/ThreadSegmentForm/LanguageSelect"
 import SpecialTextPanel from "@/components/composer/ThreadComposer/ThreadSegmentForm/SpecialTextPanel"
 import MediaButton from "@/components/composer/ThreadComposer/ThreadSegmentForm/MediaButton"
 import { pickMedia } from "@/components/composer/ThreadComposer/ThreadSegmentForm/MediaButton/pickMedia"
@@ -65,6 +63,7 @@ import {
   revokeVideoEntry,
   type SegmentState,
 } from "@/components/composer/ThreadComposer/rules/segments"
+import { watchFit } from "@/lib/platform/watchFit"
 import styles from "./index.module.css"
 import ui from "@/styles/ui.module.css"
 import globeIcon from "@/images/globe.svg"
@@ -274,14 +273,13 @@ const Component: React.FC<Props> = ({
   const postGate = sharedPostGate ?? segment.postGate
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [specialOpen, setSpecialOpen] = useState(false)
-  // 今の設定を、ボタンに「誰でも反応可能・日本語」のようにまとめて出す
+  // 今の設定を、ボタンに「誰でも反応可能・ネタバレ」のようにまとめて出す
   const labelNameKey = selfLabelNameKey(segment.selfLabel)
   const settingsSummary = [
     isDefaultPostGateValue(postGate)
       ? t("post.segment.gateOpen")
       : t("post.segment.gateRestricted"),
     labelNameKey && t(labelNameKey),
-    postLanguageName(segment.languageCode),
   ]
     .filter(Boolean)
     .join("・")
@@ -350,6 +348,10 @@ const Component: React.FC<Props> = ({
   const mediaInputRef = useRef<HTMLInputElement>(null)
   const imagePreviewContainerRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<HTMLDivElement>(null)
+  const toolsRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (toolsRef.current) return watchFit(toolsRef.current)
+  }, [])
 
   // スマホの新規投稿で、本文以外（見出し・ボタン・添付など）の高さを測り、本文の欄の上限を決められるようにする
   useEffect(() => {
@@ -691,6 +693,15 @@ const Component: React.FC<Props> = ({
                 {settingsSummary}
               </span>
             </button>
+            <div className={styles["settings-language"]}>
+              <LanguageSelect
+                id={`thread-segment-${index}-language`}
+                value={segment.languageCode}
+                onChange={languageCode => update({ languageCode })}
+                disabled={disabled}
+                plain
+              />
+            </div>
             {isActive && variant === "page" && formActions.drafts}
           </div>
           <SettingsDialog
@@ -709,29 +720,16 @@ const Component: React.FC<Props> = ({
               disabled={disabled || sharedPostGate !== null}
               onChange={postGate => update({ postGate })}
             />
-            <div className={styles["settings-pair"]}>
-              <div>
-                <span className={styles["settings-label"]} aria-hidden>
-                  {t("post.settings.label")}
-                </span>
-                <SelfLabelsSelect
-                  id={`thread-segment-${index}-self-label`}
-                  value={segment.selfLabel}
-                  onChange={selfLabel => update({ selfLabel })}
-                  disabled={disabled}
-                />
-              </div>
-              <div>
-                <span className={styles["settings-label"]} aria-hidden>
-                  {t("post.settings.language")}
-                </span>
-                <LanguageSelect
-                  id={`thread-segment-${index}-language`}
-                  value={segment.languageCode}
-                  onChange={languageCode => update({ languageCode })}
-                  disabled={disabled}
-                />
-              </div>
+            <div className={styles["settings-field"]}>
+              <span className={styles["settings-label"]} aria-hidden>
+                {t("post.settings.label")}
+              </span>
+              <SelfLabelsSelect
+                id={`thread-segment-${index}-self-label`}
+                value={segment.selfLabel}
+                onChange={selfLabel => update({ selfLabel })}
+                disabled={disabled}
+              />
             </div>
           </SettingsDialog>
 
@@ -803,66 +801,82 @@ const Component: React.FC<Props> = ({
                 {t(submitBlockedReason)}
               </p>
             )}
-            <div className={styles["counter-row"]}>
-              <div>{isActive && formActions.cancel}</div>
-              <CharacterCounters value={segment.text} counters={textCounters} />
-            </div>
-            {isActive && formActions.quitPanel}
-            <div
-              className={`${styles.tools} ${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-between"]} ${ui["toolbar-wrap"]}`}
-            >
+            <div className={styles["tools-area"]}>
               <div
-                className={`${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-left"]} ${ui["toolbar-wrap"]} ${ui["toolbar-auto-width"]}`}
+                ref={toolsRef}
+                className={`${styles.tools} ${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-between"]}`}
               >
-                <MediaButton
-                  ref={mediaInputRef}
-                  count={segment.imageEntry?.originalBlobs.length ?? 0}
-                  onSelect={addMedia}
-                  videoBlocked={videoBlocked}
-                  blocked={
-                    segment.videoEntry
-                      ? "video.picker.exclusiveWithVideo"
-                      : null
-                  }
-                  disabled={disabled}
-                />
-                {creatorMode && (
+                <div className={styles["counter-row"]}>
+                  <div>
+                    {(isActive && formActions.cancel) || (
+                      // 1 文字目で「キャンセル」が出ても並びが変わらないよう、場所を空けておく
+                      <span
+                        aria-hidden
+                        className={`${ui["base-button"]} ${ui["text-button"]} ${ui["ghost-button"]} ${ui["flush-start"]} ${styles["cancel-space"]}`}
+                      >
+                        {t("common.cancel")}
+                      </span>
+                    )}
+                  </div>
+                  <CharacterCounters
+                    value={segment.text}
+                    counters={textCounters}
+                  />
+                </div>
+                <div
+                  className={`${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-left"]} ${ui["toolbar-wrap"]} ${ui["toolbar-auto-width"]} ${styles["tool-icons"]}`}
+                >
+                  <MediaButton
+                    ref={mediaInputRef}
+                    count={segment.imageEntry?.originalBlobs.length ?? 0}
+                    onSelect={addMedia}
+                    videoBlocked={videoBlocked}
+                    blocked={
+                      segment.videoEntry
+                        ? "video.picker.exclusiveWithVideo"
+                        : null
+                    }
+                    disabled={disabled}
+                  />
+                  {creatorMode && (
+                    <button
+                      type="button"
+                      className={`${ui["base-button"]} ${ui["ghost-button"]} ${ui["nontext-button"]} ${ui["md-button"]} ${styles["special-button"]}`}
+                      aria-label={t("post.special.title")}
+                      title={t("post.special.title")}
+                      aria-expanded={specialOpen}
+                      disabled={disabled}
+                      onMouseDown={e => e.preventDefault()}
+                      onClick={() => setSpecialOpen(open => !open)}
+                    >
+                      Aa
+                    </button>
+                  )}
+                  {runAtPicker}
                   <button
                     type="button"
-                    className={`${ui["base-button"]} ${ui["ghost-button"]} ${ui["nontext-button"]} ${ui["md-button"]} ${styles["special-button"]}`}
-                    aria-label={t("post.special.title")}
-                    title={t("post.special.title")}
-                    aria-expanded={specialOpen}
-                    disabled={disabled}
-                    onMouseDown={e => e.preventDefault()}
-                    onClick={() => setSpecialOpen(open => !open)}
+                    className={`${ui["base-button"]} ${ui["ghost-button"]} ${ui["nontext-button"]} ${ui["md-button"]}`}
+                    aria-label={t("post.segment.addToThread")}
+                    title={t("post.segment.addToThread")}
+                    disabled={disabled || !canAddSegment}
+                    onClick={onAddSegment}
                   >
-                    Aa
+                    <img
+                      src={plusIcon.src}
+                      width={18}
+                      height={18}
+                      style={{
+                        width: "var(--size-icon-button)",
+                        height: "var(--size-icon-button)",
+                      }}
+                      alt=""
+                    />
                   </button>
-                )}
-                {runAtPicker}
-                <button
-                  type="button"
-                  className={`${ui["base-button"]} ${ui["ghost-button"]} ${ui["nontext-button"]} ${ui["md-button"]}`}
-                  aria-label={t("post.segment.addToThread")}
-                  title={t("post.segment.addToThread")}
-                  disabled={disabled || !canAddSegment}
-                  onClick={onAddSegment}
-                >
-                  <img
-                    src={plusIcon.src}
-                    width={18}
-                    height={18}
-                    style={{
-                      width: "var(--size-icon-button)",
-                      height: "var(--size-icon-button)",
-                    }}
-                    alt=""
-                  />
-                </button>
+                </div>
+                {isActive && formActions.submit}
               </div>
-              {isActive && formActions.submit}
             </div>
+            {isActive && formActions.quitPanel}
             {isActive && (
               <div
                 className={`${styles["share-target"]} ${styles["hidden-with-keyboard"]}`}

@@ -132,14 +132,47 @@
   z-index: 5;
 }
 
-/* 文字数の行。左に「キャンセル」を置く。出入りしても高さが変わらないよう、ボタンの高さを取る */
+/* 投稿の設定の行と、文字数の行（左に「キャンセル」を置く）。余白が空きすぎないよう行を低くし、
+   ボタンの押せる範囲は行の上下へはみ出させて保つ */
 .counter-row,
 .settings-row {
+  --row-height: 32px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  min-height: 44px;
+  min-height: var(--row-height);
+}
+
+/* ボタンの高さで行が広がらないようにする。文字数だけは、入りきらなければ 2 段にして行を広げる */
+.settings-row,
+.counter-row > :first-child {
+  height: var(--row-height);
+}
+
+.counter-row > :first-child {
+  display: flex;
+  align-items: center;
+}
+
+.counter-row,
+.counter-row > *,
+.settings-row,
+.settings-language {
+  overflow: visible;
+}
+
+.cancel-space {
+  visibility: hidden;
+}
+
+/* 投稿の言語。「誰でも反応可能」の隣に並べ、「下書き・予約」は右端に残す */
+.settings-language {
+  flex: 0 1 auto;
+  /* 隣のボタンと同じ大きさの字にする */
+  --font-size-sm: var(--font-size-md);
+  min-width: 4rem;
+  margin-right: auto;
 }
 
 /* 「投稿」を画面の隅から離すため、道具の行の下に置く */
@@ -151,7 +184,9 @@
    rules/visibleArea.ts が、大きさを合わせるのと同時に付け外しする（別々に動くと画面がちらつくため）。
    一覧の上に固定したフォームでは、隠すと下の一覧がずれるため、いつも出す */
 @media (max-width: 639px) {
-  :global([data-keyboard-open]) .hidden-with-keyboard {
+  /* 言語を検索する間は、その入力欄まで消さない */
+  :global([data-keyboard-open])
+    .hidden-with-keyboard:not(:has([role="combobox"][aria-expanded="true"])) {
     display: none;
   }
 }
@@ -168,9 +203,59 @@
   --icon-inset: calc(
     (var(--size-button-md) - var(--size-icon-button) * 1.15) / 2
   );
+  flex-wrap: wrap;
+  gap: var(--space-1);
   width: calc(100% + var(--icon-inset));
-  margin-top: var(--space-2);
   margin-left: calc(-1 * var(--icon-inset));
+}
+
+.tools-area {
+  container-type: inline-size;
+  overflow: visible;
+}
+
+/* 狭い場所では、文字数を道具の上の行に出す */
+.counter-row {
+  flex: 1 0 100%;
+  box-sizing: border-box;
+  padding-left: var(--icon-inset);
+}
+
+/* 3 つ並ぶときは、スマホの幅でも 1 行に収まるよう字を小さくする */
+@container (max-width: 519px) {
+  .counter-row > :last-child:has(> :nth-child(3)) {
+    --font-size-sm: var(--font-size-xs);
+    --space-3: 0.375rem;
+  }
+
+  /* ボタンの余白が、そのまま間隔になる */
+  .counter-row {
+    gap: 0;
+  }
+}
+
+/* 1 行に収まる場所では、文字数を「投稿」の側へ並べる。実際に収まるかは watchFit が測る */
+@container (min-width: 520px) {
+  .tools:not([data-fit="narrow"]) {
+    flex-wrap: nowrap;
+  }
+
+  .tools:not([data-fit="narrow"]) > * {
+    order: 2;
+    flex: none;
+  }
+
+  .tools:not([data-fit="narrow"]) > .tool-icons {
+    order: 0;
+    flex-wrap: nowrap;
+  }
+
+  .tools:not([data-fit="narrow"]) > .counter-row {
+    order: 1;
+    justify-content: flex-end;
+    margin-left: auto;
+    padding-left: 0;
+  }
 }
 
 /* 絵のアイコンと同じ色と大きさで「Aa」を見せる */
@@ -188,13 +273,14 @@
 }
 
 /* 隣の「下書き・予約」は切らさず、返信などの要約のほうを省く */
-.settings-button ~ * {
+.settings-language ~ * {
   flex: none;
 }
 
-/* 狭い画面でも「誰でも反応可能・日本語」が省略されず、「下書き・予約」と並ぶ大きさ */
+/* 狭い画面でも「誰でも反応可能」と言語が省略されず、「下書き・予約」と並ぶ大きさ */
 @media (max-width: 639px) {
-  .settings-row {
+  .settings-row,
+  .settings-language {
     --font-size-sm: 0.875rem;
     /* ボタンの余白が、そのまま間隔になる */
     --space-3: 0.625rem;
@@ -208,15 +294,8 @@
   white-space: nowrap;
 }
 
-/* ラベルと言語を横に並べる */
-.settings-pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-/* プルダウンを、列の幅いっぱいに広げる */
-.settings-pair [data-dropdown] {
+/* プルダウンを、幅いっぱいに広げる */
+.settings-field [data-dropdown] {
   display: flex;
   max-width: none;
 }

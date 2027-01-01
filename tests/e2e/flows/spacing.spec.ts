@@ -17,11 +17,27 @@ for (const [name, width, top] of [
             await expect
                 .poll(async () => (await form.boundingBox())?.y ?? -1)
                 .toBeGreaterThanOrEqual(top)
-            const summary = page.getByText("誰でも反応可能・日本語").first()
+            const summary = page.getByText("誰でも反応可能").first()
             await expect(summary).toBeVisible()
             expect(
                 await summary.evaluate(el => el.scrollWidth <= el.clientWidth),
             ).toBe(true)
+        })
+
+        test("文字数は、1 文字目を打っても場所が変わらない", async ({
+            page,
+        }) => {
+            await page.goto("/?guest=1")
+            await page.waitForLoadState("networkidle")
+            const form = page.locator("form").first()
+            const submit = form.getByTestId("composer-submit")
+            const before = (await submit.boundingBox())!
+            await form.locator("[data-post-body-editor]").click()
+            await page.keyboard.type("a")
+            await expect(
+                form.getByRole("button", { name: "キャンセル" }),
+            ).toBeVisible()
+            expect((await submit.boundingBox())!.y).toBeCloseTo(before.y, 0)
         })
 
         test("「共有」は余白を持ち、触れても面を出さない", async ({ page }) => {
@@ -39,3 +55,18 @@ for (const [name, width, top] of [
         })
     })
 }
+
+test("共有先は、どの幅でも右端が切れない", async ({ page }) => {
+    await page.goto("/settings/?guest=1")
+    await page.waitForLoadState("networkidle")
+    const group = page.getByRole("radiogroup", { name: /共有先/ })
+    for (let width = 320; width <= 760; width += 20) {
+        await page.setViewportSize({ width, height: 800 })
+        await expect
+            .poll(() => group.evaluate(el => el.scrollWidth - el.clientWidth), {
+                message: `幅 ${width}px`,
+            })
+            .toBeLessThanOrEqual(0)
+        await expect(group.getByText("共有メニュー")).toBeVisible()
+    }
+})

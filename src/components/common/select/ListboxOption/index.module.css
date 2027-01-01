@@ -2,18 +2,27 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  box-sizing: border-box;
+  min-height: 40px;
   padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
 .option-active {
-  background: var(--color-gray-hover);
+  background: var(--color-field-bg);
 }
 
-/* 選択中: 太字＋左端の強調線（アクティブのハイライトとは独立して重なる） */
+/* 選択中: 青い太字と、右端のチェック（アクティブのハイライトとは独立して重なる） */
 .option-selected {
+  color: var(--color-accent-text);
   font-weight: 600;
-  box-shadow: inset 3px 0 0 var(--color-muted);
+}
+
+.option-selected::after {
+  /* 2 つ目は読み上げ用の文字。選択中は aria-selected で伝わるため、空にする */
+  content: "✓" / "";
+  margin-left: auto;
 }
 
 .option-disabled {
