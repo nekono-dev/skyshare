@@ -35,7 +35,11 @@ test("本文のないリンクカードだけの投稿が一覧に出て、共�
     await editor.click()
     await page.keyboard.press("ControlOrMeta+a")
     await page.keyboard.press("Backspace")
+    // 投稿した直後に開く X の画面は、後で「共有」から開くものと取り違えないよう、先に閉じる
+    const autoPopup = page.waitForEvent("popup")
     await page.getByTestId("composer-submit").first().click()
+    await (await autoPopup).close()
+    opened.length = 0
 
     const card = page
         .locator("article")
