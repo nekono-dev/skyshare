@@ -15,6 +15,13 @@ export const settings = {
     "settings.timelineHidden.description":
         "When on, only the post form is shown and the timeline is not loaded.",
     "settings.post.title": "Post",
+    "settings.creator.title": "Creator mode",
+    "settings.creator.label": "Use creator mode",
+    "settings.creator.maskDescription":
+        "Choose from every link card effect, including frosted glass and bokeh.",
+    "settings.creator.button.label": "Show the switch in the composer",
+    "settings.creator.button.description":
+        "Turn creator mode on or off from the composer.",
     "settings.crossPost.title": "Cross-post",
     "settings.pinnedFormDisabled.label": "Don't pin the post form",
     "settings.pinnedFormDisabled.description":

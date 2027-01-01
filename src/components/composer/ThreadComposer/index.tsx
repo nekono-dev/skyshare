@@ -34,6 +34,10 @@ import {
   submitTarget,
 } from "@/lib/schedule/scheduleMode"
 import { useScheduleAvailability } from "@/components/schedule/ScheduleSetting/useScheduleAvailability"
+import { useCreatorSetting } from "@/components/settings/Settings/useCreatorSetting"
+import CreatorModePanel, {
+  CreatorModeButton,
+} from "@/components/composer/ThreadComposer/CreatorModePanel"
 import { useShareToggles } from "@/components/settings/Settings/useShareToggles"
 import ShareTargetSelect from "@/components/common/select/ShareTargetSelect"
 import QuitPanel from "@/components/composer/ThreadComposer/QuitPanel"
@@ -152,6 +156,8 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
     ])
     const [activeIndex, setActiveIndex] = useState(0)
     const shareToggles = useShareToggles()
+    const [creatorButtonShown] = useCreatorSetting("creatorModeButton")
+    const [creatorPanelOpen, setCreatorPanelOpen] = useState(false)
     // 文字数カウンタ: 表示する共有先と、entryが作られる場合の予測URL（共有文末尾の上限補正用）。
     // entryは「画像/動画を含み、かつ画像を自分で添付しない」場合のみ作られる（submitThreadと同条件）。
     const counterTargets = resolveCounterTargets(
@@ -500,21 +506,36 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
         />
       ),
       submit: (
-        <button
-          className={`${textButton} ${ui["blue-button"]}`}
-          type="submit"
-          disabled={isSubmitting || !canSubmitNow}
-          data-testid="composer-submit"
-          title={
-            guestMode
-              ? t("post.composer.guestSubmitNotice")
-              : target.kind !== "post" && hasVideo
-                ? t("schedule.unavailableVideo")
-                : undefined
-          }
-        >
-          {t(submitLabelKey(scheduleMode, isThread))}
-        </button>
+        <div className={styles["submit-group"]}>
+          {creatorButtonShown && (
+            <CreatorModeButton
+              open={creatorPanelOpen}
+              disabled={isSubmitting}
+              onClick={() => setCreatorPanelOpen(open => !open)}
+            />
+          )}
+          <button
+            className={`${textButton} ${ui["blue-button"]}`}
+            type="submit"
+            disabled={isSubmitting || !canSubmitNow}
+            data-testid="composer-submit"
+            title={
+              guestMode
+                ? t("post.composer.guestSubmitNotice")
+                : target.kind !== "post" && hasVideo
+                  ? t("schedule.unavailableVideo")
+                  : undefined
+            }
+          >
+            {t(submitLabelKey(scheduleMode, isThread))}
+          </button>
+        </div>
+      ),
+      creatorPanel: creatorButtonShown && creatorPanelOpen && (
+        <CreatorModePanel
+          disabled={isSubmitting}
+          onClose={() => setCreatorPanelOpen(false)}
+        />
       ),
     }
 

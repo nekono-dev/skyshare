@@ -11,3 +11,10 @@
     flex: 1 0 auto;
   }
 }
+
+/* クリエイターモードの切り替えと「投稿」を、離れないように並べる */
+.submit-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}

@@ -19,6 +19,12 @@ export const THUMBNAIL_MASK_MODES = [
     "vignette",
 ] as const
 
+/** クリエイターモードでなくても選べる種類 */
+export const SIMPLE_MASK_MODES: readonly ThumbnailMaskMode[] = [
+    "blur",
+    "mosaic",
+]
+
 export type ThumbnailMaskMode = (typeof THUMBNAIL_MASK_MODES)[number]
 
 export type ThumbnailMask = {
@@ -41,6 +47,23 @@ export const MASK_INITIAL_STRENGTH: Record<ThumbnailMaskMode, number> = {
     mono: 100,
     vignette: 50,
 }
+
+/**
+ * 使える種類に合わせた加工を返す。クリエイターモードでないときに選べない種類なら、ぼかしに置き換える。
+ * 元の設定は変えないため、モードをオンに戻すと元の選択に戻る。
+ *
+ * 例: `maskForMode({ mode: "mono", strength: 100 }, false)` は `{ mode: "blur", strength: 20 }`
+ */
+export const maskForMode = (
+    mask: ThumbnailMask,
+    creatorMode: boolean,
+): ThumbnailMask =>
+    creatorMode || SIMPLE_MASK_MODES.includes(mask.mode)
+        ? mask
+        : {
+              mode: MASK_MODE_DEFAULT,
+              strength: isMaskActive(mask) ? MASK_STRENGTH_DEFAULT : 0,
+          }
 
 /** 加工が必要な設定か（強さ0・未指定は加工なし） */
 export const isMaskActive = (

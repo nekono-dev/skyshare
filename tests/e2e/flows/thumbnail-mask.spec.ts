@@ -21,6 +21,11 @@ const strength = (page: Page) =>
     page.getByRole("slider", { name: "加工の強さ" })
 
 test.describe("thumbnail mask flow", () => {
+    // すべての種類を選べるようにする
+    test.beforeEach(({ page }) =>
+        page.addInitScript(() => localStorage.setItem("creatorMode", "true")),
+    )
+
     test("スライダーを動かしてもクラッシュせず、画像を読み込み直し続けない", async ({
         page,
     }) => {
