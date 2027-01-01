@@ -9,6 +9,9 @@ import { useState, type ReactNode } from "react"
 import InlinePanel from "@/components/common/section/InlinePanel"
 import calendarIcon from "@/images/calendar.svg"
 import calendarWhiteIcon from "@/images/calendar-white.svg"
+import SchedulerNotice, {
+  type SchedulerAuthorization,
+} from "@/components/schedule/SchedulerNotice"
 import { useT } from "@/components/i18n/useTranslation"
 import {
   checkRunAt,
@@ -83,7 +86,7 @@ export const RunAtButton = ({
 type Props = {
   value: Date | null
   /** null のとき（接続の確認前・予約を使えないとき）は、日時の代わりに `connection` を出す */
-  limits: RunAtLimits | null
+  limits: (RunAtLimits & { authorization?: SchedulerAuthorization }) | null
   /** Chronosky との接続の状態と、使えるようにする操作 */
   connection: ReactNode
   disabled: boolean
@@ -242,6 +245,10 @@ const RunAtPanel = ({
               )}
             </div>
           )}
+          <SchedulerNotice
+            authorization={limits.authorization}
+            runAt={picked}
+          />
           {rangeMessage && (
             <div className={styles.error} role="alert">
               {rangeMessage}

@@ -69,6 +69,40 @@ describe("getChronoskyConnection", () => {
     })
 
     it.each([
+        [undefined, undefined],
+        [
+            { isAuthorized: true, expiresAt: "2027-06-21T06:07:13.689Z" },
+            { authorized: true, expiresAt: "2027-06-21T06:07:13.689Z" },
+        ],
+        [
+            {
+                isAuthorized: false,
+                authorizationUrl: "https://chronosky.app/settings",
+            },
+            { authorized: false, url: "https://chronosky.app/settings" },
+        ],
+        // ほかのサイトへは案内しない
+        [
+            {
+                isAuthorized: false,
+                authorizationUrl: "https://chronosky.app.example/",
+            },
+            { authorized: false },
+        ],
+    ])("passes the scheduler authorization %j", async (given, want) => {
+        const result = await getChronoskyConnection(
+            agent({
+                limits: {},
+                usage: {},
+                schedulerAuthorization: given,
+            }),
+        )
+        expect(
+            "authorization" in result ? result.authorization : undefined,
+        ).toEqual(want)
+    })
+
+    it.each([
         ["ScopeMissingError", "permissionRequired"],
         ["INSUFFICIENT_SCOPE", "permissionRequired"],
         ["USER_NOT_REGISTERED", "signupRequired"],

@@ -70,6 +70,35 @@ describe("RunAtPanel", () => {
     expect(setButton(view).disabled).toBe(false)
   })
 
+  it.each([
+    [undefined, null],
+    [{ authorized: true, expiresAt: "2100-01-01T00:00:00Z" }, null],
+    [{ authorized: true, expiresAt: "2001-01-01T00:00:00Z" }, /ends on/],
+    [{ authorized: false, url: "https://chronosky.app/a" }, /not authorized/],
+  ])(
+    "warns only when the scheduler cannot publish at that time, without blocking (%j)",
+    (authorization, text) => {
+      const view = render(
+        <RunAtPanel
+          value={null}
+          limits={{ ...limits, authorization }}
+          connection={null}
+          disabled={false}
+          onChange={vi.fn()}
+          onClose={vi.fn()}
+        />,
+      )
+      const notice = view.queryByTestId("schedule-scheduler-notice")
+      if (text) expect(notice!.textContent).toMatch(text)
+      else expect(notice).toBeNull()
+      if (authorization && "url" in authorization)
+        expect(view.getByRole("link").getAttribute("href")).toBe(
+          authorization.url,
+        )
+      expect(setButton(view).disabled).toBe(false)
+    },
+  )
+
   it("shows the connection instead of the date until scheduling is available", () => {
     const view = render(
       <RunAtPanel

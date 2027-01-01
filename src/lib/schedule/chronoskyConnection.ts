@@ -2,9 +2,10 @@
  * ログイン中のアカウントで Chronosky の予約を使えるかを判断する。
  *
  * - 使えるかどうかは保存せず、そのつどプランの照会の応答から決める（権限と登録は Skyshare の外で変わるため）。
- * - スケジューラの認可の有無は Chronosky の API から分からないため、判断に含めない。
+ * - スケジューラの認可がなくても予約は受け付けられるため、使えるかの判断には含めず、状態だけを渡す。
  */
 import { callChronosky, type ChronoskyAgent } from "@/lib/chronosky/client"
+import { CHRONOSKY_URL } from "@/lib/chronosky/service"
 
 /**
  * - `ready`: 予約の操作ができる
@@ -26,11 +27,22 @@ export type ChronoskyPlanLimits = {
     maxThreadPosts: number | null
 }
 
+/** Chronosky が予約を代わりに投稿するための認可 */
+export type SchedulerAuthorization = {
+    authorized: boolean
+    /** 認可の期限（ISO 8601） */
+    expiresAt?: string
+    /** 認可するページ */
+    url?: string
+}
+
 export type ChronoskyConnection =
     | {
           state: "ready"
           limits: ChronoskyPlanLimits
           usage: { pending: number; monthly: number }
+          /** 分からないときは無い（未認可とは扱わない） */
+          authorization?: SchedulerAuthorization
       }
     | {
           state: Exclude<ChronoskyConnectionState, "ready">
@@ -52,6 +64,26 @@ type PlanUsage = {
         pendingPostsCount: number
         pendingRepostsCount?: number
         monthlyPostsCount: number
+    }
+    schedulerAuthorization?: {
+        isAuthorized: boolean
+        expiresAt?: string
+        authorizationUrl?: string
+    }
+}
+
+/** 応答の認可の状態を整える。案内するページは Chronosky のものに限る */
+const authorizationOf = (
+    value: PlanUsage["schedulerAuthorization"],
+): SchedulerAuthorization | undefined => {
+    if (typeof value?.isAuthorized !== "boolean") return undefined
+    const { isAuthorized, expiresAt, authorizationUrl } = value
+    return {
+        authorized: isAuthorized,
+        ...(expiresAt ? { expiresAt } : {}),
+        ...(authorizationUrl?.startsWith(CHRONOSKY_URL)
+            ? { url: authorizationUrl }
+            : {}),
     }
 }
 
@@ -90,7 +122,8 @@ export const getChronoskyConnection = async (
     if (!result.ok) {
         return { state: connectionStateOf(result.error), code: result.error }
     }
-    const { limits, usage } = result.value
+    const { limits, usage, schedulerAuthorization } = result.value
+    const authorization = authorizationOf(schedulerAuthorization)
     return {
         state: "ready",
         limits: {
@@ -110,5 +143,6 @@ export const getChronoskyConnection = async (
             pending: usage.pendingPostsCount + (usage.pendingRepostsCount ?? 0),
             monthly: usage.monthlyPostsCount,
         },
+        ...(authorization ? { authorization } : {}),
     }
 }

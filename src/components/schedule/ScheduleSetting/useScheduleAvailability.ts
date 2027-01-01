@@ -24,6 +24,8 @@ export type ScheduleLimits = {
     maxLeadSeconds: number
     /** 無制限なら Infinity */
     maxThreadPosts: number
+    /** 予約の実行に要る認可の状態。分からなければ undefined */
+    authorization: GetScheduleConnection200["authorization"]
 }
 
 /**
@@ -94,6 +96,7 @@ export const useScheduleAvailability = (
                   minLeadSeconds: MIN_LEAD_SECONDS,
                   maxLeadSeconds: plan.maxScheduleDays * 24 * 60 * 60,
                   maxThreadPosts: plan.maxThreadPosts ?? Infinity,
+                  authorization: connection?.authorization,
               }
             : null,
         reload,

@@ -30,6 +30,15 @@ export const ResponseBody200Schema = z
             })
             .strict()
             .optional(),
+        /** Chronosky が予約を代わりに投稿するための認可。分からないときは無い */
+        authorization: z
+            .object({
+                authorized: z.boolean(),
+                expiresAt: z.string().optional(),
+                url: z.string().optional(),
+            })
+            .strict()
+            .optional(),
         usage: z
             .object({ pending: z.number().int(), monthly: z.number().int() })
             .strict()
