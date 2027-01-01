@@ -51,7 +51,7 @@ describe("続きの取得の失敗", () => {
 
     const List = () => {
       const list = useInfiniteScrollController<string>({
-        infiniteScrollPagination: { fetchPage },
+        infiniteScrollPagination: { fetchPage, getKey: item => item },
       })
       return (
         <>

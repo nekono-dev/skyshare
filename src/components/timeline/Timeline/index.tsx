@@ -13,6 +13,12 @@ import type {
   CursorPageFetchResult,
 } from "@/components/common/list/ComponentList"
 import { useInfiniteScrollController } from "@/components/common/list/ComponentList"
+import {
+  patchListCache,
+  type CachedList,
+} from "@/components/common/list/ComponentList/listCache"
+import PullToRefresh from "@/components/common/list/PullToRefresh"
+import { insertEntry } from "@/lib/timeline/entryOrder"
 import InfiniteScrollSentinel from "@/components/common/list/InfiniteScrollSentinel"
 import ThreadCard from "@/components/timeline/Timeline/ThreadCard"
 import {
@@ -65,7 +71,8 @@ const Component = ({ avatarUrl }: Props) => {
   // fetchPage の依存配列を空に保ち、言語変更による再生成・再取得で一覧とスクロール位置を失わない。
   const translatorRef = useRef(translator)
   translatorRef.current = translator
-  const [reloadKey, setReloadKey] = useState(0)
+  // 投稿した回数。検索を閉じて、新しい投稿の載る一覧に戻すのに使う
+  const [postedCount, setPostedCount] = useState(0)
   // 未認証かつ URL に ?guest がある場合だけ、ダミー投稿を表示する。
   const [guestMode, setGuestMode] = useState(false)
   const [searchActive, setSearchActive] = useState(false)
@@ -75,8 +82,9 @@ const Component = ({ avatarUrl }: Props) => {
     if (!searchActive) return
     listRef.current?.querySelectorAll("video").forEach(video => video.pause())
   }, [searchActive])
-  // ゲスト表示で、検索結果での Entry の変更を一覧のカードへ反映するために増やす
-  const [guestRevision, setGuestRevision] = useState(0)
+  // カードは Entry の状態を最初の 1 回だけ読むため、Entry が変わったら key を変えて作り直す。
+  // カード自身の操作で変わったときは、開いている共有先が閉じないよう、前の key をここに残して使い続ける
+  const heldKeysRef = useRef(new Map<string, string>())
   // localStorage はサーバーにないため、SSR と同じ初期値で描画してから設定を読む。
   const [pinnedFormDisabled, setPinnedFormDisabled] = useState(false)
   useEffect(() => {
@@ -180,7 +188,10 @@ const Component = ({ avatarUrl }: Props) => {
         // 未認証が確定済みなら、ゲスト表示のために 401 になる一覧 API を再度呼ばない。
         if (isGuestModeRequested() && isSessionKnownUnauthenticated()) {
           setGuestMode(true)
-          return { items: getGuestThreads(translatorRef.current) }
+          return {
+            items: getGuestThreads(translatorRef.current),
+            temporary: true,
+          }
         }
 
         const params = cursor ? { limit, cursor } : { limit }
@@ -210,7 +221,10 @@ const Component = ({ avatarUrl }: Props) => {
         if (res.status === 401) {
           if (isGuestModeRequested()) {
             setGuestMode(true)
-            return { items: getGuestThreads(translatorRef.current) }
+            return {
+              items: getGuestThreads(translatorRef.current),
+              temporary: true,
+            }
           }
           if (typeof window !== "undefined") {
             window.location.href = "/login/"
@@ -236,25 +250,14 @@ const Component = ({ avatarUrl }: Props) => {
     [],
   )
 
-  /**
-   * 投稿成功後に先頭ページ再取得をトリガーする。
-   *
-   * Output:
-   * - `reloadKey` 更新により ComponentList が先頭ページを再読込する。
-   */
-  const handlePosted = () => {
-    setLauncherOpen(false)
-    setReloadKey(prev => prev + 1)
-  }
-
   // ダミーデータの文言は表示言語に依存するため、言語変更時に差し替える。
-  const guestReloadKey = guestMode
-    ? `${reloadKey}:${translator.locale}`
-    : reloadKey
+  const guestReloadKey = guestMode ? translator.locale : ""
 
   const infiniteController = useInfiniteScrollController<ThreadGroup>({
     infiniteScrollPagination: {
       fetchPage,
+      getKey: group => group.rootPost.uri,
+      cacheKey: "timeline",
       reloadKey: guestReloadKey,
       enabled: timelineHidden === false,
       loadingText: t("common.loading"),
@@ -270,9 +273,16 @@ const Component = ({ avatarUrl }: Props) => {
   const removeItem = infiniteController.removeItem
   const updateItem = infiniteController.updateItem
 
+  /** 投稿できたら新規投稿の画面を閉じ、新しい投稿を一覧の上に加える */
+  const handlePosted = () => {
+    setLauncherOpen(false)
+    setPostedCount(count => count + 1)
+    infiniteController.refresh()
+  }
+
   const newPostShare = useNewPostShare({
     items,
-    loading,
+    loading: loading || infiniteController.refreshing,
     isListVisible: timelineHidden === false && !searchActive,
   })
 
@@ -282,13 +292,42 @@ const Component = ({ avatarUrl }: Props) => {
       group => replaceThreadEntry(group, postUri, entry),
     )
 
+  const cardKeyOf = ({ rootPost }: ThreadGroup) =>
+    heldKeysRef.current.get(rootPost.uri) ??
+    `${rootPost.uri} ${rootPost.skyshareEntry?.uri ?? ""}`
+
+  /** 作成・削除した Entry を、覚えている Entry 一覧にも反映する */
+  const syncEntryList = (
+    postUri: string,
+    entry: TimelineSkyshareEntry | null,
+  ) =>
+    patchListCache(
+      "entries",
+      ({ items: entries, cursor }: CachedList<TimelineSkyshareEntry>) =>
+        entry
+          ? insertEntry(entries, entry, Boolean(cursor))
+          : entries.filter(({ sourceUri }) => sourceUri !== postUri),
+    )
+
+  /** 一覧のカードで Entry を作成・削除したとき */
+  const handleCardEntryChange = (
+    group: ThreadGroup,
+    postUri: string,
+    entry: TimelineSkyshareEntry | null,
+  ) => {
+    heldKeysRef.current.set(group.rootPost.uri, cardKeyOf(group))
+    updateEntry(postUri, entry)
+    syncEntryList(postUri, entry)
+  }
+
   /** 検索結果で Entry を作成・削除したとき、隠している一覧の同じ投稿にも反映する。 */
   const handleSearchEntryChange = (
     postUri: string,
     entry: TimelineSkyshareEntry | null,
   ) => {
+    heldKeysRef.current.clear()
     updateEntry(postUri, entry)
-    if (guestMode) setGuestRevision(prev => prev + 1)
+    syncEntryList(postUri, entry)
   }
 
   // 履歴がある場合は高コストの投稿集計を省き、アカウント ID が解決するまで seed を待つ。
@@ -366,13 +405,19 @@ const Component = ({ avatarUrl }: Props) => {
         <>
           <PostSearch
             guestThreads={guestMode ? items : null}
-            resetKey={reloadKey}
+            resetKey={postedCount}
             onActiveChange={setSearchActive}
             onPostDeleted={removeItem}
             onEntryChange={handleSearchEntryChange}
           />
           {/* 検索後に読み込み済みの一覧へ戻れるよう、破棄せずに隠す */}
           <div ref={listRef} hidden={searchActive}>
+            <PullToRefresh
+              onRefresh={infiniteController.refresh}
+              refreshing={infiniteController.refreshing}
+              error={infiniteController.refreshError}
+              disabled={searchActive || loading}
+            />
             {loading || error || empty ? (
               <p
                 className={
@@ -384,19 +429,15 @@ const Component = ({ avatarUrl }: Props) => {
             ) : (
               <ComponentList
                 itemComponent={ThreadCard}
-                // カードは Entry の状態を初回だけ読むため、検索結果での変更を key で反映する。
-                // ゲスト表示は一覧での変更も items に入れるため、共有先の選択が閉じないよう Entry を key に含めない
-                getItemKey={group =>
-                  guestMode
-                    ? `${group.rootPost.uri} ${guestRevision}`
-                    : `${group.rootPost.uri} ${group.rootPost.skyshareEntry?.uri ?? ""}`
-                }
+                getItemKey={cardKeyOf}
                 getItemProps={group => ({
                   group,
                   onPostDeleted: removeItem,
                   guestMode,
-                  // ゲスト表示の検索は items の中を探すため、一覧での変更を items に反映する
-                  onEntryChange: guestMode ? updateEntry : undefined,
+                  onEntryChange: (
+                    postUri: string,
+                    entry: TimelineSkyshareEntry | null,
+                  ) => handleCardEntryChange(group, postUri, entry),
                   shareRequest:
                     newPostShare.inList?.postUri === group.rootPost.uri
                       ? newPostShare.inList.request

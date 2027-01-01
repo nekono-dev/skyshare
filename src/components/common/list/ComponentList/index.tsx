@@ -7,9 +7,17 @@
  * - 1要素ごとの表示用 props は `getItemProps` で生成し、`item` 本体も併せて渡す。
  */
 import { useT } from "@/components/i18n/useTranslation"
+import { mergeRefreshed } from "./mergeRefreshed"
+import {
+  readListCache,
+  takeListStale,
+  writeListCache,
+  type ListCacheKey,
+} from "./listCache"
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentType,
@@ -21,6 +29,9 @@ type DefaultItemProps = Record<string, unknown>
 
 /** 無限スクロール方式で1回に取得する件数（固定・変更不可）。 */
 export const INFINITE_SCROLL_PAGE_SIZE = 50
+
+/** 更新で先頭から読むページ数の上限。これでも読み込み済みの一覧に届かなければ、取り直した分に置き換える */
+const MAX_REFRESH_PAGES = 3
 
 type ItemComponentProps<TItem, TItemProps extends object> = TItemProps & {
   item: TItem
@@ -72,6 +83,8 @@ export type CursorPageFetchResult<TItem> = {
   items: TItem[]
   nextCursor?: string
   error?: string
+  /** お試し表示の見本など、ページを移った後に残さない内容か */
+  temporary?: boolean
 }
 
 export type ComponentListProps<
@@ -130,6 +143,8 @@ const resolveItemKey = <TItem,>(
  *
  * Input:
  * - `fetchPage`: API呼び出し等を行い、`CursorPageFetchResult` を返す関数
+ * - `getKey`: 同じ項目かを見分ける値。更新（`refresh`）で、読み込み済みの項目と重ねるのに使う
+ * - `cacheKey`: 渡すと、読み込んだ一覧を覚えておき、次に表示したときは読み込まずに出す
  * - `reloadKey`: 値が変わるたびに先頭へリセットして再取得するトリガー
  * - `enabled`: `false` の間は取得を行わない（未指定時は `true`）
  * - `loadingText`: 初回読み込み中の表示文言
@@ -140,6 +155,8 @@ export type InfiniteScrollPaginationProps<TItem> = {
   fetchPage: (
     input: CursorPageFetchInput,
   ) => Promise<CursorPageFetchResult<TItem>>
+  getKey: (item: TItem) => string
+  cacheKey?: ListCacheKey
   reloadKey?: string | number
   enabled?: boolean
   loadingText?: string
@@ -160,6 +177,10 @@ export type InfiniteScrollController<TItem> = {
   loadMoreError?: string
   /** 失敗した続きの取得をやり直す */
   retryLoadMore: () => void
+  /** 先頭だけを取り直し、新しい項目を上に加える。読み込み済みの続きは残す */
+  refresh: () => void
+  refreshing: boolean
+  refreshError?: string
   removeItem: (matchItem: (item: TItem) => boolean) => void
   updateItem: (
     matchItem: (item: TItem) => boolean,
@@ -201,11 +222,21 @@ export const useInfiniteScrollController = <TItem,>({
   const [error, setError] = useState("")
   const [loadMoreError, setLoadMoreError] = useState("")
   const requestSeq = useRef(0)
+  const [refreshing, setRefreshing] = useState(false)
+  const [refreshError, setRefreshError] = useState("")
+  const refreshSeq = useRef(0)
+  const itemsRef = useRef(items)
+  itemsRef.current = items
+  /** 一覧を読み込めていて、覚えておいてよいか */
+  const keepsRef = useRef(false)
 
   const fetchPage = infiniteScrollPagination?.fetchPage
   const onError = infiniteScrollPagination?.onError
   const reloadKey = infiniteScrollPagination?.reloadKey
   const enabled = infiniteScrollPagination?.enabled ?? true
+  const cacheKey = infiniteScrollPagination?.cacheKey
+  const getKeyRef = useRef(infiniteScrollPagination?.getKey)
+  getKeyRef.current = infiniteScrollPagination?.getKey
   const loadingText = infiniteScrollPagination?.loadingText
   const emptyText = infiniteScrollPagination?.emptyText
   const isActive = Boolean(fetchPage) && enabled
@@ -219,6 +250,11 @@ export const useInfiniteScrollController = <TItem,>({
     }
 
     const requestId = ++requestSeq.current
+    // 進行中の更新は、置き換える前の一覧に対するものなので捨てる
+    refreshSeq.current++
+    keepsRef.current = false
+    setRefreshing(false)
+    setRefreshError("")
     setLoading(true)
     // 取得中だった続きは requestSeq で無効になり、自身では取得中の表示を戻せない
     setLoadingMore(false)
@@ -241,6 +277,8 @@ export const useInfiniteScrollController = <TItem,>({
         return
       }
 
+      keepsRef.current = !result.temporary
+      if (cacheKey) takeListStale(cacheKey)
       setItems(result.items)
       setCursor(result.nextCursor)
       setHasMore(Boolean(result.nextCursor))
@@ -261,14 +299,98 @@ export const useInfiniteScrollController = <TItem,>({
         setLoading(false)
       }
     }
-  }, [fetchPage, onError])
+  }, [fetchPage, onError, cacheKey])
 
-  useEffect(() => {
+  /**
+   * 先頭から取り直し、読み込み済みの一覧に届いたところで上に重ねる。続きの読み込みとは独立に動く。
+   * 失敗したときは、一覧をそのまま残して文言だけを返す。
+   */
+  const refresh = useCallback(async () => {
+    const getKey = getKeyRef.current
+    if (!fetchPage || !isActive || !getKey) return
+    if (itemsRef.current.length === 0) return loadFirstPage()
+
+    const requestId = ++refreshSeq.current
+    setRefreshing(true)
+    setRefreshError("")
+    try {
+      const fetched: TItem[] = []
+      let next: string | undefined
+      for (let page = 0; page < MAX_REFRESH_PAGES; page++) {
+        const result = await fetchPage({
+          ...(next ? { cursor: next } : {}),
+          limit: INFINITE_SCROLL_PAGE_SIZE,
+        })
+        if (requestId !== refreshSeq.current) return
+        if (result.error) {
+          setRefreshError(result.error)
+          return
+        }
+        fetched.push(...result.items)
+        next = result.nextCursor
+        if (!next) break
+        const merged = mergeRefreshed(fetched, itemsRef.current, getKey)
+        if (merged) {
+          setItems(prev => mergeRefreshed(fetched, prev, getKey) ?? merged)
+          if (cacheKey) takeListStale(cacheKey)
+          return
+        }
+      }
+      // すべて読めたか、新しい項目が多くて届かなかった。間が抜けないよう、取り直した分に置き換える
+      requestSeq.current++
+      setLoadingMore(false)
+      setLoadMoreError("")
+      setItems(fetched)
+      setCursor(next)
+      setHasMore(Boolean(next))
+      if (cacheKey) takeListStale(cacheKey)
+    } catch (err) {
+      if (requestId !== refreshSeq.current) return
+      console.error("ComponentList: failed to refresh the list", err)
+      setRefreshError(tRef.current("common.listLoadFailed"))
+    } finally {
+      if (requestId === refreshSeq.current) setRefreshing(false)
+    }
+  }, [fetchPage, isActive, loadFirstPage, cacheKey])
+  const refreshRef = useRef(refresh)
+  refreshRef.current = refresh
+
+  // 覚えている一覧は、最初の表示のときだけ使う。描画の前に戻し、読み込み中の表示を挟まない
+  const isFirstLoadRef = useRef(true)
+  useLayoutEffect(() => {
     if (!isActive) {
       return
     }
-    void loadFirstPage()
-  }, [isActive, reloadKey, loadFirstPage])
+    const cached =
+      isFirstLoadRef.current && cacheKey
+        ? readListCache<TItem>(cacheKey)
+        : undefined
+    isFirstLoadRef.current = false
+    if (!cached) {
+      void loadFirstPage()
+      return
+    }
+    keepsRef.current = true
+    itemsRef.current = cached.items
+    setItems(cached.items)
+    setCursor(cached.cursor)
+    setHasMore(Boolean(cached.cursor))
+    if (cacheKey && takeListStale(cacheKey)) void refreshRef.current()
+  }, [isActive, reloadKey, loadFirstPage, cacheKey])
+
+  useEffect(() => {
+    if (cacheKey && isActive && keepsRef.current)
+      writeListCache(cacheKey, { items, cursor })
+  }, [cacheKey, isActive, items, cursor])
+
+  // ページを離れた後に届いた結果で、覚えている一覧を書き換えない
+  useEffect(
+    () => () => {
+      requestSeq.current++
+      refreshSeq.current++
+    },
+    [],
+  )
 
   /**
    * 次ページを取得し、既存 `items` の末尾へ追記する。
@@ -365,6 +487,9 @@ export const useInfiniteScrollController = <TItem,>({
     loadMore,
     loadMoreError: loadMoreError || undefined,
     retryLoadMore: requestNextPage,
+    refresh: () => void refresh(),
+    refreshing,
+    refreshError: refreshError || undefined,
     removeItem,
     updateItem,
   }

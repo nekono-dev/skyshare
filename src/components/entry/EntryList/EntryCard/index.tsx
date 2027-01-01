@@ -32,7 +32,8 @@ import trashIcon from "@/images/trash-muted.svg"
 
 type Props = {
   item: TimelineSkyshareEntry
-  onDeleted?: () => void
+  /** `postDeleted` は、元の Bluesky 投稿も削除したか */
+  onDeleted?: (postDeleted: boolean) => void
   onSaved?: (next: { heading: string; caption: string }) => void
   /**
    * ログイン不要のゲスト表示。編集は無効化する。削除は有効だが、削除範囲の判定・削除の
@@ -129,7 +130,7 @@ const Component = ({ item, onDeleted, onSaved, guestMode = false }: Props) => {
         }
       }
       setOpenPanel(null)
-      onDeleted?.()
+      onDeleted?.(deleteBskyPost === true)
     } catch (err) {
       console.error("EntryCard: failed to delete entry", err)
       setDeleteError("post.entry.deleteFailed")
