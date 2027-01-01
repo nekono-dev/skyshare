@@ -39,6 +39,25 @@ describe("ChronoskyConnection", () => {
     expect(queryAllByRole("button")).toHaveLength(0)
   })
 
+  it("shows the state of the scheduler authorization when it is known", async () => {
+    const ok = await renderWith({
+      state: "ready",
+      authorization: { authorized: true, expiresAt: "2027-06-21T06:07:13Z" },
+    })
+    expect(ok.section.textContent).toMatch(/Connected.*until Jun 21, 2027/)
+    expect(ok.queryAllByRole("button")).toHaveLength(0)
+    cleanup()
+
+    const missing = await renderWith({
+      state: "ready",
+      authorization: { authorized: false },
+    })
+    expect(missing.getByRole("alert").textContent).toMatch(/not authorized/)
+    getScheduleConnection.mockClear()
+    fireEvent.click(missing.getByRole("button"))
+    await waitFor(() => expect(getScheduleConnection).toHaveBeenCalledTimes(1))
+  })
+
   it("starts the authorization with the permission and moves to the page", async () => {
     startSessionAuthorization.mockResolvedValue({
       status: 200,

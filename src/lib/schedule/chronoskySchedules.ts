@@ -206,7 +206,7 @@ const prepare = async (
     if (connection.state !== "ready") return failureOf(connection.code)
     const { limits, usage } = connection
     // Chronosky は上限を超えるスレッドも受け付けるため、ここで確かめる
-    if (body.posts.length > limits.maxThreadPosts) {
+    if (body.posts.length > (limits.maxThreadPosts ?? Infinity)) {
         return { ok: false, status: 400, code: "ScheduleThreadTooLong" }
     }
     if (body.posts.some(p => imagesOf(p).length > limits.maxImagesPerPost)) {
@@ -218,10 +218,10 @@ const prepare = async (
     ) {
         return { ok: false, status: 400, code: "ScheduleTooLate" }
     }
-    if (!replacing && usage.pending >= limits.maxPending) {
+    if (!replacing && usage.pending >= (limits.maxPending ?? Infinity)) {
         return { ok: false, status: 429, code: "SchedulePendingLimit" }
     }
-    if (!replacing && usage.monthly >= limits.maxMonthly) {
+    if (!replacing && usage.monthly >= (limits.maxMonthly ?? Infinity)) {
         return { ok: false, status: 429, code: "ScheduleMonthlyLimit" }
     }
 

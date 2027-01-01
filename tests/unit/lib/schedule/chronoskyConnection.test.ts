@@ -41,10 +41,65 @@ describe("getChronoskyConnection", () => {
                 maxScheduleDays: 30,
                 intervalMinutes: 10,
                 maxImagesPerPost: 10,
-                maxThreadPosts: 5,
+                // API の値は後続の件数なので、先頭の 1 件を足す
+                maxThreadPosts: 6,
             },
             usage: { pending: 3, monthly: 7 },
         })
+    })
+
+    it("treats -1 as no limit", async () => {
+        const result = await getChronoskyConnection(
+            agent({
+                limits: {
+                    monthlyPostsLimit: -1,
+                    pendingPostsLimit: -1,
+                    threadPostsLimit: -1,
+                },
+                usage: { pendingPostsCount: 20, monthlyPostsCount: 80 },
+            }),
+        )
+        expect(result).toMatchObject({
+            limits: {
+                maxPending: null,
+                maxMonthly: null,
+                maxThreadPosts: null,
+            },
+        })
+    })
+
+    it.each([
+        [undefined, undefined],
+        [
+            { isAuthorized: true, expiresAt: "2027-06-21T06:07:13.689Z" },
+            { authorized: true, expiresAt: "2027-06-21T06:07:13.689Z" },
+        ],
+        [
+            {
+                isAuthorized: false,
+                authorizationUrl: "https://chronosky.app/settings",
+            },
+            { authorized: false, url: "https://chronosky.app/settings" },
+        ],
+        // ほかのサイトへは案内しない
+        [
+            {
+                isAuthorized: false,
+                authorizationUrl: "https://chronosky.app.example/",
+            },
+            { authorized: false },
+        ],
+    ])("passes the scheduler authorization %j", async (given, want) => {
+        const result = await getChronoskyConnection(
+            agent({
+                limits: {},
+                usage: {},
+                schedulerAuthorization: given,
+            }),
+        )
+        expect(
+            "authorization" in result ? result.authorization : undefined,
+        ).toEqual(want)
     })
 
     it.each([

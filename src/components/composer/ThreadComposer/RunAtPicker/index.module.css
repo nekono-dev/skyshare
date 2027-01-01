@@ -44,10 +44,11 @@
 
 :local(.slot-bar) {
   display: flex;
-  height: 6px;
+  height: 10px;
   overflow: hidden;
   border-radius: var(--radius-pill);
-  background: var(--color-gray);
+  /* 欄の背景（--color-gray）に埋もれると、全体の長さが分からず割合を読めない */
+  background: color-mix(in srgb, var(--color-text) 18%, transparent);
 }
 
 :local(.slot-used) {

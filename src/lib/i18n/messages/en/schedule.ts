@@ -23,6 +23,7 @@ export const schedule = {
     "schedule.picker.slots.pending": "Pending scheduled posts",
     "schedule.picker.slots.monthly": "Scheduled in 30 days",
     "schedule.picker.slotsCount": "{used} / {max}",
+    "schedule.picker.slotsUnlimited": "{used} (no limit)",
     "schedule.picker.slotsFull.pending":
         "You have reached the limit of pending scheduled posts. Cancel one to schedule another.",
     "schedule.picker.slotsFull.monthly":
@@ -47,6 +48,13 @@ export const schedule = {
     "schedule.connection.loading": "Checking the connection to Chronosky…",
     "schedule.connection.ready":
         "Before scheduling, check in the {link} settings that the scheduler is authorized.",
+    "schedule.connection.connected": "Connected to Chronosky. ",
+    "schedule.scheduler.validUntil": "Scheduler authorized until {date}",
+    "schedule.scheduler.unauthorized":
+        "The Chronosky scheduler is not authorized, so scheduled posts will not be published. {link} before the scheduled time.",
+    "schedule.scheduler.expiresEarly":
+        "The Chronosky scheduler authorization ends on {date}, before this time, so the post will not be published. {link} to extend it.",
+    "schedule.scheduler.link": "Authorize the scheduler on Chronosky",
     "schedule.connection.permissionRequired":
         "To schedule posts, allow the use of {link} on Bluesky.",
     "schedule.connection.signupRequired":

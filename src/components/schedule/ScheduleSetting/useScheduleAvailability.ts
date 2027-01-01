@@ -22,7 +22,10 @@ const MIN_LEAD_SECONDS = 5 * 60
 export type ScheduleLimits = {
     minLeadSeconds: number
     maxLeadSeconds: number
+    /** 無制限なら Infinity */
     maxThreadPosts: number
+    /** 予約の実行に要る認可の状態。分からなければ undefined */
+    authorization: GetScheduleConnection200["authorization"]
 }
 
 /**
@@ -38,7 +41,10 @@ export const useScheduleAvailability = (
     active: boolean,
 ): {
     limits: ScheduleLimits | null
-    slots: Record<"pending" | "monthly", { used: number; max: number }> | null
+    slots: Record<
+        "pending" | "monthly",
+        { used: number; max: number | null }
+    > | null
     needsSetup: boolean
     reload: () => void
 } => {
@@ -89,7 +95,8 @@ export const useScheduleAvailability = (
             ? {
                   minLeadSeconds: MIN_LEAD_SECONDS,
                   maxLeadSeconds: plan.maxScheduleDays * 24 * 60 * 60,
-                  maxThreadPosts: plan.maxThreadPosts,
+                  maxThreadPosts: plan.maxThreadPosts ?? Infinity,
+                  authorization: connection?.authorization,
               }
             : null,
         reload,

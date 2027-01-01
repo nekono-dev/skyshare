@@ -21,6 +21,7 @@ export const schedule = {
     "schedule.picker.slots.pending": "待機中の予約",
     "schedule.picker.slots.monthly": "30日間の予約",
     "schedule.picker.slotsCount": "{used} / {max}件",
+    "schedule.picker.slotsUnlimited": "{used}件（上限なし）",
     "schedule.picker.slotsFull.pending":
         "待機中の予約が上限に達しています。不要な予約を取り消すと予約できます。",
     "schedule.picker.slotsFull.monthly":
@@ -46,6 +47,13 @@ export const schedule = {
     "schedule.connection.loading": "Chronosky との接続を確認しています…",
     "schedule.connection.ready":
         "予約の前に、{link}の設定で「スケジューラー認可」が「認可済み」になっていることを確認してください。",
+    "schedule.connection.connected": "Chronosky に接続しています。",
+    "schedule.scheduler.validUntil": "予約の認可の期限: {date}",
+    "schedule.scheduler.unauthorized":
+        "Chronosky の「スケジューラー認可」がないため、このままでは予約日時に投稿されません。予約日時までに、{link}と投稿されます。",
+    "schedule.scheduler.expiresEarly":
+        "Chronosky の「スケジューラー認可」が {date} に切れるため、この日時には投稿されません。{link}と期限が延びます。",
+    "schedule.scheduler.link": "Chronosky で認可する",
     "schedule.connection.permissionRequired":
         "予約には、Bluesky で{link}を使う権限の許可が必要です。",
     "schedule.connection.signupRequired":

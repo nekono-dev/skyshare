@@ -1,7 +1,7 @@
 /**
  * Chronosky で予約できるかを表示し、足りない手順（登録・権限の許可・スケジューラの認可）を案内する。
  *
- * - スケジューラの認可の有無は API から分からず、未認可でも予約は受理されるため、使える状態でも必ず案内する。
+ * - スケジューラの認可の状態が分からないときは、使える状態でも確認を促す。
  * - ゲスト表示では通信せず、何も表示しない。
  */
 import { useCallback, useEffect, useRef, useState } from "react"
@@ -11,7 +11,9 @@ import {
 } from "@/client/openapi/client"
 import type { GetScheduleConnection200 } from "@/client/openapi/model"
 import { renderSlots } from "@/components/i18n/renderSlots"
-import { useT } from "@/components/i18n/useTranslation"
+import { useLocale, useT } from "@/components/i18n/useTranslation"
+import SchedulerNotice from "@/components/schedule/SchedulerNotice"
+import { formatDateTime } from "@/lib/i18n/format"
 import { SCHEDULE_CHANGE_EVENT } from "@/components/schedule/ScheduleSetting/useScheduleAvailability"
 import { CHRONOSKY_URL } from "@/lib/chronosky/service"
 import { isGuestModeRequested } from "@/lib/guestMode"
@@ -33,6 +35,7 @@ export const Component = ({
   const onReadyRef = useRef(onReady)
   onReadyRef.current = onReady
   const { t, raw } = useT()
+  const locale = useLocale()
   const guestMode = isGuestModeRequested()
   const [connection, setConnection] = useState<GetScheduleConnection200 | null>(
     null,
@@ -97,6 +100,7 @@ export const Component = ({
   }
 
   if (guestMode) return null
+  const authorization = connection?.authorization
 
   const link = (
     <a href={CHRONOSKY_URL} target="_blank" rel="noopener noreferrer">
@@ -111,14 +115,24 @@ export const Component = ({
       data-testid="chronosky-connection"
       data-state={connection?.state ?? (errorKey ? "error" : "loading")}
     >
+      <SchedulerNotice authorization={authorization} />
       <p className={styles.note} aria-live="polite">
         {errorKey
           ? t(errorKey)
           : !connection
             ? t("schedule.connection.loading")
-            : renderSlots(raw(`schedule.connection.${connection.state}`), {
-                link,
-              })}
+            : authorization
+              ? t("schedule.connection.connected") +
+                (authorization.authorized && authorization.expiresAt
+                  ? t("schedule.scheduler.validUntil", {
+                      date: formatDateTime(authorization.expiresAt, locale, {
+                        dateStyle: "medium",
+                      }),
+                    })
+                  : "")
+              : renderSlots(raw(`schedule.connection.${connection.state}`), {
+                  link,
+                })}
       </p>
       {connection?.state === "unavailable" && connection.code && (
         <p className={styles.note}>

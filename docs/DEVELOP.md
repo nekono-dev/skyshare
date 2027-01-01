@@ -428,7 +428,7 @@ done
 - OAuth でログインできるのは、Bluesky がホスティングするアカウント（bsky.social など）だけ。それ以外のアカウントと、旧形式の投稿の削除は、アプリパスワードでログインする。
 - ローカル（`npm run dev`）では、配信元がループバック（`localhost`）のため、開発用の公開クライアント（`http://localhost?...`）として振る舞い、秘密鍵を使わない。戻り先は `http://127.0.0.1:4322/oauth/callback/` に限られるため、`scripts/dev/oauth-loopback-forwarder.ts` が `127.0.0.1:4322` で受けて `https://localhost:4321` へ転送する。ブラウザでは `https://localhost:4321` を開く（cookie がホストごとのため）。
 - Chronosky の API は、Worker が利用者の PDS（投稿を保管するサーバー）へ `atproto-proxy` ヘッダー付きで送り、PDS が本人の証明を付けて Chronosky へ転送する。Skyshare 側に Chronosky の鍵や登録は要らない。宛先と権限は `src/lib/chronosky/service.ts`、API の仕様は [Chronosky の開発者資料](https://docs.chronosky.app/ja/developers/) を正とする。
-- 利用者は、Chronosky への登録と、Chronosky の画面でのスケジューラの認可（180 日ごとに更新）を自分で行う。認可の有無は API から分からず、認可がない予約は受け付けられた後に、投稿の時刻に失敗する。
+- 利用者は、Chronosky への登録と、Chronosky の画面でのスケジューラの認可（180 日ごとに更新）を自分で行う。認可がなくても予約は受け付けられるが、そのままだと投稿の時刻に失敗する。認可の有無と期限は `plan.getUsage` の `schedulerAuthorization` で分かるため、足りないときだけ画面で知らせる（予約は止めない）。
 
 ### 6.7 不具合の報告・機能の提案（GitHub Issue）
 
