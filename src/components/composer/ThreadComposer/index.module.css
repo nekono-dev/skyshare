@@ -9,6 +9,13 @@
     display: flex;
     flex-direction: column;
     flex: 1 0 auto;
+    /* 中の道具の行を、画面の下に固定できるようにする */
+    overflow: visible;
+  }
+
+  /* 道具の行より下に出る知らせ（予約日時・下書きの結果など） */
+  form.fill > :last-child:not([data-testid^="thread-segment"]) {
+    padding-bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
   }
 }
 

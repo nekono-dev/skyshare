@@ -4,7 +4,7 @@
  * - 開閉は呼び出し側が決め、開いているときだけ描画する。押したボタンには `aria-expanded` を付ける。
  * - 押したボタンの位置が動かないよう、ボタンより後ろに置く。
  */
-import type { ReactNode } from "react"
+import { useEffect, useRef, type ReactNode } from "react"
 import styles from "./index.module.css"
 
 type Props = {
@@ -15,6 +15,8 @@ type Props = {
   /** 操作のボタン。横に等しい幅で並べる */
   actions?: ReactNode
   className?: string
+  /** 開いたとき、画面の外や固定した部品の下に隠れていれば、見える位置まで送るか */
+  reveal?: boolean
 }
 
 const InlinePanel = ({
@@ -23,16 +25,24 @@ const InlinePanel = ({
   children,
   actions,
   className,
-}: Props) => (
-  <div
-    role="group"
-    aria-label={ariaLabel}
-    className={[styles.panel, className].filter(Boolean).join(" ")}
-  >
-    {title ? <p className={styles.title}>{title}</p> : null}
-    {children}
-    {actions ? <div className={styles.actions}>{actions}</div> : null}
-  </div>
-)
+  reveal = false,
+}: Props) => {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (reveal) ref.current?.scrollIntoView({ block: "nearest" })
+  }, [reveal])
+  return (
+    <div
+      ref={ref}
+      role="group"
+      aria-label={ariaLabel}
+      className={[styles.panel, className].filter(Boolean).join(" ")}
+    >
+      {title ? <p className={styles.title}>{title}</p> : null}
+      {children}
+      {actions ? <div className={styles.actions}>{actions}</div> : null}
+    </div>
+  )
+}
 
 export default InlinePanel

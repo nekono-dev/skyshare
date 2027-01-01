@@ -273,15 +273,63 @@
 
   .fill .text-input-wrapper > [data-post-body-editor] {
     flex: 1 0 auto;
-    /* 行数から決めた高さ（style 属性）を使わず、文章に合わせる */
+    /* 行数から決めた高さ（style 属性）を使わず、文章を全部出す。はみ出す分は画面全体を送る */
     height: auto !important;
     min-height: 2lh;
+  }
+
+  /* キーボードが出ている間は、画面に収まる高さにして欄の中を送る。下の画像や道具が見えなくならない */
+  :global([data-keyboard-open])
+    .fill
+    .text-input-wrapper
+    > [data-post-body-editor] {
     max-height: max(
       2lh,
       calc(var(--sheet-max-height, 100dvh) - var(--composer-rest, 20rem))
     );
     overscroll-behavior: contain;
   }
+
+  /* 本文を入力している間は、画像の上の方だけを見せる。付けたことが分かれば足りるため */
+  :global([data-keyboard-open]) .fill [data-typing-body] .media {
+    max-height: 5rem;
+    overflow: hidden;
+  }
+
+  :global([data-keyboard-open]) .fill [data-typing-body] .media-cover {
+    display: block;
+  }
+
+  /* カードの中身は、はみ出しを隠す設定になっている。そのままでは .footer を画面に固定できない */
+  .fill,
+  .fill .editor-area {
+    overflow: visible;
+  }
+
+  .fill .footer {
+    position: sticky;
+    /* 固定していないときと同じ高さに置く。下の隙間（外のカードの余白と枠）は、影で同じ色に塗る */
+    bottom: calc(var(--space-0) + 1px);
+    box-shadow: 0 6px 0 var(--color-card-bg);
+    z-index: 2;
+    padding-bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
+    background: var(--color-card-bg);
+  }
+}
+
+.media {
+  position: relative;
+}
+
+.media-cover {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
 }
 
 /* 画像のすぐ下に、左端をそろえて置く */

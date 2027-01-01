@@ -73,8 +73,6 @@ type Props = {
   cardDisabled?: boolean
   /** この投稿の画像がカードにならないときの説明。カードになる投稿では null */
   plainNote?: string | null
-  /** 「画像を追加」が押されたとき。ファイルを選ぶ画面を開く */
-  onRequestAdd: () => void
   /** 加工後のサムネを作り直している間 true。送信前に待たせるために親へ伝える */
   onMaskPendingChange?: (pending: boolean) => void
 }
@@ -112,7 +110,6 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
       onMaskChange,
       cardDisabled = false,
       plainNote = null,
-      onRequestAdd,
       onMaskPendingChange,
     },
     ref,
@@ -725,7 +722,6 @@ export const Component = forwardRef<ImagePickerHandle, Props>(
               cardDisabled={cardDisabled}
               plainNote={plainNote}
               onAdjust={handleOpenCrop}
-              onAdd={onRequestAdd}
               disabled={disabled}
               panel={
                 selected === null ? null : (

@@ -34,6 +34,8 @@ const openComposer = async (page: Page) => {
     await page.waitForLoadState("networkidle")
     const editor = page.locator("[data-post-body-editor]").first()
     await expect(editor).toBeVisible()
+    // 高さは、画面のプログラムが動き出したときに改行の処理と一緒に付く。その前に打つと、本文として受け取られない
+    await expect(editor).toHaveAttribute("style", /height/)
     await editor.click()
     return editor
 }

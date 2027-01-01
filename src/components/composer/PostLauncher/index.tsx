@@ -129,8 +129,10 @@ const PostLauncher: React.FC<{
           aria-label={t("post.composer.formAria")}
           className={styles.dialog}
         >
-          <div className={styles.header}>
+          <div className={styles.header} data-composer-header>
             <h2 className={styles.title}>{t("post.launcher.new")}</h2>
+            {/* 「下書き・予約」を、投稿フォームがここに置く */}
+            <div className={styles.slot} data-composer-header-slot />
             <button
               type="button"
               className={`${ui["base-button"]} ${ui["white-button"]} ${ui["nontext-button"]} ${ui["md-button"]}`}

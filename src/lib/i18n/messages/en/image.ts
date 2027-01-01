@@ -28,7 +28,7 @@ export const image = {
     "image.card.adjust": "Adjust",
     "image.card.adjustAria": "Adjust the link card",
     "image.card.outside": "Not in the card (still posted to Bluesky)",
-    "image.card.add": "Add images",
+    "image.card.showAll": "Show the whole image",
     "image.card.plainNote": "Posted only to Bluesky",
     "image.card.plainNoteWithCard":
         "Posted only to Bluesky. The link card is made from post {index}",

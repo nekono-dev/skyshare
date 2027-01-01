@@ -74,6 +74,8 @@ const MediaPanel = ({
   if (draft !== null)
     return (
       <InlinePanel
+        key="alt"
+        reveal
         ariaLabel={title}
         title={heading}
         actions={
@@ -134,7 +136,7 @@ const MediaPanel = ({
     </button>
   )
   return (
-    <InlinePanel ariaLabel={title} title={heading}>
+    <InlinePanel key="operations" reveal ariaLabel={title} title={heading}>
       <div className={styles.operations}>
         {operation("ALT", t("image.panel.alt"), () => setDraft(alt))}
         {move &&

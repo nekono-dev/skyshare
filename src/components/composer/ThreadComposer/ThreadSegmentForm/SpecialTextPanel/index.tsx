@@ -101,6 +101,7 @@ const SpecialTextPanel = ({
 
   return (
     <InlinePanel
+      reveal
       ariaLabel={t("post.special.title")}
       className={styles.panel}
       actions={

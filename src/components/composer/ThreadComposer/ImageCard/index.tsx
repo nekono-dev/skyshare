@@ -37,7 +37,6 @@ type Props = {
   /** この投稿の画像がカードにならないときの説明。カードになる投稿では null */
   plainNote: string | null
   onAdjust: () => void
-  onAdd: () => void
   disabled: boolean
   /** 選んだ画像の操作。選んでいなければ null */
   panel: ReactNode
@@ -50,7 +49,6 @@ const ImageCard = ({
   cardDisabled,
   plainNote,
   onAdjust,
-  onAdd,
   disabled,
   panel,
 }: Props) => {
@@ -89,6 +87,10 @@ const ImageCard = ({
     )
   }
 
+  const countText = t("image.card.count", {
+    count: items.length,
+    max: MAX_POST_IMAGES,
+  })
   const note = cardDisabled
     ? t("image.card.disabledNote")
     : outside.length > 0
@@ -98,27 +100,13 @@ const ImageCard = ({
         : t("image.card.single")
 
   return (
-    <MediaCardLayout
-      panel={panel}
-      action={
-        items.length < MAX_POST_IMAGES && (
-          <button
-            type="button"
-            className={`${ui["base-button"]} ${ui["text-button"]} ${ui["compact-button"]} ${ui["ghost-button"]} ${ui["ghost-accent"]}`}
-            disabled={disabled}
-            onClick={onAdd}
-          >
-            ＋ {t("image.card.add")}
-          </button>
-        )
-      }
-      note={t("image.card.count", {
-        count: items.length,
-        max: MAX_POST_IMAGES,
-      })}
-    >
+    <MediaCardLayout panel={panel}>
       {plainNote !== null ? (
-        <MediaGrid count={items.length} note={plainNote} testId="image-plain">
+        <MediaGrid
+          count={items.length}
+          note={`${countText}・${plainNote}`}
+          testId="image-plain"
+        >
           {items.map(slot)}
         </MediaGrid>
       ) : (
@@ -128,7 +116,7 @@ const ImageCard = ({
             title={t(
               cardDisabled ? "image.card.disabledTitle" : "image.card.title",
             )}
-            note={note}
+            note={`${countText}・${note}`}
             onCaptionClick={() => onSelect(0)}
             captionDisabled={disabled}
             action={

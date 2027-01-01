@@ -7,6 +7,7 @@
 import { useLocale, useT } from "@/components/i18n/useTranslation"
 import { uploadGuestVideo } from "@/lib/guest"
 import { type DeferredMessage } from "@/lib/i18n/translate"
+import { createPortal } from "react-dom"
 import {
   forwardRef,
   useEffect,
@@ -327,6 +328,17 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
         reloadScheduleAvailability()
       }
     }, [draftModalOpen, draftTab, reloadScheduleAvailability])
+    // 新規投稿の画面では、下書きを見出しの行に置く。見出しは PostLauncher が描くため、置き場所を探して移す
+    const [headerSlot, setHeaderSlot] = useState<Element | null>(null)
+    useEffect(() => {
+      setHeaderSlot(
+        variant === "dialog"
+          ? (entryFormRef.current
+              ?.closest("[data-overlay-content]")
+              ?.querySelector("[data-composer-header-slot]") ?? null)
+          : null,
+      )
+    }, [variant])
     const entryFormRef = useRef<HTMLFormElement>(null)
     // マウント時だけ先頭の本文の入力欄へフォーカスする。入力欄が未描画なら何もしない。
     // スクロール位置を動かさない（preventScroll）のは、モーダルを開いた直後に背面や
@@ -436,6 +448,18 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
       })
 
     const textButton = `${ui["base-button"]} ${ui["text-button"]} ${ui["compact-button"]}`
+    const draftsButton = (
+      <button
+        type="button"
+        className={`${textButton} ${ui["ghost-button"]} ${ui["ghost-accent"]} ${ui["flush-end"]}`}
+        disabled={isSubmitting}
+        onClick={() => {
+          void openDraftPicker()
+        }}
+      >
+        {t("post.composer.drafts")}
+      </button>
+    )
     const formActions = {
       // 固定表示のフォームでは、消すものが無い間は出さない
       cancel: (variant === "dialog" || hasTextInput) && (
@@ -494,18 +518,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
           }}
         />
       ) : null,
-      drafts: (
-        <button
-          type="button"
-          className={`${textButton} ${ui["ghost-button"]} ${ui["ghost-accent"]} ${ui["flush-end"]}`}
-          disabled={isSubmitting}
-          onClick={() => {
-            void openDraftPicker()
-          }}
-        >
-          {t("post.composer.drafts")}
-        </button>
-      ),
+      drafts: draftsButton,
       shareTarget: (
         <ShareTargetSelect
           value={shareToggles.shareTarget}
@@ -590,6 +603,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
               }
             />
           )}
+          {headerSlot && createPortal(draftsButton, headerSlot)}
           <form
             id={entryFormId}
             ref={entryFormRef}

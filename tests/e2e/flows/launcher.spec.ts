@@ -80,12 +80,14 @@ test.describe("post launcher", () => {
         }) => {
             const dialog = await open(page)
             // iPhone でキーボードを出したときの、見えている高さ
-            await sheetOf(page).evaluate(element =>
-                element.parentElement!.style.setProperty(
-                    "--visible-height",
-                    "364px",
-                ),
-            )
+            await page.evaluate(() => {
+                const viewport = window.visualViewport!
+                Object.defineProperty(viewport, "height", {
+                    configurable: true,
+                    get: () => 364,
+                })
+                viewport.dispatchEvent(new Event("resize"))
+            })
             await page.keyboard.insertText("長い本文です。\n".repeat(30))
             const box = (await dialog
                 .getByTestId("composer-submit")

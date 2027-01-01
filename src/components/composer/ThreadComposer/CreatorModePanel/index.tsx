@@ -55,6 +55,7 @@ const CreatorModePanel = ({ disabled, onClose }: Props) => {
   const [creatorMode, setCreatorMode] = useCreatorSetting("creatorMode")
   return (
     <InlinePanel
+      reveal
       ariaLabel={t("settings.creator.title")}
       className={styles.panel}
       actions={
