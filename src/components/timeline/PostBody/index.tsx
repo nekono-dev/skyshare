@@ -48,6 +48,8 @@ type Props = {
   sourceLinkUrl?: string
   /** 外部リンクの埋め込み。指定時は画像・動画の下にリンクカードを表示する */
   linkCard?: PostLinkCardData
+  /** リンクカードの題名を画像に重ねるか（既定 false） */
+  linkCardOverlay?: boolean
   /** 引用。指定時はリンクカードの下に引用の枠を表示する */
   quote?: PostQuoteData
   /** 指定時のみ画像の下に PostEngagementStats を表示する */
@@ -82,6 +84,7 @@ const PostBody = ({
   imageOverlayTitle,
   postUrl,
   linkCard,
+  linkCardOverlay,
   quote,
   sourceLinkUrl,
   engagement,
@@ -153,7 +156,9 @@ const PostBody = ({
         />
       ) : null}
 
-      {linkCard ? <PostLinkCard card={linkCard} /> : null}
+      {linkCard ? (
+        <PostLinkCard card={linkCard} overlay={linkCardOverlay} />
+      ) : null}
 
       {quote ? <PostQuote quote={quote} /> : null}
 

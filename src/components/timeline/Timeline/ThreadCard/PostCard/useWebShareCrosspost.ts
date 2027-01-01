@@ -13,6 +13,7 @@ import {
     shareWithWebApi,
 } from "@/components/share/IntentShareDialog/webShare"
 import type { TimelinePost } from "@/lib/timeline/posts"
+import { buildIntentText } from "@/lib/share/intent"
 import { resolveShareBody } from "@/lib/share/shareBody"
 import { readEffectiveLinkCardPriority } from "@/lib/settings/shareSettings"
 
@@ -113,7 +114,13 @@ export const useWebShareCrosspost = (
                                 }),
                             ),
                         }
-                      : { text: item.text }
+                      : {
+                            text: buildIntentText(
+                                item.text,
+                                "",
+                                item.linkCard?.uri,
+                            ),
+                        }
 
                 if (!canShareWithWebApi(shareData)) {
                     setShareError("post.webShare.unsupported")

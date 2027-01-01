@@ -5,6 +5,7 @@
  */
 import { useT } from "@/components/i18n/useTranslation"
 import React, { useRef, useState } from "react"
+import OverlayTitle from "@/components/common/media/OverlayTitle"
 import ImageLightbox from "@/components/image/ImageGallery/ImageLightbox"
 import type { SourceImage } from "@/lib/entry/entry"
 import { resolveGalleryLayout } from "@/lib/image/galleryLayout"
@@ -114,14 +115,7 @@ const ImageGallery = ({
             </button>
           )
         })}
-        {overlayTitle ? (
-          <span
-            className={styles["overlay-title"]}
-            data-testid="image-overlay-title"
-          >
-            {overlayTitle}
-          </span>
-        ) : null}
+        {overlayTitle ? <OverlayTitle text={overlayTitle} /> : null}
       </div>
       {interactive && openIndex !== null && (
         <ImageLightbox
