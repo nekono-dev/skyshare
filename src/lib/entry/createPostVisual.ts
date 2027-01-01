@@ -20,6 +20,8 @@ export type PostVisualSource = {
 }
 import { VISUAL_IMAGE_COUNT } from "@/lib/image/postImageLimits"
 import { createDefaultThumbnail } from "@/lib/image/postImageProcessing"
+import { maskForMode } from "@/lib/image/thumbnailMask"
+import { readCreatorSetting } from "@/lib/settings/creatorModeSettings"
 import { readThumbnailMaskSetting } from "@/lib/settings/thumbnailMaskSettings"
 import { fetchVideoDurationSec } from "@/lib/video/fetchVideoDuration"
 import { drawVideoOverlay } from "@/lib/video/videoOverlay"
@@ -93,7 +95,12 @@ export const createPostVisualBlob = async (
             )
         }
         const label = source.selfLabels?.[0]
-        const mask = label ? readThumbnailMaskSetting(label) : null
+        const mask = label
+            ? maskForMode(
+                  readThumbnailMaskSetting(label),
+                  readCreatorSetting("creatorMode"),
+              )
+            : null
         const blob = await createDefaultThumbnail(objectUrls, overlay, mask)
         return { blob, videoDurationSec }
     } finally {

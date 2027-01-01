@@ -1,5 +1,5 @@
 /**
- * 設定ページ本体。設定を「表示」「投稿」「クロスポスト」の3グループに分けて `SettingList` で並べる。
+ * 設定ページ本体。設定を「表示」「投稿」「クロスポスト」「クリエイターモード」の4グループに分けて `SettingList` で並べる。
  *
  * - 共有系の値の state・永続化・連動は `./useShareToggles` と `lib/settings/shareSettings` が持つ。
  *   ページ固有のレイアウト（Baselayout・Sidebar 等）には依存しない。
@@ -50,6 +50,7 @@ import {
 } from "@/lib/settings/themeSettings"
 import type { MessageKey } from "@/lib/i18n/translate"
 import { useShareToggles } from "./useShareToggles"
+import { useCreatorSetting } from "./useCreatorSetting"
 import ShareTargetSelect from "@/components/common/select/ShareTargetSelect"
 import { isValidInstanceDomain } from "@/lib/share/intent"
 import ui from "@/styles/ui.module.css"
@@ -59,7 +60,7 @@ import styles from "./index.module.css"
  * 設定ページを描画する。
  *
  * Output:
- * - 「表示」「投稿」「クロスポスト」の3グループに分けた設定一覧
+ * - 「表示」「投稿」「クロスポスト」「クリエイターモード」の4グループに分けた設定一覧
  *
  * 例:
  * - 出力: 表示4件・投稿4件（+予約投稿）・クロスポスト5〜6件の設定一覧
@@ -67,6 +68,9 @@ import styles from "./index.module.css"
 export const Settings = () => {
   const { t, raw } = useT()
   const shareToggles = useShareToggles()
+  const [creatorMode, setCreatorMode] = useCreatorSetting("creatorMode")
+  const [creatorModeButton, setCreatorModeButton] =
+    useCreatorSetting("creatorModeButton")
   // 各設定の初期 state はサーバー描画と同じ固定の既定値とし、保存値はマウント後の
   // reload（下の useEffect）で反映する。初期化関数で localStorage を読むと、クライアントの
   // 初回描画（ハイドレーション）がサーバー描画と食い違い、React はスイッチの checked 等の
@@ -372,6 +376,23 @@ export const Settings = () => {
     },
   ]
 
+  const creatorItems: SettingListItem[] = [
+    {
+      key: "creatorMode",
+      label: t("settings.creator.label"),
+      description: t("settings.creator.maskDescription"),
+      checked: creatorMode,
+      onCheckedChange: setCreatorMode,
+    },
+    {
+      key: "creatorModeButton",
+      label: t("settings.creator.button.label"),
+      description: t("settings.creator.button.description"),
+      checked: creatorModeButton,
+      onCheckedChange: setCreatorModeButton,
+    },
+  ]
+
   return (
     <div className={`${styles.groups}`}>
       <section className={`${ui["base-card"]} ${ui["base-padding"]}`}>
@@ -389,6 +410,11 @@ export const Settings = () => {
       <section className={`${ui["base-card"]} ${ui["base-padding"]}`}>
         <h2 className={ui.subject}>{t("settings.crossPost.title")}</h2>
         <SettingList items={crossPostItems} />
+      </section>
+
+      <section className={`${ui["base-card"]} ${ui["base-padding"]}`}>
+        <h2 className={ui.subject}>{t("settings.creator.title")}</h2>
+        <SettingList items={creatorItems} />
       </section>
 
       <SettingsDialog

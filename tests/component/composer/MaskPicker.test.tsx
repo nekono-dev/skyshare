@@ -2,10 +2,11 @@
  * リンクカードの加工を選ぶ部品（見本の一覧 + 強さのスライダー）の動作を確認する。
  */
 // @vitest-environment happy-dom
-import { fireEvent, render, screen } from "@testing-library/react"
+import { act, fireEvent, render, screen } from "@testing-library/react"
 import { useState } from "react"
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 import MaskPicker from "@/components/composer/ThreadComposer/ImageCropDialog/MaskPicker"
+import { writeCreatorSetting } from "@/lib/settings/creatorModeSettings"
 import type { ThumbnailMask } from "@/lib/image/thumbnailMask"
 
 const Harness = () => {
@@ -17,6 +18,7 @@ const Harness = () => {
 }
 
 describe("MaskPicker", () => {
+  beforeEach(() => writeCreatorSetting("creatorMode", true))
   const choose = (name: string) =>
     fireEvent.click(screen.getByRole("button", { name }))
   const slider = () => screen.getByRole("slider") as HTMLInputElement
@@ -45,5 +47,14 @@ describe("MaskPicker", () => {
     choose("Blur")
     expect(slider().value).toBe("20")
     expect(slider().disabled).toBe(false)
+  })
+
+  it("クリエイターモードでなければ、なし・ぼかし・モザイクだけを出す", () => {
+    render(<Harness />)
+    expect(screen.getAllByRole("button")).toHaveLength(7)
+    act(() => writeCreatorSetting("creatorMode", false))
+    expect(
+      screen.getAllByRole("button").map(button => button.textContent),
+    ).toEqual(["None", "Blur", "Mosaic"])
   })
 })

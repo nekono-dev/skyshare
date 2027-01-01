@@ -39,7 +39,13 @@ import {
   readThumbnailMaskSetting,
   writeThumbnailMaskSetting,
 } from "@/lib/settings/thumbnailMaskSettings"
-import { isMaskActive, type ThumbnailMask } from "@/lib/image/thumbnailMask"
+import {
+  isMaskActive,
+  maskForMode,
+  maskKey,
+  type ThumbnailMask,
+} from "@/lib/image/thumbnailMask"
+import { useCreatorSetting } from "@/components/settings/Settings/useCreatorSetting"
 import { isDefaultPostGateValue } from "@/lib/settings/postGateSettings"
 import {
   countGraphemes,
@@ -101,8 +107,10 @@ type Props = {
     drafts: React.ReactNode
     /** 道具の行の上: 投稿後に開く共有先 */
     shareTarget: React.ReactNode
-    /** 道具の行の右端: 投稿する */
+    /** 道具の行の右端: クリエイターモードの切り替えと、投稿する */
     submit: React.ReactNode
+    /** 道具の行のすぐ下: クリエイターモードの設定（開いているときだけ） */
+    creatorPanel: React.ReactNode
   }
   onRemove: () => void
   onChange: (next: SegmentState) => void
@@ -290,9 +298,12 @@ const Component: React.FC<Props> = ({
   useEffect(() => () => pendingChangeRef.current?.(false), [])
   // サムネのぼかしの設定。ラベルの有無が変わったら、その状態で前回保存した設定を初期値にする。
   // この投稿で自分で選んだぼかしは、ラベルを付け外ししても上書きしない。
-  const [thumbnailMask, setThumbnailMask] = useState<ThumbnailMask>(() =>
+  const [chosenMask, setThumbnailMask] = useState<ThumbnailMask>(() =>
     defaultThumbnailMask(undefined),
   )
+  const [creatorMode] = useCreatorSetting("creatorMode")
+  // クリエイターモードでしか選べない加工は、オフの間だけぼかしで代える（選択は残す）
+  const thumbnailMask = maskForMode(chosenMask, creatorMode)
   const maskChosenRef = useRef(false)
   // 書き戻した予約の画像は、保存済みのサムネを使う。前回の設定で勝手に作り直さない
   const isRestoredRef = useRef(!!segment.imageEntry)
@@ -306,6 +317,12 @@ const Component: React.FC<Props> = ({
     )
   }, [maskLabel])
   const handleMaskChange = (next: ThumbnailMask) => {
+    // 代わりのぼかしのまま位置だけを直したときは、元の選択を上書きしない
+    if (
+      thumbnailMask !== chosenMask &&
+      maskKey(next) === maskKey(thumbnailMask)
+    )
+      return
     maskChosenRef.current = isMaskActive(next)
     setThumbnailMask(next)
     writeThumbnailMaskSetting(maskLabel, next)
@@ -689,6 +706,7 @@ const Component: React.FC<Props> = ({
             </div>
             {isActive && formActions.submit}
           </div>
+          {isActive && formActions.creatorPanel}
           <ImagePicker
             ref={imagePickerRef}
             cardDisabled={linkCardDisabled}

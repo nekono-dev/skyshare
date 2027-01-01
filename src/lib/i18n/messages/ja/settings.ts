@@ -16,6 +16,13 @@ export const settings = {
     "settings.timelineHidden.description":
         "オンにすると、投稿フォームのみを表示し、タイムラインの読み込みを省略します。",
     "settings.post.title": "投稿",
+    "settings.creator.title": "クリエイターモード",
+    "settings.creator.label": "クリエイターモードを使う",
+    "settings.creator.maskDescription":
+        "リンクカードの加工を、すりガラス・玉ぼけなど、すべての種類から選べます。",
+    "settings.creator.button.label": "投稿画面に切り替えボタンを表示",
+    "settings.creator.button.description":
+        "投稿フォームから、クリエイターモードを切り替えられます。",
     "settings.crossPost.title": "クロスポスト",
     "settings.pinnedFormDisabled.label": "投稿フォームを固定表示しない",
     "settings.pinnedFormDisabled.description":

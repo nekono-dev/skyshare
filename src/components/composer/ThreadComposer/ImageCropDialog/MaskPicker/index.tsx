@@ -1,14 +1,16 @@
 /**
  * リンクカードの加工（ぼかし・モザイクなど）を、見本の一覧から選ぶ部品。
  *
- * - 見本は `sampleUrl` の画像に、実際と同じ加工をかけて描く。種類が増えても折り返して並ぶ。
+ * - 見本は `sampleUrl` の画像に、実際と同じ加工をかけて描く。全種類を出すのは
+ *   クリエイターモードだけで、ふだんは基本の種類だけを出す。
  * - 種類を変えると、強さはその種類の初期値になる。「なし」は強さ 0 として扱う。
  * - スライダーは消さず、「なし」では押せなくする。動かしている途中で「なし」に変わって
  *   つまみを離されないよう、加工中の下限は 1 にする。
  */
-import { useEffect, useRef } from "react"
+import { useEffect, useMemo, useRef } from "react"
 import Slider from "@/components/common/input/Slider"
 import { useT } from "@/components/i18n/useTranslation"
+import { useCreatorSetting } from "@/components/settings/Settings/useCreatorSetting"
 import { loadImage } from "@/lib/image/postImageProcessing"
 import { cropToSmallCanvas } from "@/lib/image/smallCanvas"
 import {
@@ -17,6 +19,7 @@ import {
   MASK_INITIAL_STRENGTH,
   MASK_STRENGTH_MAX,
   releaseCanvas,
+  SIMPLE_MASK_MODES,
   THUMBNAIL_MASK_MODES,
   type ThumbnailMask,
   type ThumbnailMaskMode,
@@ -30,7 +33,6 @@ type Props = {
   sampleUrl: string
 }
 
-const CHOICES = ["none", ...THUMBNAIL_MASK_MODES] as const
 const SAMPLE_WIDTH = 160
 const SAMPLE_HEIGHT = 84
 /** 見本は小さいため、違いが分かる強さまで上げて描く */
@@ -54,6 +56,15 @@ const centerArea = (image: HTMLImageElement) => {
 
 const MaskPicker = ({ mask, onChange, sampleUrl }: Props) => {
   const { t } = useT()
+  const [creatorMode] = useCreatorSetting("creatorMode")
+  const choices = useMemo(
+    () =>
+      [
+        "none",
+        ...(creatorMode ? THUMBNAIL_MASK_MODES : SIMPLE_MASK_MODES),
+      ] as const,
+    [creatorMode],
+  )
   const listRef = useRef<HTMLDivElement>(null)
   const active = isMaskActive(mask)
   const current = active ? mask.mode : "none"
@@ -72,7 +83,7 @@ const MaskPicker = ({ mask, onChange, sampleUrl }: Props) => {
         )
         if (!source) return
         canvases.forEach((canvas, index) => {
-          const choice = CHOICES[index]
+          const choice = choices[index]
           const context = canvas.getContext("2d")
           if (!context) return
           context.clearRect(0, 0, canvas.width, canvas.height)
@@ -101,7 +112,7 @@ const MaskPicker = ({ mask, onChange, sampleUrl }: Props) => {
     return () => {
       cancelled = true
     }
-  }, [sampleUrl])
+  }, [sampleUrl, choices])
 
   const choose = (choice: "none" | ThumbnailMaskMode) => {
     // 選択中の種類をもう一度押しただけなら、調整した強さを保つ
@@ -124,7 +135,7 @@ const MaskPicker = ({ mask, onChange, sampleUrl }: Props) => {
         role="group"
         aria-labelledby="mask-picker-title"
       >
-        {CHOICES.map(choice => (
+        {choices.map(choice => (
           <button
             key={choice}
             type="button"

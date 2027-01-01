@@ -1,0 +1,14 @@
+.icon {
+  width: var(--size-icon-button);
+  height: var(--size-icon-button);
+}
+
+.panel {
+  margin-top: var(--space-2);
+}
+
+.note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
