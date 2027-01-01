@@ -234,27 +234,39 @@
   }
 }
 
+/* 「キャンセル」のすぐ下に開く確認 */
+.quit-panel {
+  flex: 1 0 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  padding-left: var(--icon-inset);
+}
+
 /* 1 行に収まる場所では、文字数を「投稿」の側へ並べる。実際に収まるかは watchFit が測る */
 @container (min-width: 520px) {
   .tools:not([data-fit="narrow"]) {
-    flex-wrap: nowrap;
+    display: grid;
+    grid-template-columns: auto minmax(max-content, 1fr) auto;
   }
 
   .tools:not([data-fit="narrow"]) > * {
-    order: 2;
-    flex: none;
+    grid-row: 1;
   }
 
   .tools:not([data-fit="narrow"]) > .tool-icons {
-    order: 0;
+    grid-column: 1;
     flex-wrap: nowrap;
   }
 
   .tools:not([data-fit="narrow"]) > .counter-row {
-    order: 1;
+    grid-column: 2;
     justify-content: flex-end;
-    margin-left: auto;
     padding-left: 0;
+  }
+
+  .tools:not([data-fit="narrow"]) > .quit-panel {
+    grid-row: 2;
+    grid-column: 1 / -1;
   }
 }
 

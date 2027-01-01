@@ -823,6 +823,11 @@ const Component: React.FC<Props> = ({
                     counters={textCounters}
                   />
                 </div>
+                {isActive && formActions.quitPanel && (
+                  <div className={styles["quit-panel"]}>
+                    {formActions.quitPanel}
+                  </div>
+                )}
                 <div
                   className={`${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-left"]} ${ui["toolbar-wrap"]} ${ui["toolbar-auto-width"]} ${styles["tool-icons"]}`}
                 >
@@ -876,7 +881,6 @@ const Component: React.FC<Props> = ({
                 {isActive && formActions.submit}
               </div>
             </div>
-            {isActive && formActions.quitPanel}
             {isActive && (
               <div
                 className={`${styles["share-target"]} ${styles["hidden-with-keyboard"]}`}
