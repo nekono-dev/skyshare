@@ -1,0 +1,120 @@
+.media {
+  position: relative;
+  min-width: 0;
+}
+
+/* スマホでは、画面の端から端まで使って大きく見せる */
+@media (max-width: 639px) {
+  .media {
+    margin-inline: calc(50% - 50vw);
+  }
+}
+
+.track {
+  display: flex;
+  gap: 6px;
+}
+
+.slide {
+  flex: 0 0 100%;
+  display: block;
+  min-width: 0;
+  max-height: 80dvh;
+  aspect-ratio: var(--ratio);
+  padding: 0;
+  border: 0;
+  background: var(--color-card-muted-bg);
+  overflow: hidden;
+  cursor: zoom-in;
+}
+
+.slide:focus-visible {
+  outline: 3px solid var(--color-bluesky);
+  outline-offset: -3px;
+}
+
+.slide img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* 横に並べる幅では、高さを 1 枚目にそろえ、次の画像の端を右に見せる。切れた部分は拡大で見られる */
+@media (max-width: 959px) {
+  .multiple {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+
+  .multiple::-webkit-scrollbar {
+    display: none;
+  }
+
+  .multiple .slide {
+    flex-basis: 88%;
+    aspect-ratio: clamp(0.75, var(--first-ratio), 2);
+    scroll-snap-align: start;
+  }
+
+  .multiple .slide img {
+    object-fit: cover;
+  }
+}
+
+/* 次の画像の端に重ねず、いまの画像の右上に置く */
+.count {
+  position: absolute;
+  top: var(--space-2);
+  right: calc(12% + var(--space-2));
+  padding: var(--space-0) var(--space-2);
+  border-radius: var(--radius-pill);
+  background: rgba(0, 0, 0, 0.72);
+  color: var(--color-white);
+  font-size: var(--font-size-xs);
+  pointer-events: none;
+}
+
+.dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: var(--space-2);
+}
+
+.dots span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-gray-hover);
+}
+
+.dots .dot-shown {
+  background: var(--color-bluesky);
+}
+
+@media (min-width: 640px) {
+  .slide {
+    border-radius: var(--radius-sm);
+  }
+}
+
+@media (min-width: 960px) {
+  .track {
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .slide {
+    flex: none;
+    width: 100%;
+    max-height: calc(100dvh - var(--space-3) * 2);
+  }
+
+  .count,
+  .dots {
+    display: none;
+  }
+}

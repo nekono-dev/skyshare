@@ -2,6 +2,7 @@
  * 画像を全画面で拡大表示し、複数画像の移動操作を提供する。
  *
  * - Esc・背景クリック・スクロールロックは Overlay に委ねる。
+ * - 横に払うと隣の画像へ移る。ピンチで拡大している間は、払う動きを画像の移動に譲り、切り替えない。
  * - フォーカスを表示内に保ち、現在画像と前後1枚だけを描画して隣の画像を先読みする。
  */
 import { useT } from "@/components/i18n/useTranslation"
@@ -35,6 +36,9 @@ const EDGE_RESISTANCE = 0.3
  * - `onIndexChange`: 切り替え時に次のインデックスを通知する
  * - `onClose`: 閉じる操作の通知
  */
+/** ピンチで画面が拡大されているか。1 倍のときの端数は拡大とみなさない */
+const isPinchZoomed = (): boolean => (window.visualViewport?.scale ?? 1) > 1.01
+
 const ImageLightbox = ({ images, index, onIndexChange, onClose }: Props) => {
   const { t } = useT()
   const rootRef = useRef<HTMLDivElement>(null)
@@ -43,6 +47,7 @@ const ImageLightbox = ({ images, index, onIndexChange, onClose }: Props) => {
   const swiped = useRef(false)
   // スワイプ中の横方向のずれ(px)。null 以外の間はアニメーションを止めて指に追従させる
   const [dragX, setDragX] = useState<number | null>(null)
+  const [zoomed, setZoomed] = useState(false)
   const multiple = images.length > 1
   const current = images[index]
 
@@ -58,6 +63,15 @@ const ImageLightbox = ({ images, index, onIndexChange, onClose }: Props) => {
 
   useEffect(() => {
     closeRef.current?.focus()
+  }, [])
+
+  useEffect(() => {
+    const viewport = window.visualViewport
+    if (!viewport) return
+    const update = () => setZoomed(isPinchZoomed())
+    update()
+    viewport.addEventListener("resize", update)
+    return () => viewport.removeEventListener("resize", update)
   }, [])
 
   useEffect(() => {
@@ -93,12 +107,18 @@ const ImageLightbox = ({ images, index, onIndexChange, onClose }: Props) => {
   }, [multiple])
 
   /**
-   * スワイプの起点を記録する。ボタン上の操作はスワイプとして扱わない。
+   * スワイプの起点を記録する。ボタン上の操作・2 本目の指・拡大中の操作はスワイプとして扱わない。
    *
    * Input:
    * - `e`: 画像領域の pointerdown イベント
    */
   const handlePointerDown = (e: React.PointerEvent) => {
+    if (!e.isPrimary || isPinchZoomed()) {
+      // 2 本目の指が触れたらピンチとみなし、途中のスワイプもやめる
+      swipeStartX.current = null
+      setDragX(null)
+      return
+    }
     if ((e.target as HTMLElement).closest("button")) return
     swipeStartX.current = e.clientX
     swiped.current = false
@@ -182,6 +202,7 @@ const ImageLightbox = ({ images, index, onIndexChange, onClose }: Props) => {
         </button>
         <div
           className={styles["image-area"]}
+          data-zoomed={zoomed}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerEnd}

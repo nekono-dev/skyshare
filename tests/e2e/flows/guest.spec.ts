@@ -222,7 +222,7 @@ test.describe("guest demo", () => {
                 `https://localhost:4321/entries/sample/${rkey}/`,
             )
             await expect(entryPage.getByText(text).first()).toBeVisible()
-            await expect(entryPage.getByTestId("entry-visual")).toBeVisible()
+            await expect(entryPage.getByTestId("entry-media")).toBeVisible()
             if (rkey === "guestthread") {
                 await expect(
                     entryPage.getByText(/2日目は港町を散歩/),
@@ -357,7 +357,8 @@ test.describe("guest demo", () => {
         await expect
             .poll(() =>
                 entryPage
-                    .getByTestId("entry-visual")
+                    .getByTestId("entry-media")
+                    .locator("img")
                     .evaluate(
                         (element: HTMLImageElement) => element.naturalWidth,
                     ),
@@ -594,7 +595,7 @@ test.describe("guest demo", () => {
             await expect(
                 entryPage.getByText(/夕焼けの山を描きました/).first(),
             ).toBeVisible()
-            await expect(entryPage.getByTestId("entry-visual")).toBeVisible()
+            await expect(entryPage.getByTestId("entry-media")).toBeVisible()
         })
     }
 

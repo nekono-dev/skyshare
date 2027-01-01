@@ -57,6 +57,6 @@ test.describe("entry flow", () => {
 
         await page.goto(`/entries/${did}@${rkey}/`)
         await expect(page.getByText(TEXT).first()).toBeVisible()
-        await expect(page.getByTestId("entry-visual")).toBeVisible()
+        await expect(page.getByTestId("entry-media")).toBeVisible()
     })
 })
