@@ -29,6 +29,7 @@ export const image = {
     "image.card.plainNote": "Blueskyにだけ投稿されます",
     "image.card.plainNoteWithCard":
         "Blueskyにだけ投稿されます。リンクカードは{index}件目の投稿から作ります",
+    "image.card.choose": "この投稿の画像をリンクカードにする",
     "image.card.source": "リンクカードになる投稿",
     "image.card.count": "{count}/{max}枚",
     "image.card.select": "画像{index}を編集",

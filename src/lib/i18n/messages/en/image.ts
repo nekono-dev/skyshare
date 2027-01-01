@@ -32,6 +32,7 @@ export const image = {
     "image.card.plainNote": "Posted only to Bluesky",
     "image.card.plainNoteWithCard":
         "Posted only to Bluesky. The link card is made from post {index}",
+    "image.card.choose": "Use this post for the link card",
     "image.card.source": "Used for the link card",
     "image.card.count": "{count}/{max}",
     "image.card.select": "Edit image {index}",

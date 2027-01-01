@@ -43,6 +43,8 @@ export type UseThreadSubmitParams = {
     guestMode: boolean
     accountDid: string | null | undefined
     shareToggles: ReturnType<typeof useShareToggles>
+    /** リンクカードの元に自分で選んだ投稿の ID。自動なら null */
+    cardSegmentId: string | null
     syncGateDefaultAfterPost: boolean
     loadedDraft: LoadedDraft | null
     setLoadedDraft: Dispatch<SetStateAction<LoadedDraft | null>>
@@ -97,6 +99,7 @@ export const useThreadSubmit = ({
     guestMode,
     accountDid,
     shareToggles,
+    cardSegmentId,
     syncGateDefaultAfterPost,
     loadedDraft,
     setLoadedDraft,
@@ -135,6 +138,7 @@ export const useThreadSubmit = ({
             const built = await buildThreadRequestBody({
                 segments,
                 manualImageAttach: shareToggles.manualImageAttach,
+                cardSegmentId,
             })
             if (!built.ok) {
                 setStatus(deferMessage(built.messageKey))
@@ -250,6 +254,7 @@ export const useThreadSubmit = ({
                 {
                     segments,
                     manualImageAttach: shareToggles.manualImageAttach,
+                    cardSegmentId,
                 },
             )
 

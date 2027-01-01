@@ -101,5 +101,9 @@ describe("the post used for the link card", () => {
         expect(findCardSegmentIndex(segments)).toBe(1)
         expect(findCardSegmentIndex(removeSegment(segments, 1))).toBe(2)
         expect(findCardSegmentIndex([withText("a")])).toBe(-1)
+        // 自分で選んだ投稿を優先し、画像のない投稿や外した投稿を選んでいれば自動に戻す
+        expect(findCardSegmentIndex(segments, segments[3].id)).toBe(3)
+        expect(findCardSegmentIndex(segments, segments[0].id)).toBe(1)
+        expect(findCardSegmentIndex(segments, "removed")).toBe(1)
     })
 })

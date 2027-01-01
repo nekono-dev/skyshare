@@ -260,3 +260,8 @@
     overscroll-behavior: contain;
   }
 }
+
+/* 画像のすぐ下に、左端をそろえて置く */
+.choose-card {
+  align-self: flex-start;
+}

@@ -19,6 +19,13 @@ const choices = (page: Page) =>
     page.getByTestId("mask-picker").getByRole("button")
 const openAdjust = (page: Page) =>
     page.getByRole("button", { name: "リンクカードを調整" }).click()
+/** 利用者と同じく、スイッチの絵を押す。動いている間は押さずに待つ */
+const flip = async (page: Page) => {
+    const input = panel(page).getByRole("switch")
+    const before = await input.isChecked()
+    await panel(page).locator("label").last().click()
+    await expect(input).toBeChecked({ checked: !before })
+}
 /** 調整を確定し、画面が閉じるまで待つ */
 const confirm = async (page: Page) => {
     await page.getByRole("button", { name: "OK" }).click()
@@ -40,7 +47,7 @@ test("投稿フォームで切り替えると加工の種類が変わり、本�
     await page.getByRole("button", { name: "キャンセル" }).last().click()
 
     await toggle(page, "オフ").click()
-    await panel(page).getByRole("switch").click({ force: true })
+    await flip(page)
     await expect(toggle(page, "オン")).toBeVisible()
     await panel(page).getByRole("button", { name: "閉じる" }).click()
     await expect(panel(page)).toHaveCount(0)
@@ -51,7 +58,7 @@ test("投稿フォームで切り替えると加工の種類が変わり、本�
 
     // オフの間はぼかしで代わり、オンに戻すと元の選択に戻る
     await toggle(page, "オン").click()
-    await panel(page).getByRole("switch").click({ force: true })
+    await flip(page)
     await openAdjust(page)
     await expect(choices(page).filter({ hasText: "ぼかし" })).toHaveAttribute(
         "aria-pressed",
@@ -59,7 +66,7 @@ test("投稿フォームで切り替えると加工の種類が変わり、本�
     )
     // ぼかしのまま位置だけを直しても、元の選択を失わない
     await confirm(page)
-    await panel(page).getByRole("switch").click({ force: true })
+    await flip(page)
     await openAdjust(page)
     await expect(choices(page).filter({ hasText: "モノクロ" })).toHaveAttribute(
         "aria-pressed",

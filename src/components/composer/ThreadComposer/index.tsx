@@ -158,6 +158,18 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
     const shareToggles = useShareToggles()
     const [creatorButtonShown] = useCreatorSetting("creatorModeButton")
     const [creatorPanelOpen, setCreatorPanelOpen] = useState(false)
+    const [creatorMode] = useCreatorSetting("creatorMode")
+    // リンクカードの元に自分で選んだ投稿。null なら自動（画像か動画のある最も上の投稿）
+    const [cardSegmentId, setCardSegmentId] = useState<string | null>(null)
+    const cardIndex = findCardSegmentIndex(segments, cardSegmentId)
+    useEffect(() => {
+      // モードを切ったとき、選んだ投稿の画像や投稿そのものを外したときは、自動に戻す
+      if (
+        cardSegmentId !== null &&
+        (!creatorMode || segments[cardIndex]?.id !== cardSegmentId)
+      )
+        setCardSegmentId(null)
+    }, [cardIndex, cardSegmentId, creatorMode, segments])
     // 文字数カウンタ: 表示する共有先と、entryが作られる場合の予測URL（共有文末尾の上限補正用）。
     // entryは「画像/動画を含み、かつ画像を自分で添付しない」場合のみ作られる（submitThreadと同条件）。
     const counterTargets = resolveCounterTargets(
@@ -410,6 +422,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
         guestMode,
         accountDid,
         shareToggles,
+        cardSegmentId,
         syncGateDefaultAfterPost,
         loadedDraft,
         setLoadedDraft,
@@ -538,8 +551,6 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
         />
       ),
     }
-
-    const cardIndex = findCardSegmentIndex(segments)
 
     return (
       <>
@@ -670,6 +681,9 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
                 scheduled={scheduledRunAt !== null}
                 linkCardDisabled={shareToggles.manualImageAttach}
                 cardIndex={cardIndex}
+                onChooseCard={
+                  creatorMode ? () => setCardSegmentId(segment.id) : undefined
+                }
                 formActions={formActions}
                 counterTargets={counterTargets}
                 estimatedEntryUrl={estimatedEntryUrl}
