@@ -9,7 +9,7 @@
 }
 
 :local(.panel) {
-  margin-top: var(--space-2);
+  margin: var(--space-2) 0;
 }
 
 :local(.icon) {

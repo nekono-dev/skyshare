@@ -126,7 +126,7 @@ const CreatorModePanel = ({
       ariaLabel={t("settings.creator.title")}
       className={styles.panel}
     >
-      <div>
+      <div className={styles.sections}>
         <div className={styles.section}>
           <CompactSetting
             name="creatorMode"

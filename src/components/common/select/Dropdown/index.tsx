@@ -84,6 +84,8 @@ type Props = {
   emptyText?: string
   /** true の場合、トリガー幅を選択内容に合わせる。既定は固定幅 */
   autoWidth?: boolean
+  /** true の場合、面の無い青い文字だけのトリガーにする。幅は選択内容に合わせる */
+  plain?: boolean
   className?: string
   id?: string
   ariaLabel?: string
@@ -99,7 +101,7 @@ type PanelLayout = {
 
 /** トリガーとパネルの間隔(px)。CSS の `.panel` の `4px` と同値 */
 const GAP_PX = 4
-/** 一覧に同時に表示する最大行数。これを超える選択肢は一覧内をスクロールして見る */
+/** 一覧に同時に表示する最大行数。これを超えるときは、続きがあると分かるよう次の行を半分だけ見せる */
 const MAX_VISIBLE_ROWS = 5
 /** 行の実寸が測れない場合の一覧の最大高さ(px) */
 const FALLBACK_MAX_LIST_HEIGHT_PX = 160
@@ -209,12 +211,14 @@ export const Dropdown: React.FC<Props> = ({
   searchPlaceholder,
   searchPromptText,
   emptyText,
-  autoWidth = false,
+  autoWidth: autoWidthProp = false,
+  plain = false,
   className,
   id,
   ariaLabel,
 }) => {
   const { t } = useT()
+  const autoWidth = autoWidthProp || plain
   const resolvedSearchPlaceholder =
     searchPlaceholder ?? t("common.dropdown.searchPlaceholder")
   const resolvedSearchPromptText =
@@ -405,13 +409,15 @@ export const Dropdown: React.FC<Props> = ({
     const chrome = panel.offsetHeight - list.offsetHeight
     // 一覧の最大高さ = 先頭 MAX_VISIBLE_ROWS 行の実高さの合計（行の高さが揃っていなくてもよい）。
     // 行の実寸は、全選択肢を不可視で描画している sizer から測る
-    const rows = Array.from(sizerRef.current?.children ?? []).slice(
-      0,
-      MAX_VISIBLE_ROWS,
-    )
+    const rows = Array.from(sizerRef.current?.children ?? [])
+    const heightOf = (row?: Element) =>
+      (row as HTMLElement | undefined)?.offsetHeight ?? 0
     const maxListPx =
       rows.length > 0
-        ? rows.reduce((sum, row) => sum + (row as HTMLElement).offsetHeight, 0)
+        ? rows
+            .slice(0, MAX_VISIBLE_ROWS)
+            .reduce((sum, row) => sum + heightOf(row), 0) +
+          heightOf(rows[MAX_VISIBLE_ROWS]) / 2
         : FALLBACK_MAX_LIST_HEIGHT_PX
     const wanted = chrome + Math.min(list.scrollHeight, maxListPx)
 
@@ -594,20 +600,27 @@ export const Dropdown: React.FC<Props> = ({
 
   return (
     <span
-      className={[ui["select-wrapper"], autoWidth && ui["select-wrapper-auto"]]
+      className={[
+        ui["select-wrapper"],
+        autoWidth && ui["select-wrapper-auto"],
+        plain && styles.plain,
+      ]
         .filter(Boolean)
         .join(" ")}
       // 目印。ui.module.css が、この要素と祖先の overflow を解除してパネルの見切れを防ぐ
       data-dropdown=""
     >
       {autoWidth && (
-        <span className={ui["select-sizer"]} aria-hidden>
+        <span
+          className={`${ui["select-sizer"]} ${plain ? styles["sizer-plain"] : ""}`}
+          aria-hidden
+        >
           {searchable ? (
             // 現在値と placeholder を同じセルに重ね、広い方に幅を合わせる
             // （検索モードで placeholder が見切れず、入るときに幅が変わらない）
             <span className={styles["sizer-stack"]}>
               <span>{selectedInputText}</span>
-              <span>{resolvedSearchPlaceholder}</span>
+              {(!plain || open) && <span>{resolvedSearchPlaceholder}</span>}
             </span>
           ) : (
             triggerContent

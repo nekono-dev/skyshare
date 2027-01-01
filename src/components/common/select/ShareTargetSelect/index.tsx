@@ -1,13 +1,15 @@
 /**
  * 投稿後に開く共有先を選ぶ、横 1 列の切り替えボタン。
  *
- * - 狭い場所ではアイコンだけを、広い場所では名前も並べる。画面の幅ではなく、置いた場所の幅で決める。
+ * - 全部の名前が収まる場所では名前も並べる。収まらなければ選んだものだけ、スマホの幅では絵だけにする。
  * - 値の保存は呼び出し側が行う。
  */
+import { useEffect, useRef, type ReactNode } from "react"
 import InlineIcon, { type InlineIconName } from "@/components/common/InlineIcon"
 import SegmentedControl from "@/components/common/input/SegmentedControl"
 import { useT } from "@/components/i18n/useTranslation"
 import type { PlainMessageKey } from "@/lib/i18n/translate"
+import { watchFit } from "@/lib/platform/watchFit"
 import { SHARE_TARGETS, type ShareTarget } from "@/lib/share/shareTarget"
 import styles from "./index.module.css"
 
@@ -53,6 +55,8 @@ type Props = {
   disabled?: boolean
   /** 上に出す説明。既定は、選んでいる共有先で次に起きること（「投稿後にXを開く」など） */
   note?: string
+  /** 説明と同じ行の右に並べるもの */
+  aside?: ReactNode
 }
 
 /** 例: `<ShareTargetSelect value="x" onChange={fn} />` → 上に「投稿後にXを開く」、下に 6 つのボタン */
@@ -61,11 +65,21 @@ const ShareTargetSelect = ({
   onChange,
   disabled = false,
   note,
+  aside,
 }: Props) => {
   const { t } = useT()
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const host = ref.current
+    const row = host?.querySelector<HTMLElement>("[role=radiogroup]")
+    if (host && row) return watchFit(host, row)
+  }, [])
   return (
-    <div className={styles.container}>
-      <p className={styles.note}>{note ?? t(TARGETS[value].next)}</p>
+    <div ref={ref} className={styles.container}>
+      <div className={styles.head}>
+        <p className={styles.note}>{note ?? t(TARGETS[value].next)}</p>
+        {aside}
+      </div>
       <SegmentedControl
         value={value}
         options={SHARE_TARGETS.map(target => ({

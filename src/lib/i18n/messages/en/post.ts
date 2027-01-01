@@ -118,6 +118,8 @@ export const post = {
     "post.segment.placeholderNext": "Add to thread...",
     "post.segment.gateOpen": "Anyone can interact",
     "post.segment.gateRestricted": "Interactions are limited",
+    "post.segment.gateOpenShort": "Anyone",
+    "post.segment.gateRestrictedShort": "Limited",
     "post.special.title": "Special text",
     "post.special.selected": "Selected text",
     "post.special.whole": "Whole post",

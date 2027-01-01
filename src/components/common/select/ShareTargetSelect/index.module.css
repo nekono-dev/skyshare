@@ -4,8 +4,18 @@
   width: 100%;
 }
 
+/* 説明と、右に並べるもの。入りきらなければ 2 段にする */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+  margin-bottom: var(--space-1);
+}
+
 .note {
-  margin: 0 0 var(--space-1);
+  margin: 0;
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
@@ -23,9 +33,28 @@
   opacity: 0.5;
 }
 
-/* 6 つの名前が 1 列に収まる幅 */
+/* スマホのような狭い場所では、絵だけを並べる（選んだものの名前は、上の文に出ている） */
+.container label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* 少し広ければ、選んだものだけ名前を出す。入らない長さなら名前の末尾を省く */
+@container (min-width: 420px) {
+  .container input:checked + * .name {
+    display: inline;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* 6 つの名前が 1 列に収まる場所。実際に収まるかは watchFit が測る */
 @container (min-width: 520px) {
-  .name {
+  .container:not([data-fit="narrow"]) label {
+    flex: 1 0 auto;
+  }
+
+  .container:not([data-fit="narrow"]) .name {
     display: inline;
   }
 }

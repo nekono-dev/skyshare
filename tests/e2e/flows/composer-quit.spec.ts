@@ -9,6 +9,10 @@ const panelOf = (page: Page) =>
         name: "書きかけの投稿を下書きに保存しますか？",
     })
 
+/** 文字数。置き場所は幅で変わるため、見えているほうを調べる */
+const counter = (page: Page, text: string) =>
+    page.getByText(text).filter({ visible: true })
+
 const write = async (page: Page, text: string) => {
     await page.goto("/?guest=1")
     await page.waitForLoadState("networkidle")
@@ -23,10 +27,10 @@ test.describe("composer quit", () => {
         page,
     }) => {
         await write(page, "あいう")
-        await expect(page.getByText("Bluesky 297")).toBeVisible()
-        await expect(page.getByText("X 137")).toBeVisible()
+        await expect(counter(page, "Bluesky 297")).toBeVisible()
+        await expect(counter(page, "X 137")).toBeVisible()
         await page.keyboard.insertText("え".repeat(300))
-        const over = page.getByText("Bluesky -3")
+        const over = counter(page, "Bluesky -3")
         await expect(over).toHaveAttribute("data-state", "error")
 
         // 超えている間は、理由を出して投稿を止める

@@ -118,6 +118,8 @@ export const post = {
     "post.segment.placeholderNext": "スレッドに追加...",
     "post.segment.gateOpen": "誰でも反応可能",
     "post.segment.gateRestricted": "反応を制限しています",
+    "post.segment.gateOpenShort": "誰でも",
+    "post.segment.gateRestrictedShort": "制限中",
     "post.special.title": "特殊文字",
     "post.special.selected": "選んだ文字",
     "post.special.whole": "本文全体",

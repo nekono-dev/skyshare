@@ -23,9 +23,7 @@ import VideoPicker, {
   type VideoPickerHandle,
   type VideoUpload,
 } from "@/components/composer/ThreadComposer/ThreadSegmentForm/VideoPicker"
-import LanguageSelect, {
-  postLanguageName,
-} from "@/components/composer/ThreadComposer/ThreadSegmentForm/LanguageSelect"
+import LanguageSelect from "@/components/composer/ThreadComposer/ThreadSegmentForm/LanguageSelect"
 import SpecialTextPanel from "@/components/composer/ThreadComposer/ThreadSegmentForm/SpecialTextPanel"
 import MediaButton from "@/components/composer/ThreadComposer/ThreadSegmentForm/MediaButton"
 import { pickMedia } from "@/components/composer/ThreadComposer/ThreadSegmentForm/MediaButton/pickMedia"
@@ -65,8 +63,10 @@ import {
   revokeVideoEntry,
   type SegmentState,
 } from "@/components/composer/ThreadComposer/rules/segments"
+import { watchFit } from "@/lib/platform/watchFit"
 import styles from "./index.module.css"
 import ui from "@/styles/ui.module.css"
+import communityIcon from "@/images/community.svg"
 import globeIcon from "@/images/globe.svg"
 import plusIcon from "@/images/plus.svg"
 
@@ -111,7 +111,8 @@ type Props = {
     /** 投稿の設定の右: 下書きを開く（新規投稿の画面では、見出しの行に出すためここには置かない） */
     drafts: React.ReactNode
     /** いちばん下: 投稿後に開く共有先。「投稿」が画面の隅に来ないよう、その下に置く */
-    shareTarget: React.ReactNode
+    /** `aside` は、説明と同じ行の右に並べるもの */
+    shareTarget: (aside: React.ReactNode) => React.ReactNode
     /** 道具の行の右端: クリエイターモードの切り替えと、投稿する */
     submit: React.ReactNode
     /** 道具の行のすぐ上: 予約日時かクリエイターモードの欄（開いているときだけ） */
@@ -274,17 +275,24 @@ const Component: React.FC<Props> = ({
   const postGate = sharedPostGate ?? segment.postGate
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [specialOpen, setSpecialOpen] = useState(false)
-  // 今の設定を、ボタンに「誰でも反応可能・日本語」のようにまとめて出す
+  // 今の設定を、ボタンに「誰でも反応可能・ネタバレ」のようにまとめて出す
   const labelNameKey = selfLabelNameKey(segment.selfLabel)
+  const restricted = !isDefaultPostGateValue(postGate)
+  const labelName = labelNameKey && t(labelNameKey)
   const settingsSummary = [
-    isDefaultPostGateValue(postGate)
-      ? t("post.segment.gateOpen")
-      : t("post.segment.gateRestricted"),
-    labelNameKey && t(labelNameKey),
-    postLanguageName(segment.languageCode),
+    t(restricted ? "post.segment.gateRestricted" : "post.segment.gateOpen"),
+    labelName,
   ]
     .filter(Boolean)
     .join("・")
+  // 入りきらない幅では、ラベルの名前（英語の補足は省く）だけにする。反応の制限は、絵で分かる
+  const settingsShort =
+    labelName?.replace(/\s*\(.*\)$/, "") ||
+    t(
+      restricted
+        ? "post.segment.gateRestrictedShort"
+        : "post.segment.gateOpenShort",
+    )
   // 本文を入力しているか（画像の説明文の入力と区別する）。ボタンへフォーカスが移っただけでは変えず、
   // キーボードが閉じきるまで見え方を保つ。実際に見え方を変えるのは、キーボードが出ている間だけ（CSS）
   const [typingBody, setTypingBody] = useState(false)
@@ -350,6 +358,19 @@ const Component: React.FC<Props> = ({
   const mediaInputRef = useRef<HTMLInputElement>(null)
   const imagePreviewContainerRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<HTMLDivElement>(null)
+  const toolsRef = useRef<HTMLDivElement>(null)
+  const areaRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (areaRef.current && toolsRef.current)
+      return watchFit(areaRef.current, toolsRef.current, 520)
+  }, [])
+  const settingsRef = useRef<HTMLButtonElement>(null)
+  const cancelShown = isActive && !!formActions.cancel
+  useEffect(() => {
+    const button = settingsRef.current
+    const full = button?.querySelector("span")
+    if (button && full) return watchFit(button, full)
+  }, [settingsSummary, segment.languageCode, cancelShown, isActive])
 
   // スマホの新規投稿で、本文以外（見出し・ボタン・添付など）の高さを測り、本文の欄の上限を決められるようにする
   useEffect(() => {
@@ -544,6 +565,7 @@ const Component: React.FC<Props> = ({
             画像プレビューが消えて見える不具合があったため（`hidden`要素は自然に
             フォーカス対象外・非表示になるため、追加のCSSは不要）。 */}
         <div
+          ref={areaRef}
           hidden={!isActive}
           data-testid="segment-editor"
           className={`${styles["editor-area"]} ${isDraggingMedia ? styles["drag-over"] : ""}`}
@@ -679,19 +701,46 @@ const Component: React.FC<Props> = ({
             data-testid="composer-settings-row"
           >
             <button
+              ref={settingsRef}
               type="button"
               className={`${ui["base-button"]} ${ui["text-button"]} ${ui["compact-button"]} ${ui["ghost-button"]} ${ui["ghost-accent"]} ${ui["disclosure-button"]} ${ui["flush-start"]} ${styles["settings-button"]}`}
+              aria-label={settingsSummary}
               disabled={disabled}
               aria-haspopup="dialog"
               aria-expanded={settingsOpen}
               onClick={() => setSettingsOpen(true)}
             >
-              <img src={globeIcon.src} width={18} height={18} alt="" />
+              <img
+                src={(restricted ? communityIcon : globeIcon).src}
+                width={18}
+                height={18}
+                alt=""
+              />
               <span className={styles["settings-summary"]}>
                 {settingsSummary}
               </span>
+              <span className={styles["settings-short"]}>{settingsShort}</span>
             </button>
-            {isActive && variant === "page" && formActions.drafts}
+            <div className={styles["settings-language"]}>
+              <LanguageSelect
+                id={`thread-segment-${index}-language`}
+                value={segment.languageCode}
+                onChange={languageCode => update({ languageCode })}
+                disabled={disabled}
+                plain
+              />
+            </div>
+            {/* 狭い場所では、書きかけの間だけ「キャンセル」に入れ替える。行を増やさず、位置も変えない */}
+            {isActive && variant === "page" && (
+              <span className={cancelShown ? styles["wide-only"] : undefined}>
+                {formActions.drafts}
+              </span>
+            )}
+            {cancelShown && (
+              <span className={`${styles["narrow-only"]} ${styles["cancel"]}`}>
+                {formActions.cancel}
+              </span>
+            )}
           </div>
           <SettingsDialog
             open={settingsOpen}
@@ -709,29 +758,16 @@ const Component: React.FC<Props> = ({
               disabled={disabled || sharedPostGate !== null}
               onChange={postGate => update({ postGate })}
             />
-            <div className={styles["settings-pair"]}>
-              <div>
-                <span className={styles["settings-label"]} aria-hidden>
-                  {t("post.settings.label")}
-                </span>
-                <SelfLabelsSelect
-                  id={`thread-segment-${index}-self-label`}
-                  value={segment.selfLabel}
-                  onChange={selfLabel => update({ selfLabel })}
-                  disabled={disabled}
-                />
-              </div>
-              <div>
-                <span className={styles["settings-label"]} aria-hidden>
-                  {t("post.settings.language")}
-                </span>
-                <LanguageSelect
-                  id={`thread-segment-${index}-language`}
-                  value={segment.languageCode}
-                  onChange={languageCode => update({ languageCode })}
-                  disabled={disabled}
-                />
-              </div>
+            <div className={styles["settings-field"]}>
+              <span className={styles["settings-label"]} aria-hidden>
+                {t("post.settings.label")}
+              </span>
+              <SelfLabelsSelect
+                id={`thread-segment-${index}-self-label`}
+                value={segment.selfLabel}
+                onChange={selfLabel => update({ selfLabel })}
+                disabled={disabled}
+              />
             </div>
           </SettingsDialog>
 
@@ -803,16 +839,34 @@ const Component: React.FC<Props> = ({
                 {t(submitBlockedReason)}
               </p>
             )}
-            <div className={styles["counter-row"]}>
-              <div>{isActive && formActions.cancel}</div>
-              <CharacterCounters value={segment.text} counters={textCounters} />
-            </div>
-            {isActive && formActions.quitPanel}
             <div
-              className={`${styles.tools} ${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-between"]} ${ui["toolbar-wrap"]}`}
+              ref={toolsRef}
+              className={`${styles.tools} ${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-between"]}`}
             >
+              <div className={styles["counter-row"]}>
+                <div>
+                  {(isActive && formActions.cancel) || (
+                    // 1 文字目で「キャンセル」が出ても並びが変わらないよう、場所を空けておく
+                    <span
+                      aria-hidden
+                      className={`${ui["base-button"]} ${ui["text-button"]} ${ui["ghost-button"]} ${ui["flush-start"]} ${styles["cancel-space"]}`}
+                    >
+                      {t("common.cancel")}
+                    </span>
+                  )}
+                </div>
+                <CharacterCounters
+                  value={segment.text}
+                  counters={textCounters}
+                />
+              </div>
+              {isActive && formActions.quitPanel && (
+                <div className={styles["quit-panel"]}>
+                  {formActions.quitPanel}
+                </div>
+              )}
               <div
-                className={`${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-left"]} ${ui["toolbar-wrap"]} ${ui["toolbar-auto-width"]}`}
+                className={`${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-left"]} ${ui["toolbar-wrap"]} ${ui["toolbar-auto-width"]} ${styles["tool-icons"]}`}
               >
                 <MediaButton
                   ref={mediaInputRef}
@@ -864,10 +918,20 @@ const Component: React.FC<Props> = ({
               {isActive && formActions.submit}
             </div>
             {isActive && (
-              <div
-                className={`${styles["share-target"]} ${styles["hidden-with-keyboard"]}`}
-              >
-                {formActions.shareTarget}
+              <div className={styles["share-target"]}>
+                {formActions.shareTarget(
+                  <div
+                    className={`${styles["narrow-only"]} ${styles["share-aside"]}`}
+                  >
+                    <span className={styles["with-keyboard"]}>
+                      {formActions.cancel}
+                    </span>
+                    <CharacterCounters
+                      value={segment.text}
+                      counters={textCounters}
+                    />
+                  </div>,
+                )}
               </div>
             )}
           </div>
