@@ -48,6 +48,7 @@ export const entry = {
         "お試しの投稿は、投稿したタブを開いている間だけ見られます。投稿したタブを閉じるか、再読み込みすると消えます。",
     "entry.detail.guestNotice":
         "お試し表示です。共有リンクを開いた人には、このようなページが見えます。",
+    "entry.detail.threadRest": "スレッドの続き",
     "entry.detail.cardLabel": "リンクカードのプレビュー",
     "entry.detail.postedAt": "投稿日時:{date}",
     "entry.detail.noDate": "no data",

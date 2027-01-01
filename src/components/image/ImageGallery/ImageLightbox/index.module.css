@@ -72,7 +72,13 @@
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  touch-action: pan-y;
+  /* 横に払う動きだけを自分で扱い、ピンチは端末に任せる */
+  touch-action: pan-y pinch-zoom;
+}
+
+/* 拡大中は、指 1 本で画像の見たい所へ動かせるようにする */
+.image-area[data-zoomed="true"] {
+  touch-action: auto;
 }
 
 /* 現在・前・次の画像を横に並べるスライド。transform の遷移が切り替えのスワイプアニメーションになる */

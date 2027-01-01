@@ -42,37 +42,14 @@
   line-height: var(--line-height-loose);
 }
 
-.empty-message {
-  margin: var(--space-3) 0 0;
-  color: var(--color-muted);
-}
-
-.post-list {
-  list-style: none;
+/* 元の投稿が消えていることの知らせ */
+.source-deleted {
   margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
-}
-
-/* 隣り合う投稿カードのアバター中心を結ぶ連結線 */
-.post-item {
-  position: relative;
-}
-
-.post-item:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  left: calc(var(--space-2) + var(--size-avatar-md) / 2 - 1px);
-  top: 100%;
-  width: 2px;
-  height: var(--space-3);
-  background: var(--color-border);
-}
-
-.post-card {
-  padding: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-gray);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
 }
 
 .error-pane {

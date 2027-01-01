@@ -53,6 +53,7 @@ export const entry = {
         "Demo posts are only available while the tab they were posted from stays open. Closing or reloading that tab removes them.",
     "entry.detail.guestNotice":
         "This is a demo. People who open your share link see a page like this.",
+    "entry.detail.threadRest": "More in this thread",
     "entry.detail.cardLabel": "Link card preview",
     "entry.detail.postedAt": "Posted: {date}",
     "entry.detail.noDate": "no data",

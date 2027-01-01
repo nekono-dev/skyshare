@@ -1,0 +1,68 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.side,
+.replies {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.replies-title {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+/* 広い画面では、ページの幅（640px）より外へ広げて 2 列にする */
+@media (min-width: 960px) {
+  .layout {
+    --layout-width: min(1200px, calc(100vw - var(--space-6) * 2));
+    width: var(--layout-width);
+    margin-inline: calc((100% - var(--layout-width)) / 2);
+    grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr);
+    align-items: start;
+    gap: var(--space-4);
+  }
+
+  /* 画像を送っても、作者と説明を画面に残す。スレッドが長いときは、この列の中を送る */
+  .side {
+    position: sticky;
+    top: var(--space-3);
+    max-height: calc(100dvh - var(--space-3) * 2);
+    overflow-y: auto;
+  }
+}
+
+.post-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+/* 隣り合う投稿カードのアバター中心を結ぶ連結線 */
+.post-item {
+  position: relative;
+}
+
+.post-item:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: calc(var(--space-2) + var(--size-avatar-md) / 2 - 1px);
+  top: 100%;
+  width: 2px;
+  height: var(--space-3);
+  background: var(--color-border);
+}
+
+.post-card {
+  padding: var(--space-2);
+}
