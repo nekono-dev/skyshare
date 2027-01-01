@@ -7,9 +7,10 @@
  */
 import { useState } from "react"
 import InlinePanel from "@/components/common/section/InlinePanel"
+import PanelIconButton from "@/components/common/section/PanelIconButton"
 import { useT } from "@/components/i18n/useTranslation"
 import ScheduleSetting from "@/components/schedule/ScheduleSetting"
-import SettingList from "@/components/settings/SettingList"
+import CompactSetting from "@/components/settings/CompactSetting"
 import { useCreatorSetting } from "@/components/settings/Settings/useCreatorSetting"
 import paletteIcon from "@/images/palette.svg"
 import paletteFilledIcon from "@/images/palette-filled.svg"
@@ -124,42 +125,41 @@ const CreatorModePanel = ({
       reveal
       ariaLabel={t("settings.creator.title")}
       className={styles.panel}
-      actions={
-        <button
-          type="button"
-          className={`${ui["base-button"]} ${ui["text-button"]} ${ui["white-button"]}`}
-          onClick={onClose}
-        >
-          {t("common.close")}
-        </button>
-      }
     >
-      <SettingList
-        items={[
-          {
-            key: "creatorMode",
-            label: t("settings.creator.title"),
-            description: t("settings.creator.description"),
-            checked: creatorMode,
-            disabled,
-            onCheckedChange: next =>
-              !next && schedule ? setConfirming("mode") : setCreatorMode(next),
-          },
-        ]}
-      />
-      {confirming === "mode" && confirm}
-      {creatorMode && (
-        <>
-          <h3 className={styles.subtitle}>{t("settings.creator.services")}</h3>
-          <ScheduleSetting
+      <div>
+        <div className={styles.section}>
+          <CompactSetting
+            name="creatorMode"
+            label={t("settings.creator.title")}
+            heading
+            help={t("settings.creator.help")}
+            checked={creatorMode}
             disabled={disabled}
-            onTurnOff={schedule ? () => setConfirming("schedule") : undefined}
-            navigate={navigate}
+            onCheckedChange={next =>
+              !next && schedule ? setConfirming("mode") : setCreatorMode(next)
+            }
+            trailing={
+              <PanelIconButton
+                kind="close"
+                ariaLabel={t("common.close")}
+                onClick={onClose}
+              />
+            }
           />
-          {confirming === "schedule" && confirm}
-        </>
-      )}
-      <p className={styles.note}>{t("post.creator.hideHint")}</p>
+          {confirming === "mode" && confirm}
+        </div>
+        {creatorMode && (
+          <div className={styles.section}>
+            <ScheduleSetting
+              compact
+              disabled={disabled}
+              onTurnOff={schedule ? () => setConfirming("schedule") : undefined}
+              navigate={navigate}
+            />
+            {confirming === "schedule" && confirm}
+          </div>
+        )}
+      </div>
     </InlinePanel>
   )
 }

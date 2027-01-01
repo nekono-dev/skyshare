@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest"
 import {
     applySpecialText,
     SPECIAL_TEXT_STYLES,
+    specialTextSample,
 } from "@/components/composer/ThreadComposer/rules/specialText"
 
 const ALL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
@@ -16,6 +17,7 @@ describe("applySpecialText", () => {
         ["script", "𝓐𝔃0"],
         ["mono", "𝙰𝚣𝟶"],
         ["outline", "𝔸𝕫𝟘"],
+        ["blackletter", "𝕬𝖟0"],
     ] as const)("%s に変える", (style, expected) => {
         expect(applySpecialText("Az0", null, style).text).toBe(expected)
     })
@@ -58,5 +60,22 @@ describe("applySpecialText", () => {
             text: "ab cd #ef",
             range: { start: 1, end: 8 },
         })
+    })
+})
+
+describe("specialTextSample", () => {
+    it.each([
+        ["新作イラスト new post", null, "𝗻𝗲𝘄 𝗽𝗼𝘀𝘁"],
+        ["#tag @a.example 2027年 Art", null, "𝗔𝗿𝘁"],
+        ["2027年", null, "𝟮𝟬𝟮𝟳年"],
+        ["new art", { start: 4, end: 7 }, "𝗮𝗿𝘁"],
+        ["新作 #tag", null, null],
+        ["", null, null],
+    ])("%j の見本は、最初に変わる文字から始める", (text, range, expected) => {
+        expect(specialTextSample(text, range, "bold")).toBe(expected)
+    })
+
+    it("すでに太字の文でも、ほかの書体と同じ位置から始める", () => {
+        expect(specialTextSample("新作 𝗻𝗲𝘄", null, "italic")).toBe("𝘯𝘦𝘸")
     })
 })

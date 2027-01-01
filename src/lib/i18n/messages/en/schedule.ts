@@ -38,6 +38,7 @@ export const schedule = {
     "schedule.setting.label": "Scheduled posts",
     "schedule.setting.description":
         "Post at a time you choose. Posts are scheduled on {link}, a scheduled posting service for Bluesky. Only {image} posts can be scheduled.",
+    "schedule.setting.help": "Scheduled on {link}. No videos.",
     "schedule.setting.mediaImageAlt": "Image",
     "schedule.setting.chronoskyName": "Chronosky",
     "schedule.setting.chronoskyAria":
