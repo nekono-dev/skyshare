@@ -1,0 +1,70 @@
+/* 画面の上端の外に置き、引いた分だけ下ろす。一覧の位置は動かさない */
+.indicator {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) - 44px);
+  left: 50%;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-card-bg);
+  box-shadow: var(--shadow-floating);
+  opacity: 0.6;
+  pointer-events: none;
+  transition:
+    transform 0.2s ease,
+    opacity 0.15s ease;
+}
+
+.indicator[hidden] {
+  display: none;
+}
+
+/* 引いている間は、指にそのままついてくるようにする */
+.indicator[data-pulling="true"] {
+  transition: opacity 0.15s ease;
+}
+
+.indicator[data-ready="true"] {
+  opacity: 1;
+}
+
+.spinning {
+  animation: pull-refresh-spin 0.8s linear infinite;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.error {
+  margin: var(--space-2) 0;
+  color: var(--color-danger-text);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+@keyframes pull-refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .indicator {
+    transition: none;
+  }
+
+  .spinning {
+    animation-duration: 2.4s;
+  }
+}

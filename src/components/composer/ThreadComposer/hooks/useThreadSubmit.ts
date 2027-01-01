@@ -23,6 +23,7 @@ import {
     canShareWithWebApi,
     shareWithWebApi,
 } from "@/components/share/IntentShareDialog/webShare"
+import { markListsStale } from "@/components/common/list/ComponentList/listCache"
 import { submitGuestThread } from "@/lib/guest"
 import { submitSchedule } from "@/lib/schedule/submitSchedule"
 import type { submitTarget } from "@/lib/schedule/scheduleMode"
@@ -318,6 +319,8 @@ export const useThreadSubmit = ({
                 guestMode,
             })
 
+            // いま開いていない一覧にも、次に開いたときに新しい投稿を加える
+            markListsStale()
             onPosted?.()
 
             if (dispatch.forcedPopupIntentInsteadOfWebshareOn) {

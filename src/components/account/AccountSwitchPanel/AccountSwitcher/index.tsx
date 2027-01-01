@@ -9,6 +9,7 @@ import type { PlainMessageKey } from "@/lib/i18n/translate"
 import { useCallback, useEffect, useState } from "react"
 import Avatar from "@/components/common/media/Avatar"
 import ComponentList from "@/components/common/list/ComponentList"
+import { clearListCaches } from "@/components/common/list/ComponentList/listCache"
 import InlinePanel from "@/components/common/section/InlinePanel"
 import {
   getSession,
@@ -275,6 +276,8 @@ export const Component = ({ onReauthRequired }: ComponentProps = {}) => {
         setActionError("account.switcher.logoutFailed")
         return
       }
+      // 使用中のアカウントが替わることがあるため、覚えている一覧を残さない
+      clearListCaches()
       const remaining = await load()
       if (!remaining || remaining.length === 0) {
         window.location.href = "/login/"

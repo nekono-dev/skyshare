@@ -13,12 +13,18 @@ import type {
   CursorPageFetchResult,
 } from "@/components/common/list/ComponentList"
 import { useInfiniteScrollController } from "@/components/common/list/ComponentList"
+import {
+  patchListCache,
+  type CachedList,
+} from "@/components/common/list/ComponentList/listCache"
+import PullToRefresh from "@/components/common/list/PullToRefresh"
 import InfiniteScrollSentinel from "@/components/common/list/InfiniteScrollSentinel"
 import QuickLauncher from "@/components/composer/QuickLauncher"
 import EntryCard from "@/components/entry/EntryList/EntryCard"
 import { isSessionKnownUnauthenticated } from "@/lib/session/activeAccountSession"
 import { getGuestEntries } from "@/lib/guest"
-import type { TimelineSkyshareEntry } from "@/lib/timeline/posts"
+import { replaceEntryInThreads } from "@/lib/timeline/entryOrder"
+import type { ThreadGroup, TimelineSkyshareEntry } from "@/lib/timeline/posts"
 import { isGuestModeRequested } from "@/lib/guestMode"
 import styles from "./index.module.css"
 
@@ -64,7 +70,10 @@ const Component = () => {
         // 401確定済みの`getSkyshareEntries`をわざわざ叩き直さずゲスト表示へ直行する。
         if (isGuestModeRequested() && isSessionKnownUnauthenticated()) {
           setGuestMode(true)
-          return { items: getGuestEntries(translatorRef.current) }
+          return {
+            items: getGuestEntries(translatorRef.current),
+            temporary: true,
+          }
         }
 
         const params = cursor ? { limit, cursor } : { limit }
@@ -80,7 +89,10 @@ const Component = () => {
         if (res.status === 401) {
           if (isGuestModeRequested()) {
             setGuestMode(true)
-            return { items: getGuestEntries(translatorRef.current) }
+            return {
+              items: getGuestEntries(translatorRef.current),
+              temporary: true,
+            }
           }
           if (typeof window !== "undefined") {
             window.location.href = "/login/"
@@ -107,14 +119,14 @@ const Component = () => {
   )
 
   // ゲスト表示のダミーデータは表示言語で文言が変わるため、言語が変わったら再取得して差し替える。
-  // 投稿で Entry が増えたときも、先頭から取り直す。
-  const [postedCount, setPostedCount] = useState(0)
-  const reloadKey = `${postedCount}:${guestMode ? translator.locale : ""}`
+  const reloadKey = guestMode ? translator.locale : ""
 
   const infiniteController = useInfiniteScrollController<TimelineSkyshareEntry>(
     {
       infiniteScrollPagination: {
         fetchPage,
+        getKey: entry => entry.uri,
+        cacheKey: "entries",
         reloadKey,
         loadingText: t("common.loading"),
         emptyText: t("entry.list.empty"),
@@ -130,9 +142,25 @@ const Component = () => {
   const removeItem = infiniteController.removeItem
   const updateItem = infiniteController.updateItem
 
+  /** 編集・削除した Entry を、覚えている投稿一覧にも反映する。`next` が null なら削除 */
+  const syncTimeline = (
+    entry: TimelineSkyshareEntry,
+    next: TimelineSkyshareEntry | null,
+    postDeleted = false,
+  ) =>
+    patchListCache("timeline", ({ items: threads }: CachedList<ThreadGroup>) =>
+      replaceEntryInThreads(threads, entry.uri, next, postDeleted),
+    )
+
   return (
     <section>
-      <QuickLauncher onPosted={() => setPostedCount(count => count + 1)} />
+      <QuickLauncher onPosted={infiniteController.refresh} />
+      <PullToRefresh
+        onRefresh={infiniteController.refresh}
+        refreshing={infiniteController.refreshing}
+        error={infiniteController.refreshError}
+        disabled={loading}
+      />
       {loading || error || empty ? (
         <p className={error ? styles["error-state"] : styles["empty-state"]}>
           {message}
@@ -142,13 +170,17 @@ const Component = () => {
           itemComponent={EntryCard}
           getItemKey={item => item.uri}
           getItemProps={item => ({
-            onDeleted: () =>
-              removeItem(candidate => candidate.uri === item.uri),
-            onSaved: (next: { heading: string; caption: string }) =>
+            onDeleted: (postDeleted: boolean) => {
+              removeItem(candidate => candidate.uri === item.uri)
+              syncTimeline(item, null, postDeleted)
+            },
+            onSaved: (next: { heading: string; caption: string }) => {
               updateItem(
                 candidate => candidate.uri === item.uri,
                 candidate => ({ ...candidate, ...next }),
-              ),
+              )
+              syncTimeline(item, { ...item, ...next })
+            },
             guestMode,
           })}
           className={styles["entry-list"]}
