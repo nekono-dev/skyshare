@@ -16,7 +16,7 @@ export const privacy = {
     "privacy.collected.intro": "The Service handles the following information.",
     "privacy.collected.login": "Credentials for your Bluesky account",
     "privacy.collected.schedule":
-        "When scheduled posts are enabled: the post content, including attached images, and credentials for your Bluesky account",
+        "When you schedule posts: the post content, including attached images. While posts scheduled with the old method remain, credentials for your Bluesky account needed to publish them",
     "privacy.collected.traffic":
         "Your IP address and browser information collected by the hosting provider",
     "privacy.collected.analytics": "Usage data collected by Google Analytics",
@@ -41,6 +41,8 @@ export const privacy = {
         "We do not share your information with third parties except in the following cases.",
     "privacy.external.item1":
         "Posting to Bluesky or sharing to other social networks on your instruction",
+    "privacy.external.chronosky":
+        "Sending your account identifier, post content, and attached images to Chronosky (https://chronosky.app/), a scheduled posting service, when you schedule posts",
     "privacy.external.item2":
         "Handling by the hosting provider, which we use to deliver the Service and store its data",
     "privacy.external.item3": "Sending data to Google for analytics",
@@ -51,9 +53,9 @@ export const privacy = {
     "privacy.retention.item1":
         "Login information is kept in your browser for 7 days and deleted when you log out.",
     "privacy.retention.item2":
-        "Scheduled posts and their images are deleted when the post succeeds or is canceled. Failed posts are deleted after 7 days, and leftover images within 15 days.",
+        "Scheduled posts and their images are registered on Chronosky and are not stored by the Service. Posts scheduled with the old method and their images are deleted once published or cancelled. Failed ones are deleted after 7 days, and any remaining images within 15 days.",
     "privacy.retention.item3":
-        "When scheduled posts are enabled, credentials are deleted if they become invalid or the feature goes unused for 30 days.",
+        "Credentials for the old scheduling method are deleted in turn after your posts scheduled with it are gone.",
     "privacy.retention.item4":
         "Traffic information is kept only for the period set by the hosting provider.",
     "privacy.retention.item5":
@@ -79,7 +81,7 @@ export const privacy = {
     "privacy.rights.intro":
         "You may ask us to disclose, correct, or delete your information. Please use the contact details above.",
     "privacy.rights.self":
-        "You can change, cancel, or delete scheduled posts from “Drafts & scheduled” in the post form. If you turn off scheduled posts, the scheduled post contents and credentials for your Bluesky account are deleted.",
+        "You can change or cancel scheduled posts from “Drafts & scheduled” in the post form. Turning off scheduled posts does not remove posts registered on Chronosky. For information held by Chronosky, please contact Chronosky.",
     "privacy.rights.survey":
         "You cannot withdraw survey answers after submitting them.",
     "privacy.revision.title": "Changes to this policy",

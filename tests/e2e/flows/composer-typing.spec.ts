@@ -227,7 +227,7 @@ test("入力をやめた後は本文を全部出し、見出しと「投稿」�
             dialog.getByRole("heading", { name: "新規投稿" }),
         ).toBeInViewport({ ratio: 1 })
         await expect(
-            dialog.getByRole("button", { name: "下書き・予約" }),
+            dialog.getByRole("button", { name: "下書き", exact: true }),
         ).toBeInViewport({ ratio: 1 })
         await expect(submit).toBeInViewport({ ratio: 1 })
         await expect(targets).toBeInViewport({ ratio: 1 })

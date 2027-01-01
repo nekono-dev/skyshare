@@ -11,7 +11,7 @@ import {
     isHousekeepingTime,
     runHousekeeping,
     runScheduledPosts,
-} from "@/lib/schedule/runner"
+} from "@/lib/schedule/legacy/runner"
 import { runSurveyDaily, type SurveyDailyEnv } from "@/lib/survey/daily"
 
 export default {

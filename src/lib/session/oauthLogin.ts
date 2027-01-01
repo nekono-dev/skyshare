@@ -7,6 +7,7 @@
  */
 import {
     SESSION_SCOPE,
+    SESSION_WITH_CHRONOSKY_SCOPE,
     clientIdFor,
     loadClientKey,
     redirectUriFor,
@@ -54,6 +55,8 @@ export type PendingLogin = {
     revocationEndpoint?: string
     clientId: string
     redirectUri: string
+    /** 許可の取り直しのとき、戻ってくるはずのアカウント */
+    expectedDid?: string
 }
 
 /** ログインの完了の失敗の分類。画面の文言の選択に使う */
@@ -63,6 +66,7 @@ export type LoginFailure =
     | "IssuerMismatch"
     | "TokenFailed"
     | "AccountUnverified"
+    | "AccountMismatch"
     | "NotConfigured"
 
 const cookieAttributes = (maxAge: number): string => {
@@ -109,7 +113,8 @@ export const readPendingCookie = (
             typeof v.issuer === "string" &&
             typeof v.tokenEndpoint === "string" &&
             typeof v.clientId === "string" &&
-            typeof v.redirectUri === "string"
+            typeof v.redirectUri === "string" &&
+            (v.expectedDid === undefined || typeof v.expectedDid === "string")
             ? (v as unknown as PendingLogin)
             : null
     } catch {
@@ -125,6 +130,7 @@ export const readPendingCookie = (
  * Input:
  * - `origin`: 配信しているオリジン（クライアントの識別子と戻り先を決める）
  * - `loginHint`: 再ログインのとき、認可の画面で入力済みにするハンドル（省略可）
+ * - `chronoskyDid`: Chronosky の権限を加えて許可を取り直すアカウント（通常のログインでは省く）
  * - `now`: 現在時刻（UNIX 秒）
  *
  * Output:
@@ -136,7 +142,12 @@ export const readPendingCookie = (
  * - 出力: `{ ok: true, url: "https://bsky.social/oauth/authorize?...", pending }`
  */
 export const startOAuthLogin = async (
-    input: { origin: string; loginHint?: string; now: number },
+    input: {
+        origin: string
+        loginHint?: string
+        chronoskyDid?: string
+        now: number
+    },
     fetchImpl: typeof fetch = fetch,
 ): Promise<
     | { ok: true; url: string; pending: PendingLogin }
@@ -164,10 +175,12 @@ export const startOAuthLogin = async (
             client,
             clientId,
             redirectUri,
-            scope: SESSION_SCOPE,
+            scope: input.chronoskyDid
+                ? SESSION_WITH_CHRONOSKY_SCOPE
+                : SESSION_SCOPE,
             state,
             verifier,
-            loginHint: input.loginHint,
+            loginHint: input.chronoskyDid ?? input.loginHint,
             dpop: await createDpopSession(dpopJwk),
             now: input.now,
         },
@@ -190,6 +203,7 @@ export const startOAuthLogin = async (
                 : {}),
             clientId,
             redirectUri,
+            ...(input.chronoskyDid ? { expectedDid: input.chronoskyDid } : {}),
         },
     }
 }
@@ -256,6 +270,10 @@ export const completeOAuthLogin = async (
         }
     }
     const { tokens } = result
+    // 許可の取り直しで、別のアカウントに切り替わらないようにする
+    if (pending.expectedDid && tokens.sub !== pending.expectedDid) {
+        return { ok: false, code: "AccountMismatch" }
+    }
 
     // トークンの持ち主の PDS から辿った認可サーバーが、発行元と一致することを確かめる
     const pds = await resolvePdsUrl(tokens.sub, fetchImpl)

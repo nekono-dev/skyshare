@@ -15,6 +15,7 @@ export const LIB_LAYER = {
     // 基盤: 他の領域が土台にする単位
     api: "基盤",
     atproto: "基盤",
+    chronosky: "基盤",
     codegen: "基盤",
     i18n: "基盤",
     image: "基盤",

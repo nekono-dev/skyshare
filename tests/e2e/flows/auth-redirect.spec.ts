@@ -38,7 +38,7 @@ test.describe("redirect to login", () => {
     test("with an expired session: /settings/", async ({ page }) => {
         await loginWithAppPassword(page)
         // The account list still returns 200 for an expired session; only authenticated APIs return 401.
-        await page.route("**/v2/schedules/credential/", route =>
+        await page.route("**/v2/schedules/?source=legacy", route =>
             route.fulfill({ status: 401, json: { error: "Unauthorized" } }),
         )
         await page.goto("/settings/")

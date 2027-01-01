@@ -25,3 +25,8 @@
   align-items: center;
   gap: var(--space-1);
 }
+
+.thread-too-long {
+  margin: 0;
+  color: var(--color-red-text);
+}

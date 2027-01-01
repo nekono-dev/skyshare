@@ -1,95 +1,135 @@
 /**
- * Verifies that a scheduled post can be enabled, created, and listed.
- * Cron execution is covered by route tests.
+ * クリエイターモードで予約投稿をオンにし、偽の Chronosky に予約して、一覧と取り消しまで使えることを確かめる。
  */
-import { expect, test } from "@playwright/test"
+import { expect, test, type Page } from "@playwright/test"
 import { fakeRequestPaths, loginWithAppPassword } from "./support"
 
 const TEXT = "E2E の予約投稿です"
 
-/** Returns a datetime-local value two hours ahead, rounded to the minute. */
+/** 2 時間後の、`datetime-local` の入力値（分まで） */
 const runAtInput = (): string => {
     const d = new Date(Date.now() + 2 * 60 * 60 * 1000)
     const pad = (n: number) => String(n).padStart(2, "0")
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
+/** 絵で描いたスイッチは入力欄が隠れているため、見えているラベルを押す */
+const flip = (page: Page, key: "creatorMode" | "scheduledPost") =>
+    page.locator(`label[for="setting-${key}"]`).last().click()
+const scheduleSwitch = (page: Page) =>
+    page.getByRole("switch", { name: "予約投稿" })
+const openPost = async (page: Page) => {
+    await page.goto("/post/")
+    await page.waitForLoadState("networkidle")
+}
+const setRunAt = async (page: Page) => {
+    await page.locator("[data-post-body-editor]").first().click()
+    await page.keyboard.type(TEXT)
+    await page.getByTestId("schedule-picker-button").click()
+    await page.locator('input[type="datetime-local"]').fill(runAtInput())
+    await page.getByRole("button", { name: "設定", exact: true }).click()
+    await expect(
+        page.getByText(/に予約（共有画面は開きません）$/),
+    ).toBeVisible()
+}
 
-test.describe("schedule flow", () => {
-    test("enables scheduling, schedules a post, and lists it", async ({
-        page,
-    }) => {
-        await loginWithAppPassword(page)
-        // The server keeps the authorization from an interrupted attempt, so reset it to retry from the start.
-        const reset = await page.request.delete("/v2/schedules/credential/")
-        expect(reset.ok()).toBe(true)
-        const before = (await fakeRequestPaths()).length
+test("設定でオンにして予約し、オフにした後も一覧から取り消せる", async ({
+    page,
+}) => {
+    await loginWithAppPassword(page)
+    const before = (await fakeRequestPaths()).length
 
-        // The fake Bluesky skips the OAuth consent screen and redirects back to enable scheduling.
-        await page.goto("/settings/")
-        await page.waitForLoadState("networkidle")
-        // The switch input is visually hidden, so click its label.
-        await page.locator('label[for="setting-scheduledPost"]').click()
+    // ふだんは予約の道具を出さない
+    await openPost(page)
+    await expect(page.getByTestId("schedule-picker-button")).toHaveCount(0)
+    await expect(
+        page.getByRole("button", { name: "下書き", exact: true }),
+    ).toBeVisible()
+
+    await page.goto("/settings/")
+    await page.waitForLoadState("networkidle")
+    await expect(scheduleSwitch(page)).toHaveCount(0)
+    await flip(page, "creatorMode")
+    await flip(page, "scheduledPost")
+    await expect(scheduleSwitch(page)).toBeChecked()
+    await expect(page.getByTestId("chronosky-connection")).toHaveAttribute(
+        "data-state",
+        "ready",
+    )
+
+    await openPost(page)
+    await setRunAt(page)
+    // 予約では共有画面を開かないため、共有先は選べない
+    await expect(
+        page.getByRole("radio", { name: "共有メニュー" }),
+    ).toBeDisabled()
+    const scheduled = page.waitForResponse(
+        res =>
+            res.url().endsWith("/v2/schedules/") &&
+            res.request().method() === "POST",
+    )
+    await page.getByRole("button", { name: "予約", exact: true }).click()
+    expect((await scheduled).status()).toBe(200)
+    // Chronosky に登録し、Bluesky にはまだ投稿しない
+    const paths = (await fakeRequestPaths()).slice(before)
+    expect(paths).toContain("POST /xrpc/app.chronosky.schedule.createPost")
+    expect(paths).not.toContain("POST /xrpc/com.atproto.repo.applyWrites")
+
+    // モードを切っても、予約が残っている間は一覧と取り消しが残る
+    await openPost(page)
+    await page
+        .getByRole("button", { name: "クリエイターモード（オン）" })
+        .click()
+    await flip(page, "creatorMode")
+    await expect(page.getByTestId("schedule-picker-button")).toHaveCount(0)
+    await page.getByRole("button", { name: "下書き・予約" }).click()
+    await page.getByRole("tab", { name: "予約" }).click()
+    const list = page.getByTestId("schedule-list")
+    const rows = list.getByRole("listitem").filter({ hasText: TEXT })
+    await expect(rows.first()).toBeVisible()
+    while ((await rows.count()) > 0) {
+        const count = await rows.count()
+        await rows.first().getByRole("button").click()
         await page
-            .getByTestId("schedule-credential-dialog")
-            .getByRole("button", { name: "認証する" })
+            .getByRole("dialog")
+            .last()
+            .getByRole("button", { name: "予約を取り消す" })
             .click()
-        await expect(
-            page.getByRole("switch", { name: "予約投稿" }),
-        ).toBeChecked({
-            timeout: 30_000,
-        })
+        await expect(rows).toHaveCount(count - 1)
+    }
+    await openPost(page)
+    await expect(
+        page.getByRole("button", { name: "下書き", exact: true }),
+    ).toBeVisible()
+})
 
-        // 登録状態の応答を待つ間も、有効なら ON のまま操作だけを止める。
-        let release = () => {}
-        const held = new Promise<void>(resolve => {
-            release = resolve
-        })
-        await page.route("**/v2/schedules/credential/", async route => {
-            await held
-            await route.continue()
-        })
-        await page.goto("/settings/")
-        const scheduleSwitch = page.getByRole("switch", { name: "予約投稿" })
-        await expect(scheduleSwitch).toBeChecked()
-        await expect(scheduleSwitch).toBeDisabled()
-        release()
-        await expect(scheduleSwitch).toBeEnabled()
-        await expect(scheduleSwitch).toBeChecked()
-        await page.unroute("**/v2/schedules/credential/")
-
-        // Schedule a post for the selected date and time.
-        await page.goto("/post/")
-        await page.waitForLoadState("networkidle")
-        const body = page.locator('[contenteditable="true"]').first()
-        await expect(body).toBeVisible()
-        await body.click()
-        await page.keyboard.type(TEXT)
-        await page.getByTestId("schedule-picker-button").click()
-        await page.locator('input[type="datetime-local"]').fill(runAtInput())
-        await page.getByRole("button", { name: "設定", exact: true }).click()
-        await expect(page.getByTestId("schedule-run-at-label")).toBeVisible()
-        // 予約では共有画面を開かないため、共有先は選べない
-        await expect(
-            page.getByRole("radio", { name: "共有メニュー" }),
-        ).toBeDisabled()
-
-        const scheduled = page.waitForResponse(
-            res =>
-                res.url().endsWith("/v2/schedules/") &&
-                res.request().method() === "POST",
-        )
-        await page.getByRole("button", { name: "予約", exact: true }).click()
-        expect((await scheduled).status()).toBe(200)
-        // Creating a schedule does not write to fake Bluesky; Cron performs the post at its scheduled time.
-        expect((await fakeRequestPaths()).slice(before)).not.toContain(
-            "POST /xrpc/com.atproto.repo.applyWrites",
-        )
-
-        // The created item appears in the scheduled list without executing it.
-        await page.goto("/post/")
-        await page.waitForLoadState("networkidle")
-        await page.getByRole("button", { name: "下書き・予約" }).click()
-        await page.getByRole("tab", { name: "予約" }).click()
-        await expect(page.getByTestId("schedule-list")).toContainText(TEXT)
+test("予約日時を入れたまま切ろうとすると確認し、外すまで予約のまま残す", async ({
+    page,
+}) => {
+    await loginWithAppPassword(page)
+    await page.evaluate(() => {
+        localStorage.setItem("creatorMode", "true")
+        localStorage.setItem("scheduleEnabled", "true")
     })
+    await openPost(page)
+    await setRunAt(page)
+    await page
+        .getByRole("button", { name: "クリエイターモード（オン）" })
+        .click()
+    await flip(page, "scheduledPost")
+    const confirm = page.getByRole("group", {
+        name: /^予約日時（.+）を外しますか？/,
+    })
+    await expect(confirm).toBeVisible()
+    await confirm.getByRole("button", { name: "キャンセル" }).click()
+    await expect(scheduleSwitch(page)).toBeChecked()
+    await expect(page.getByTestId("composer-submit")).toHaveText("予約")
+
+    await flip(page, "scheduledPost")
+    await confirm.getByRole("button", { name: "外してオフにする" }).click()
+    await expect(scheduleSwitch(page)).not.toBeChecked()
+    await expect(page.getByTestId("composer-submit")).toHaveText("投稿")
+    await expect(page.locator("[data-post-body-editor]").first()).toHaveText(
+        TEXT,
+    )
+    await expect(page.getByTestId("schedule-picker-button")).toHaveCount(0)
 })

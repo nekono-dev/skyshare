@@ -1,11 +1,14 @@
 /**
  * 投稿フォームから、クリエイターモードをその場で切り替える。書きかけの内容は変えない。
  *
+ * - 予約日時を入れたままモードか予約投稿を切るときは、確認する。予約だけが外れて、すぐ公開されるのを防ぐため。
  * - ボタンは「投稿」の左に置き、オフは線の絵、オンは塗った絵で示す。
  * - ボタンを出すかどうかは、設定画面で選ぶ。
  */
+import { useState } from "react"
 import InlinePanel from "@/components/common/section/InlinePanel"
 import { useT } from "@/components/i18n/useTranslation"
+import ScheduleSetting from "@/components/schedule/ScheduleSetting"
 import SettingList from "@/components/settings/SettingList"
 import { useCreatorSetting } from "@/components/settings/Settings/useCreatorSetting"
 import paletteIcon from "@/images/palette.svg"
@@ -47,12 +50,75 @@ export const CreatorModeButton = ({ open, disabled, onClick }: ButtonProps) => {
 
 type Props = {
   disabled: boolean
+  /** 指定中の予約日時。なければ null。`editing` は、登録済みの予約を編集しているか */
+  schedule: { label: string; editing: boolean } | null
+  /** 予約日時を外す。編集中の予約は取り消す。外せたら true */
+  onClearSchedule: () => Promise<boolean>
+  /** ほかのページへ移る操作（書きかけの確認を挟む） */
+  navigate: (url: string) => void
   onClose: () => void
 }
 
-const CreatorModePanel = ({ disabled, onClose }: Props) => {
+const CreatorModePanel = ({
+  disabled,
+  schedule,
+  onClearSchedule,
+  navigate,
+  onClose,
+}: Props) => {
   const { t } = useT()
   const [creatorMode, setCreatorMode] = useCreatorSetting("creatorMode")
+  const [, setScheduleEnabled] = useCreatorSetting("scheduleEnabled")
+  // 予約日時を外す確認をしている、オフにする前のスイッチ
+  const [confirming, setConfirming] = useState<"mode" | "schedule" | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const clearAndTurnOff = async () => {
+    setBusy(true)
+    const cleared = await onClearSchedule()
+    setBusy(false)
+    setConfirming(null)
+    if (!cleared) return
+    if (confirming === "mode") setCreatorMode(false)
+    else setScheduleEnabled(false)
+  }
+  const button = `${ui["base-button"]} ${ui["text-button"]}`
+  const confirm = schedule && (
+    <InlinePanel
+      reveal
+      ariaLabel={t("post.creator.clearRunAt.title", { date: schedule.label })}
+      title={t("post.creator.clearRunAt.title", { date: schedule.label })}
+      className={styles.confirm}
+      actions={
+        <>
+          <button
+            type="button"
+            className={`${button} ${ui["gray-button"]}`}
+            disabled={busy}
+            onClick={() => setConfirming(null)}
+          >
+            {t("common.cancel")}
+          </button>
+          <button
+            type="button"
+            className={`${button} ${ui["red-button"]}`}
+            disabled={busy}
+            onClick={() => void clearAndTurnOff()}
+          >
+            {t("post.creator.clearRunAt.confirm")}
+          </button>
+        </>
+      }
+    >
+      <p className={styles.message}>
+        {t(
+          schedule.editing
+            ? "post.creator.clearRunAt.editing"
+            : "post.creator.clearRunAt.message",
+        )}
+      </p>
+    </InlinePanel>
+  )
   return (
     <InlinePanel
       reveal
@@ -73,13 +139,26 @@ const CreatorModePanel = ({ disabled, onClose }: Props) => {
           {
             key: "creatorMode",
             label: t("settings.creator.title"),
-            description: t("settings.creator.maskDescription"),
+            description: t("settings.creator.description"),
             checked: creatorMode,
             disabled,
-            onCheckedChange: setCreatorMode,
+            onCheckedChange: next =>
+              !next && schedule ? setConfirming("mode") : setCreatorMode(next),
           },
         ]}
       />
+      {confirming === "mode" && confirm}
+      {creatorMode && (
+        <>
+          <h3 className={styles.subtitle}>{t("settings.creator.services")}</h3>
+          <ScheduleSetting
+            disabled={disabled}
+            onTurnOff={schedule ? () => setConfirming("schedule") : undefined}
+            navigate={navigate}
+          />
+          {confirming === "schedule" && confirm}
+        </>
+      )}
       <p className={styles.note}>{t("post.creator.hideHint")}</p>
     </InlinePanel>
   )

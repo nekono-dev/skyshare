@@ -21,9 +21,11 @@ const openAdjust = (page: Page) =>
     page.getByRole("button", { name: "リンクカードを調整" }).click()
 /** 利用者と同じく、スイッチの絵を押す。動いている間は押さずに待つ */
 const flip = async (page: Page) => {
-    const input = panel(page).getByRole("switch")
+    const input = panel(page).getByRole("switch", {
+        name: "クリエイターモード",
+    })
     const before = await input.isChecked()
-    await panel(page).locator("label").last().click()
+    await panel(page).locator('label[for="setting-creatorMode"]').last().click()
     await expect(input).toBeChecked({ checked: !before })
 }
 /** 調整を確定し、画面が閉じるまで待つ */

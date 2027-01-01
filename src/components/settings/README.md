@@ -14,5 +14,5 @@ graph TD
   class commonExt external;
 ```
 
-- `Settings` は設定の 4 グループを組み立てる。投稿のグループの中の予約投稿のスイッチは `schedule/ScheduleSetting` を使う。
+- `Settings` は設定の 4 グループを組み立てる。クリエイターモードのグループの中の予約投稿のスイッチは `schedule/ScheduleSetting` を使う。
 - `SettingList` は設定の一覧を描く。`common` の `ComponentList`・`CountedTextInput`・`ToggleSwitch` を使う。

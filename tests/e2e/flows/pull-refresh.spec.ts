@@ -126,7 +126,7 @@ test("途中まで送っているときと、画面を重ねているときは�
     await page.evaluate(() => window.scrollTo(0, 400))
     await pull(page, 220)
     await page.evaluate(() => window.scrollTo(0, 0))
-    await page.getByRole("button", { name: "下書き・予約" }).click()
+    await page.getByRole("button", { name: "下書き", exact: true }).click()
     await expect(page.getByRole("dialog")).toBeVisible()
     await pull(page, 220)
     await page.waitForTimeout(500)

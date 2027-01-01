@@ -11,9 +11,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@astrojs/cloudflare/handler", () => ({ handle: vi.fn() }))
 vi.mock("@/lib/survey/daily", () => ({ runSurveyDaily: mocks.runSurveyDaily }))
-vi.mock("@/lib/schedule/runner", async importOriginal => {
+vi.mock("@/lib/schedule/legacy/runner", async importOriginal => {
     const actual =
-        await importOriginal<typeof import("@/lib/schedule/runner")>()
+        await importOriginal<typeof import("@/lib/schedule/legacy/runner")>()
     return {
         ...actual,
         runHousekeeping: mocks.runHousekeeping,

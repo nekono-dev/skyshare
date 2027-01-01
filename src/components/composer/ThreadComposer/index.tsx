@@ -27,7 +27,10 @@ import {
   readMentionSuggestEnabledSetting,
 } from "@/lib/settings/suggestSettings"
 import type { IntentShareRequest } from "@/components/share/IntentShareDialog"
-import RunAtPicker from "@/components/composer/ThreadComposer/RunAtPicker"
+import RunAtPanel, {
+  RunAtButton,
+} from "@/components/composer/ThreadComposer/RunAtPicker"
+import ChronoskyConnection from "@/components/schedule/ChronoskyConnection"
 import { formatRunAtLabel } from "@/lib/schedule/runAtInput"
 import {
   runAtOf,
@@ -44,6 +47,8 @@ import ShareTargetSelect from "@/components/common/select/ShareTargetSelect"
 import QuitPanel from "@/components/composer/ThreadComposer/QuitPanel"
 import ComposerDialogs from "./ComposerDialogs"
 import { useDraftFlow } from "./hooks/useDraftFlow"
+import { useHeaderSlot } from "./hooks/useHeaderSlot"
+import { useRemainingSchedules } from "./hooks/useRemainingSchedules"
 import { useScheduleEdit } from "./hooks/useScheduleEdit"
 import { useScheduleFlow } from "./hooks/useScheduleFlow"
 import { useThreadSubmit } from "./hooks/useThreadSubmit"
@@ -160,6 +165,8 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
     const [creatorButtonShown] = useCreatorSetting("creatorModeButton")
     const [creatorPanelOpen, setCreatorPanelOpen] = useState(false)
     const [creatorMode] = useCreatorSetting("creatorMode")
+    const [scheduleSwitch] = useCreatorSetting("scheduleEnabled")
+    const scheduleEnabled = !guestMode && creatorMode && scheduleSwitch
     // リンクカードの元に自分で選んだ投稿。null なら自動（画像か動画のある最も上の投稿）
     const [cardSegmentId, setCardSegmentId] = useState<string | null>(null)
     const cardIndex = findCardSegmentIndex(segments, cardSegmentId)
@@ -177,12 +184,6 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
       shareToggles.autoPopupTarget,
       shareToggles.popupIntentInsteadOfWebshare,
     )
-    const willCreateEntry =
-      !shareToggles.manualImageAttach &&
-      segments.some(segment => !!segment.imageEntry || !!segment.videoEntry)
-    const estimatedEntryUrl = willCreateEntry
-      ? estimateSkyshareEntryUrl(accountDid)
-      : null
     const [hashtagSuggestEnabled] = useState(() =>
       readHashtagSuggestEnabledSetting(true),
     )
@@ -225,12 +226,6 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
     // 下書き・予約の画面のタブ。開くたびに下書きのタブへ戻す
     const [draftTab, setDraftTab] = useState<"drafts" | "schedules">("drafts")
     const locale = useLocale()
-    const {
-      registered: scheduleRegistered,
-      expiresAt: scheduleExpiresAt,
-      limits: scheduleLimits,
-      reload: reloadScheduleAvailability,
-    } = useScheduleAvailability(!guestMode)
     const rootSegment = segments[0]
     const hasTextInput = segments.some(s => s.text.trim().length > 0)
     const isThread = segments.length > 1
@@ -239,7 +234,6 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
       setScheduleMode,
       runAtPickerOpen,
       setRunAtPickerOpen,
-      pendingCount,
       editChoiceOpen,
       setEditChoiceOpen,
       editChoiceBusy,
@@ -247,14 +241,30 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
       scheduleLoading,
       setScheduleLoading,
       setRestoredFailedId,
-      setupGuideOpen,
-      setSetupGuideOpen,
       deleteRestoredFailedSilently,
       handleRunAtChange,
     } = useScheduleFlow({
       setStatus,
       setStatusColor,
     })
+    const scheduledRunAt = runAtOf(scheduleMode)
+    // 設定画面や別のタブで切られても、日時を指定している間は予約として扱い、すぐ公開されるのを防ぐ
+    const scheduleActive = scheduleEnabled || scheduledRunAt !== null
+    const {
+      slots: scheduleSlots,
+      needsSetup: scheduleNeedsSetup,
+      limits: scheduleLimits,
+      reload: reloadScheduleAvailability,
+    } = useScheduleAvailability(scheduleActive)
+    // 予約では entry を作らない（投稿された後に、タイムラインから作る）
+    const makesLinkCard =
+      !shareToggles.manualImageAttach && scheduledRunAt === null
+    const willCreateEntry =
+      makesLinkCard &&
+      segments.some(segment => !!segment.imageEntry || !!segment.videoEntry)
+    const estimatedEntryUrl = willCreateEntry
+      ? estimateSkyshareEntryUrl(accountDid)
+      : null
 
     const {
       draftModalOpen,
@@ -319,7 +329,12 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
         closeForm,
         goToPendingNavigation,
       })
-    // 予約の UI（日時の指定・予約のタブ）を開くたびに、cookie のヒントを使わず登録状態を取り直す
+    const { remaining: schedulesRemaining, legacyOnly } = useRemainingSchedules(
+      !guestMode && !scheduleEnabled,
+      draftModalOpen,
+    )
+    const schedulesShown = scheduleEnabled || schedulesRemaining
+    // 予約の UI（日時の指定・予約のタブ）を開くたびに、Chronosky との接続の状態と予約の件数を取り直す
     useEffect(() => {
       if (runAtPickerOpen) reloadScheduleAvailability()
     }, [runAtPickerOpen, reloadScheduleAvailability])
@@ -328,18 +343,9 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
         reloadScheduleAvailability()
       }
     }, [draftModalOpen, draftTab, reloadScheduleAvailability])
-    // 新規投稿の画面では、下書きを見出しの行に置く。見出しは PostLauncher が描くため、置き場所を探して移す
-    const [headerSlot, setHeaderSlot] = useState<Element | null>(null)
-    useEffect(() => {
-      setHeaderSlot(
-        variant === "dialog"
-          ? (entryFormRef.current
-              ?.closest("[data-overlay-content]")
-              ?.querySelector("[data-composer-header-slot]") ?? null)
-          : null,
-      )
-    }, [variant])
     const entryFormRef = useRef<HTMLFormElement>(null)
+    // 新規投稿の画面では、下書きを見出しの行に置く
+    const headerSlot = useHeaderSlot(entryFormRef, variant === "dialog")
     // マウント時だけ先頭の本文の入力欄へフォーカスする。入力欄が未描画なら何もしない。
     // スクロール位置を動かさない（preventScroll）のは、モーダルを開いた直後に背面や
     // フォームが跳ねないようにするため。
@@ -359,12 +365,6 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
 
     /**
      * 「スレッドに追加」導線。末尾に空のセグメントを追加し、それを編集対象にする。
-     *
-     * Input:
-     * - なし
-     *
-     * Output:
-     * - なし
      */
     const handleAddSegment = () => {
       if (segments.length >= MAX_THREAD_POST_COUNT) return
@@ -407,22 +407,15 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
     // 動画は予約に含められない（動画を含む間はカレンダーのボタンを無効にし、
     // 予約の日時の設定中は動画のボタンを無効にする）
     const hasVideo = hasVideoSegment(segments)
-    const scheduleAvailable =
-      !guestMode && scheduleRegistered === true && scheduleLimits !== null
-    // カレンダーのボタンを押せない理由。押せるときは undefined
-    const scheduleUnavailableReason = guestMode
-      ? t("post.guestUnavailable")
-      : hasVideo
-        ? t("schedule.unavailableVideo")
-        : scheduleRegistered !== true
-          ? t("schedule.unavailableDisabled")
-          : scheduleLimits === null
-            ? t("schedule.unavailableLimits")
-            : undefined
     const target = submitTarget(scheduleMode)
-    const scheduledRunAt = runAtOf(scheduleMode)
     // 予約として送信するときは、動画を含む投稿を送れない
-    const canSubmitNow = canSubmit && (target.kind === "post" || !hasVideo)
+    // 予約できるスレッドの件数は、通常の投稿より少ない
+    const threadTooLong =
+      target.kind !== "post" &&
+      scheduleLimits !== null &&
+      segments.length > scheduleLimits.maxThreadPosts
+    const canSubmitNow =
+      canSubmit && (target.kind === "post" || (!hasVideo && !threadTooLong))
     const { isSubmitting, handleScheduleSubmit, handleSubmit } =
       useThreadSubmit({
         segments,
@@ -457,10 +450,15 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
           void openDraftPicker()
         }}
       >
-        {t("post.composer.drafts")}
+        {t(schedulesShown ? "post.composer.drafts" : "post.composer.draftsTab")}
       </button>
     )
     const formActions = {
+      notice: threadTooLong && scheduleLimits && (
+        <p role="alert" className={styles["thread-too-long"]}>
+          {t("schedule.threadTooLong", { max: scheduleLimits.maxThreadPosts })}
+        </p>
+      ),
       // 固定表示のフォームでは、消すものが無い間は出さない
       cancel: (variant === "dialog" || hasTextInput) && (
         <button
@@ -526,7 +524,9 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
           disabled={isSubmitting || scheduledRunAt !== null}
           note={
             scheduledRunAt !== null
-              ? t("post.shareTarget.scheduled")
+              ? t("post.shareTarget.scheduled", {
+                  date: formatRunAtLabel(scheduledRunAt, locale),
+                })
               : undefined
           }
         />
@@ -537,7 +537,10 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
             <CreatorModeButton
               open={creatorPanelOpen}
               disabled={isSubmitting}
-              onClick={() => setCreatorPanelOpen(open => !open)}
+              onClick={() => {
+                setRunAtPickerOpen(false)
+                setCreatorPanelOpen(open => !open)
+              }}
             />
           )}
           <button
@@ -557,11 +560,43 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
           </button>
         </div>
       ),
-      creatorPanel: creatorButtonShown && creatorPanelOpen && (
-        <CreatorModePanel
+      panel: runAtPickerOpen ? (
+        <RunAtPanel
+          value={scheduledRunAt}
+          limits={scheduleLimits}
+          connection={
+            <ChronoskyConnection
+              navigate={requestNavigation}
+              onReady={reloadScheduleAvailability}
+            />
+          }
           disabled={isSubmitting}
-          onClose={() => setCreatorPanelOpen(false)}
+          // 編集中の予約は、すでに枠を使っている
+          slots={
+            scheduleSlots && {
+              ...scheduleSlots,
+              consumes: scheduleMode.kind !== "editing",
+            }
+          }
+          onChange={next => void handleRunAtChange(next)}
+          onClose={() => setRunAtPickerOpen(false)}
         />
+      ) : (
+        creatorButtonShown &&
+        creatorPanelOpen && (
+          <CreatorModePanel
+            disabled={isSubmitting}
+            schedule={
+              scheduledRunAt && {
+                label: formatRunAtLabel(scheduledRunAt, locale),
+                editing: scheduleMode.kind === "editing",
+              }
+            }
+            onClearSchedule={() => handleRunAtChange(null)}
+            navigate={requestNavigation}
+            onClose={() => setCreatorPanelOpen(false)}
+          />
+        )
       ),
     }
 
@@ -579,13 +614,15 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
           setDraftItems={setDraftItems}
           requestNavigation={requestNavigation}
           scheduleLoading={scheduleLoading}
-          setupGuideOpen={setupGuideOpen}
-          setSetupGuideOpen={setSetupGuideOpen}
           entryFormId={entryFormId}
           draftTab={draftTab}
-          schedulesHidden={guestMode}
+          schedulesShown={schedulesShown}
           setDraftTab={setDraftTab}
-          scheduleRegistered={scheduleRegistered}
+          scheduleList={{
+            legacyOnly: !scheduleEnabled && legacyOnly,
+            cancelOnly: !scheduleEnabled,
+            needsSetup: scheduleEnabled && scheduleNeedsSetup,
+          }}
           applyScheduleToForm={applyScheduleToForm}
           shareRequest={shareRequest}
           setShareRequest={setShareRequest}
@@ -657,68 +694,40 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
                 }}
                 onRequestSubmit={() => entryFormRef.current?.requestSubmit()}
                 runAtPicker={
-                  index === activeIndex ? (
-                    <RunAtPicker
+                  index === activeIndex && scheduleActive ? (
+                    <RunAtButton
                       value={scheduledRunAt}
-                      limits={scheduleAvailable ? scheduleLimits : null}
-                      disabled={
-                        isSubmitting ||
-                        (guestMode && !scheduleAvailable) ||
-                        (hasVideo && scheduledRunAt === null)
-                      }
-                      disabledReason={scheduleUnavailableReason}
-                      onUnavailable={
-                        // 予約投稿が無効のときは設定への案内を表示する
-                        guestMode
-                          ? undefined
-                          : scheduleRegistered === false
-                            ? () => setSetupGuideOpen(true)
-                            : undefined
-                      }
                       open={runAtPickerOpen}
-                      onOpenChange={setRunAtPickerOpen}
-                      expiresAt={scheduleAvailable ? scheduleExpiresAt : null}
-                      slots={
-                        pendingCount !== null && scheduleLimits
-                          ? {
-                              used: pendingCount,
-                              max: scheduleLimits.maxPending,
-                              // 編集中の予約は、すでに枠を使っている
-                              consumes: scheduleMode.kind !== "editing",
-                            }
-                          : null
+                      disabled={
+                        isSubmitting || (hasVideo && scheduledRunAt === null)
                       }
-                      onChange={next => void handleRunAtChange(next)}
+                      disabledReason={
+                        hasVideo ? t("schedule.unavailableVideo") : undefined
+                      }
+                      onClick={() => {
+                        setCreatorPanelOpen(false)
+                        setRunAtPickerOpen(!runAtPickerOpen)
+                      }}
                     />
                   ) : undefined
                 }
                 scheduled={scheduledRunAt !== null}
-                linkCardDisabled={shareToggles.manualImageAttach}
+                linkCardDisabled={!makesLinkCard}
                 cardIndex={cardIndex}
                 onChooseCard={
                   creatorMode ? () => setCardSegmentId(segment.id) : undefined
                 }
                 formActions={formActions}
+                // 予約では、先頭の投稿の制限がスレッド全体に使われる
+                sharedPostGate={
+                  scheduledRunAt !== null && index > 0
+                    ? rootSegment.postGate
+                    : null
+                }
                 counterTargets={counterTargets}
                 estimatedEntryUrl={estimatedEntryUrl}
               />
             ))}
-
-            {scheduledRunAt && (
-              <div className={`${ui["base-component"]} ${ui["toolbar"]}`}>
-                <button
-                  type="button"
-                  className={`${ui["base-button"]} ${ui["text-button"]} ${ui["white-button"]}`}
-                  data-testid="schedule-run-at-label"
-                  disabled={isSubmitting}
-                  onClick={() => setRunAtPickerOpen(true)}
-                >
-                  {t("schedule.runAtLabel", {
-                    date: formatRunAtLabel(scheduledRunAt, locale),
-                  })}
-                </button>
-              </div>
-            )}
 
             {status !== null && (
               <div

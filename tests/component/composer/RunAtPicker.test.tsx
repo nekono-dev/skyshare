@@ -1,0 +1,79 @@
+/**
+ * 予約日時の欄で、予約の件数と、上限に達したときの扱いを検証する。
+ */
+// @vitest-environment happy-dom
+import { cleanup, render } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+import RunAtPanel, {
+  type ScheduleSlots,
+} from "@/components/composer/ThreadComposer/RunAtPicker"
+
+const limits = { minLeadSeconds: 300, maxLeadSeconds: 30 * 86400 }
+const open = (slots: ScheduleSlots | null) =>
+  render(
+    <RunAtPanel
+      value={null}
+      limits={limits}
+      connection={null}
+      disabled={false}
+      slots={slots}
+      onChange={vi.fn()}
+      onClose={vi.fn()}
+    />,
+  )
+const slotsOf = (pending: number, monthly: number, consumes = true) => ({
+  pending: { used: pending, max: 15 },
+  monthly: { used: monthly, max: 50 },
+  consumes,
+})
+const setButton = (view: ReturnType<typeof open>) =>
+  view.getByRole("button", { name: "Set" }) as HTMLButtonElement
+
+afterEach(cleanup)
+
+describe("RunAtPanel", () => {
+  it("shows both counts against their limits", () => {
+    const view = open(slotsOf(3, 6))
+    expect(
+      view.getAllByRole("meter").map(m => m.getAttribute("aria-valuetext")),
+    ).toEqual(["3 / 15", "6 / 50"])
+    expect(setButton(view).disabled).toBe(false)
+  })
+
+  it.each([
+    ["pending", slotsOf(15, 22), /Cancel one/],
+    ["monthly", slotsOf(3, 50), /in 30 days/],
+  ])("blocks a new schedule when the %s limit is reached", (_, slots, text) => {
+    const view = open(slots)
+    expect(view.getByRole("alert").textContent).toMatch(text)
+    expect(setButton(view).disabled).toBe(true)
+  })
+
+  it("lets an existing schedule move even when the limits are reached", () => {
+    const view = open(slotsOf(15, 50, false))
+    expect(view.queryByRole("alert")).toBeNull()
+    expect(setButton(view).disabled).toBe(false)
+  })
+
+  it("shows the connection instead of the date until scheduling is available", () => {
+    const view = render(
+      <RunAtPanel
+        value={null}
+        limits={null}
+        connection={<p>Connect first</p>}
+        disabled={false}
+        onChange={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+    expect(view.getByText("Connect first")).toBeDefined()
+    expect(view.queryByRole("button", { name: "Set" })).toBeNull()
+  })
+
+  it("shows no counts until they are known", () => {
+    const view = open(null)
+    expect(view.queryByTestId("schedule-slots")).toBeNull()
+    expect(setButton(view).disabled).toBe(false)
+  })
+})
