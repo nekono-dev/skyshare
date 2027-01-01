@@ -330,16 +330,17 @@ const Component = ({ avatarUrl }: Props) => {
 
   return (
     <section>
-      {showPinnedForm && (
-        <div ref={setPinnedArea}>
+      {/* 新規投稿の丸いボタンは、フォームやアンケートのボタンに重なる間だけ隠す */}
+      <div ref={setPinnedArea}>
+        {showPinnedForm && (
           <MovableSlot
             host={composerHost}
             active={!launcherOpen}
             serverContent={composer}
           />
-        </div>
-      )}
-      {!guestMode && <SurveyGate />}
+        )}
+        {!guestMode && <SurveyGate />}
+      </div>
       {timelineHidden !== true && (
         <PostLauncher
           open={launcherOpen}

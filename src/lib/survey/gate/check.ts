@@ -37,7 +37,7 @@ export type GateDeps = {
  *
  * Output:
  * - `skipped`: 除外ページ（依存は呼ばない）
- * - `ask`: 回答が必要と判定された（ダイアログを出す）
+ * - `ask`: 回答が必要と判定された（回答の欄を出す）
  * - `none`: 何もしない（設定なし・開催中なし・辞退・アカウントなし・判定の結果や例外）
  *
  * 例: `/privacy/` は `{ kind: "skipped" }`、未ログインは `loadSurvey` を呼ばず `{ kind: "none" }`。

@@ -1,0 +1,110 @@
+/* 入口の行と同じ場所・同じ幅に開く、アンケートの欄 */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-block: var(--space-2);
+  padding: var(--space-3);
+  border: var(--border-card);
+  border-radius: var(--radius-lg);
+  background: var(--color-card-bg);
+  scroll-margin-block: var(--space-3);
+  animation: survey-panel-in 0.22s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+/* 押して移る先ではなく、読み上げの位置を合わせるためのフォーカスなので、枠は出さない */
+.panel:focus {
+  outline: none;
+}
+
+/* スマホでは、下のメニューに重ならない位置まで送る */
+@media (max-width: 639px) {
+  .panel {
+    scroll-margin-bottom: calc(var(--nav-bar-height) + var(--space-3));
+  }
+}
+
+/* 選択肢を、指で押しやすい高さにする */
+.panel label {
+  min-height: 44px;
+}
+
+.head,
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.progress,
+.note {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+/* 押せる範囲は 44px のまま、欄の余白にはみ出させて見出しの高さを抑える */
+.close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2))
+    calc(-1 * var(--space-2)) 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  cursor: pointer;
+}
+
+.close:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.close:focus-visible {
+  outline: 2px solid var(--color-bluesky);
+  outline-offset: -4px;
+}
+
+.bar {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.bar span {
+  flex: 1;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--color-gray-hover);
+}
+
+.bar .bar-done {
+  background: var(--color-bluesky);
+}
+
+.note {
+  margin: 0;
+}
+
+.error {
+  margin: 0;
+  color: var(--color-danger-text);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+@keyframes survey-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    animation: none;
+  }
+}

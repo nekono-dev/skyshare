@@ -57,7 +57,7 @@ const useOverlap = (
  * - `open`: 新規投稿の画面を開いているか
  * - `onOpen`: ボタンを押したとき
  * - `onRequestClose`: 背景・Esc で閉じようとしたとき（実際に閉じるかは呼び出し側が決める）
- * - `avoid`: 重なる間、スマホ幅のボタンを隠す相手（固定表示のフォーム）。なければ null
+ * - `avoid`: 重なる間、スマホ幅のボタンを隠す相手（固定表示のフォームとアンケート）。なければ null
  * - `children`: 画面の中身
  */
 const PostLauncher: React.FC<{
