@@ -118,10 +118,28 @@ describe("POST /v2/schedules", () => {
         })
     })
 
+    it("accepts a thread up to its first post plus the limit of following posts, and no limits at all", async () => {
+        fake.limits.threadPostsLimit = 1
+        expect((await post({ "posts[1][text]": "2件目" })).status).toBe(200)
+        Object.assign(fake.limits, {
+            threadPostsLimit: -1,
+            pendingPostsLimit: -1,
+            monthlyPostsLimit: -1,
+        })
+        expect(
+            (
+                await post({
+                    "posts[1][text]": "2件目",
+                    runAt: isoAfter(5 * HOUR),
+                })
+            ).status,
+        ).toBe(200)
+    })
+
     it.each<[string, () => void, Record<string, string>, number, string]>([
         [
             "the thread is longer than the plan allows",
-            () => (fake.limits.threadPostsLimit = 1),
+            () => (fake.limits.threadPostsLimit = 0),
             { "posts[1][text]": "2件目" },
             400,
             "ScheduleThreadTooLong",

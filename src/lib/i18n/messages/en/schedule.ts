@@ -23,6 +23,7 @@ export const schedule = {
     "schedule.picker.slots.pending": "Pending scheduled posts",
     "schedule.picker.slots.monthly": "Scheduled in 30 days",
     "schedule.picker.slotsCount": "{used} / {max}",
+    "schedule.picker.slotsUnlimited": "{used} (no limit)",
     "schedule.picker.slotsFull.pending":
         "You have reached the limit of pending scheduled posts. Cancel one to schedule another.",
     "schedule.picker.slotsFull.monthly":

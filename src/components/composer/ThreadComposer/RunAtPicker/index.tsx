@@ -22,7 +22,12 @@ import ui from "@/styles/ui.module.css"
 
 /** 件数を表示する枠。待機中の予約と、30 日間に予約した件数 */
 const SLOT_KINDS = ["pending", "monthly"] as const
-type SlotCount = { used: number; max: number }
+/** `max` の null は無制限 */
+type SlotCount = { used: number; max: number | null }
+
+/** 枠が埋まっているか */
+const isFull = ({ used, max }: SlotCount): boolean =>
+  max !== null && used >= max
 
 /** 予約の枠。`consumes` はこの予約が新たに枠を使うか（編集中の予約は使わない） */
 export type ScheduleSlots = Record<(typeof SLOT_KINDS)[number], SlotCount> & {
@@ -121,7 +126,7 @@ const RunAtPanel = ({
 
   // 新たに枠を使う予約で空きが無ければ、日時を設定できない
   const fullKind = slots?.consumes
-    ? SLOT_KINDS.find(kind => slots[kind].used >= slots[kind].max)
+    ? SLOT_KINDS.find(kind => isFull(slots[kind]))
     : undefined
 
   const button = `${ui["base-button"]} ${ui["text-button"]}`
@@ -191,37 +196,42 @@ const RunAtPanel = ({
             <div className={styles.slots} data-testid="schedule-slots">
               {SLOT_KINDS.map(kind => {
                 const { used, max } = slots[kind]
-                const count = t("schedule.picker.slotsCount", { used, max })
+                const count =
+                  max === null
+                    ? t("schedule.picker.slotsUnlimited", { used })
+                    : t("schedule.picker.slotsCount", { used, max })
                 return (
                   <div
                     key={kind}
                     className={styles.slot}
-                    data-full={used >= max}
+                    data-full={isFull(slots[kind])}
                   >
                     <div className={styles["slot-label"]}>
                       <span>{t(`schedule.picker.slots.${kind}`)}</span>
                       <span className={styles["slot-count"]}>{count}</span>
                     </div>
-                    <div
-                      className={styles["slot-bar"]}
-                      role="meter"
-                      aria-label={t(`schedule.picker.slots.${kind}`)}
-                      aria-valuemin={0}
-                      aria-valuemax={max}
-                      aria-valuenow={Math.min(used, max)}
-                      aria-valuetext={count}
-                    >
-                      <span
-                        className={styles["slot-used"]}
-                        style={{ width: percent(used, max) }}
-                      />
-                      {slots.consumes && !fullKind && (
+                    {max !== null && (
+                      <div
+                        className={styles["slot-bar"]}
+                        role="meter"
+                        aria-label={t(`schedule.picker.slots.${kind}`)}
+                        aria-valuemin={0}
+                        aria-valuemax={max}
+                        aria-valuenow={Math.min(used, max)}
+                        aria-valuetext={count}
+                      >
                         <span
-                          className={styles["slot-next"]}
-                          style={{ width: percent(1, max) }}
+                          className={styles["slot-used"]}
+                          style={{ width: percent(used, max) }}
                         />
-                      )}
-                    </div>
+                        {slots.consumes && !fullKind && (
+                          <span
+                            className={styles["slot-next"]}
+                            style={{ width: percent(1, max) }}
+                          />
+                        )}
+                      </div>
+                    )}
                   </div>
                 )
               })}

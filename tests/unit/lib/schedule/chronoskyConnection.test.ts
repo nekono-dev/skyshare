@@ -41,9 +41,30 @@ describe("getChronoskyConnection", () => {
                 maxScheduleDays: 30,
                 intervalMinutes: 10,
                 maxImagesPerPost: 10,
-                maxThreadPosts: 5,
+                // API の値は後続の件数なので、先頭の 1 件を足す
+                maxThreadPosts: 6,
             },
             usage: { pending: 3, monthly: 7 },
+        })
+    })
+
+    it("treats -1 as no limit", async () => {
+        const result = await getChronoskyConnection(
+            agent({
+                limits: {
+                    monthlyPostsLimit: -1,
+                    pendingPostsLimit: -1,
+                    threadPostsLimit: -1,
+                },
+                usage: { pendingPostsCount: 20, monthlyPostsCount: 80 },
+            }),
+        )
+        expect(result).toMatchObject({
+            limits: {
+                maxPending: null,
+                maxMonthly: null,
+                maxThreadPosts: null,
+            },
         })
     })
 

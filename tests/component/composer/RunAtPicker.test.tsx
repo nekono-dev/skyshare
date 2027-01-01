@@ -22,6 +22,11 @@ const open = (slots: ScheduleSlots | null) =>
       onClose={vi.fn()}
     />,
   )
+const unlimited: ScheduleSlots = {
+  pending: { used: 20, max: null },
+  monthly: { used: 80, max: null },
+  consumes: true,
+}
 const slotsOf = (pending: number, monthly: number, consumes = true) => ({
   pending: { used: pending, max: 15 },
   monthly: { used: monthly, max: 50 },
@@ -53,6 +58,15 @@ describe("RunAtPanel", () => {
   it("lets an existing schedule move even when the limits are reached", () => {
     const view = open(slotsOf(15, 50, false))
     expect(view.queryByRole("alert")).toBeNull()
+    expect(setButton(view).disabled).toBe(false)
+  })
+
+  it("shows only the counts and never blocks when the plan has no limits", () => {
+    const view = open(unlimited)
+    expect(view.queryAllByRole("meter")).toHaveLength(0)
+    expect(view.getByTestId("schedule-slots").textContent).toContain(
+      "20 (no limit)",
+    )
     expect(setButton(view).disabled).toBe(false)
   })
 

@@ -15,13 +15,15 @@ import { callChronosky, type ChronoskyAgent } from "@/lib/chronosky/client"
 export type ChronoskyConnectionState =
     "ready" | "permissionRequired" | "signupRequired" | "unavailable"
 
+/** 上限。null は無制限 */
 export type ChronoskyPlanLimits = {
-    maxPending: number
-    maxMonthly: number
+    maxPending: number | null
+    maxMonthly: number | null
     maxScheduleDays: number
     intervalMinutes: number
     maxImagesPerPost: number
-    maxThreadPosts: number
+    /** スレッド全体の件数（先頭の投稿を含む） */
+    maxThreadPosts: number | null
 }
 
 export type ChronoskyConnection =
@@ -72,6 +74,9 @@ export const connectionStateOf = (
     }
 }
 
+/** Chronosky は、上限の -1 で無制限を表す */
+const limitOf = (value: number): number | null => (value === -1 ? null : value)
+
 /**
  * 接続の状態を調べる。
  *
@@ -89,12 +94,16 @@ export const getChronoskyConnection = async (
     return {
         state: "ready",
         limits: {
-            maxPending: limits.pendingPostsLimit,
-            maxMonthly: limits.monthlyPostsLimit,
+            maxPending: limitOf(limits.pendingPostsLimit),
+            maxMonthly: limitOf(limits.monthlyPostsLimit),
             maxScheduleDays: limits.maxScheduleDays,
             intervalMinutes: limits.scheduleIntervalMinutes,
             maxImagesPerPost: limits.maxImagesPerPost,
-            maxThreadPosts: limits.threadPostsLimit,
+            // API の値は、先頭の投稿を含まない後続の件数
+            maxThreadPosts:
+                limits.threadPostsLimit === -1
+                    ? null
+                    : limits.threadPostsLimit + 1,
         },
         usage: {
             // 待機の枠は投稿とリポストの予約で共用する

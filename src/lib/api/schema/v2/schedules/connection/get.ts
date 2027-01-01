@@ -18,14 +18,15 @@ export const ResponseBody200Schema = z
     .object({
         state: ConnectionStateSchema,
         code: z.string().optional(),
+        /** 上限。null は無制限 */
         limits: z
             .object({
-                maxPending: z.number().int(),
-                maxMonthly: z.number().int(),
+                maxPending: z.number().int().nullable(),
+                maxMonthly: z.number().int().nullable(),
                 maxScheduleDays: z.number().int(),
                 intervalMinutes: z.number().int(),
                 maxImagesPerPost: z.number().int(),
-                maxThreadPosts: z.number().int(),
+                maxThreadPosts: z.number().int().nullable(),
             })
             .strict()
             .optional(),
