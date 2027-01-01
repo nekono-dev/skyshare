@@ -13,6 +13,7 @@ export const SPECIAL_TEXT_STYLES = [
     "script",
     "mono",
     "outline",
+    "blackletter",
 ] as const
 export type SpecialTextStyle = (typeof SPECIAL_TEXT_STYLES)[number]
 
@@ -28,6 +29,7 @@ const BASES: Record<
     script: { upper: 0x1d4d0, lower: 0x1d4ea },
     mono: { upper: 0x1d670, lower: 0x1d68a, digit: 0x1d7f6 },
     outline: { upper: 0x1d538, lower: 0x1d552, digit: 0x1d7d8 },
+    blackletter: { upper: 0x1d56c, lower: 0x1d586 },
 }
 
 /** 袋文字のうち、並びから外れた場所にある大文字 */
@@ -105,4 +107,37 @@ export const applySpecialText = (
         text: before + changed + after,
         range: { start: before.length, end: before.length + changed.length },
     }
+}
+
+/** 見本に出す長さ。これより長い文は、欄の幅に入りきらない */
+const SAMPLE_LENGTH = 60
+
+/**
+ * 書体を選ぶボタンに出す見本。書体の違いが分かるよう、最初に変わる英字（なければ数字）から始める。
+ * 変わる文字がなければ null。
+ *
+ * 例: `specialTextSample("新作 new", null, "bold")` は `"𝗻𝗲𝘄"`
+ */
+export const specialTextSample = (
+    text: string,
+    range: TextRange | null,
+    style: SpecialTextStyle,
+): string | null => {
+    const charsOf = (next: SpecialTextStyle | null) => {
+        const changed = applySpecialText(text, range, next)
+        return [...changed.text.slice(changed.range.start, changed.range.end)]
+    }
+    const plain = charsOf(null)
+    const bold = charsOf("bold")
+    const changes = (char: string, index: number) => char !== bold[index]
+    const letter = plain.findIndex(
+        (char, index) => /[A-Za-z]/.test(char) && changes(char, index),
+    )
+    const start = letter >= 0 ? letter : plain.findIndex(changes)
+    return start < 0
+        ? null
+        : charsOf(style)
+              .slice(start, start + SAMPLE_LENGTH)
+              .join("")
+              .trim()
 }

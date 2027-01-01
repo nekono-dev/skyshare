@@ -4,6 +4,7 @@
  */
 export const common = {
     "common.beta": "beta",
+    "common.about": "「{name}」の説明",
     "common.cancel": "キャンセル",
     "common.close": "閉じる",
     "common.apply": "適用",

@@ -19,6 +19,7 @@ export const settings = {
     "settings.creator.label": "Use creator mode",
     "settings.creator.description":
         "Choose from every link card effect, including frosted glass and bokeh. In a thread, also pick the post used for the card. Special text and scheduled posts are available too.",
+    "settings.creator.help": "Unlocks every card effect and special text.",
     "settings.creator.services": "Connected services",
     "settings.creator.button.label": "Show the switch in the composer",
     "settings.creator.button.description":

@@ -12,14 +12,15 @@ import {
   type RefObject,
 } from "react"
 import InlinePanel from "@/components/common/section/InlinePanel"
+import PanelIconButton from "@/components/common/section/PanelIconButton"
 import { useT } from "@/components/i18n/useTranslation"
-import ui from "@/styles/ui.module.css"
 import {
   getPlainTextSelection,
   setPlainTextSelection,
 } from "../../rules/contentEditableModel"
 import {
   applySpecialText,
+  specialTextSample,
   SPECIAL_TEXT_STYLES,
   type SpecialTextStyle,
   type TextRange,
@@ -40,6 +41,14 @@ const EMPTY_SAMPLE = "Skyshare"
 /** 押しても入力欄のフォーカスと選択を失わないようにする */
 const keepSelection = (event: React.MouseEvent) => event.preventDefault()
 
+/** 見本が 1 つでも入りきらなければ、書体の名前をすべて省いて見本を広く見せる */
+const fitNames = (list: HTMLElement) => {
+  delete list.dataset.names
+  const samples = [...list.querySelectorAll<HTMLElement>(`.${styles.sample}`)]
+  if (samples.some(({ scrollWidth, clientWidth }) => scrollWidth > clientWidth))
+    list.dataset.names = "hidden"
+}
+
 const SpecialTextPanel = ({
   text,
   onChange,
@@ -49,6 +58,7 @@ const SpecialTextPanel = ({
 }: Props) => {
   const { t } = useT()
   const [selected, setSelected] = useState<TextRange | null>(null)
+  const [helpOpen, setHelpOpen] = useState(false)
   const restoreRef = useRef<TextRange | null>(null)
 
   useEffect(() => {
@@ -88,27 +98,51 @@ const SpecialTextPanel = ({
     onChange(next.text)
   }
 
-  const sampleOf = (style: SpecialTextStyle) => {
-    if (!text.trim()) return applySpecialText(EMPTY_SAMPLE, null, style).text
-    const { text: changed, range: part } = applySpecialText(text, range, style)
-    return changed.slice(part.start, part.end).trim()
-  }
+  const samples = SPECIAL_TEXT_STYLES.map(style => ({
+    style,
+    sample: specialTextSample(text, range, style),
+  }))
   /** 変えられる英数字が 1 つもないか */
-  const unchanged = SPECIAL_TEXT_STYLES.every(
-    style => applySpecialText(text, range, style).text === text,
-  )
-  const button = `${ui["base-button"]} ${ui["text-button"]} ${ui["white-button"]}`
+  const unchanged = samples.every(({ sample }) => sample === null)
+  const shown = samples.map(({ style, sample }) => ({
+    style,
+    sample: sample ?? applySpecialText(EMPTY_SAMPLE, null, style).text,
+  }))
+  const listRef = useRef<HTMLDivElement>(null)
+  const shownKey = shown.map(({ sample }) => sample).join("\n")
+  useLayoutEffect(() => {
+    const list = listRef.current
+    if (!list) return
+    const fit = () => fitNames(list)
+    fit()
+    if (typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver(fit)
+    observer.observe(list)
+    return () => observer.disconnect()
+  }, [shownKey])
 
   return (
     <InlinePanel
       reveal
       ariaLabel={t("post.special.title")}
       className={styles.panel}
-      actions={
-        <>
+    >
+      <div className={styles.head}>
+        <strong>{t("post.special.title")}</strong>
+        <span className={styles.note} role="status">
+          {t(range ? "post.special.selected" : "post.special.whole")}
+        </span>
+        <span className={styles.actions}>
+          <PanelIconButton
+            kind="info"
+            ariaLabel={t("common.about", { name: t("post.special.title") })}
+            expanded={helpOpen}
+            onMouseDown={keepSelection}
+            onClick={() => setHelpOpen(open => !open)}
+          />
           <button
             type="button"
-            className={button}
+            className={styles.reset}
             disabled={
               disabled || applySpecialText(text, range, null).text === text
             }
@@ -117,42 +151,36 @@ const SpecialTextPanel = ({
           >
             {t("post.special.reset")}
           </button>
-          <button
-            type="button"
-            className={button}
+          <PanelIconButton
+            kind="close"
+            ariaLabel={t("common.close")}
             onMouseDown={keepSelection}
             onClick={onClose}
-          >
-            {t("common.close")}
-          </button>
-        </>
-      }
-    >
-      <div className={styles.head}>
-        <strong>{t("post.special.title")}</strong>
-        <span className={styles.note} role="status">
-          {t(range ? "post.special.selected" : "post.special.whole")}
+          />
         </span>
       </div>
-      <div className={styles.list}>
-        {SPECIAL_TEXT_STYLES.map(style => (
+      {helpOpen && <p className={styles.note}>{t("post.special.note")}</p>}
+      <div ref={listRef} className={styles.list}>
+        {shown.map(({ style, sample }) => (
           <button
             key={style}
             type="button"
             className={styles.choice}
             disabled={disabled || unchanged}
             aria-label={t(`post.special.${style}`)}
+            title={t(`post.special.${style}`)}
             onMouseDown={keepSelection}
             onClick={() => apply(style)}
           >
             <span className={styles.sample} aria-hidden>
-              {sampleOf(style)}
+              {sample}
             </span>
-            <span className={styles.note}>{t(`post.special.${style}`)}</span>
+            <span className={`${styles.note} ${styles.name}`}>
+              {t(`post.special.${style}`)}
+            </span>
           </button>
         ))}
       </div>
-      <p className={styles.note}>{t("post.special.note")}</p>
     </InlinePanel>
   )
 }

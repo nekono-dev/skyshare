@@ -24,11 +24,14 @@ type Props = {
   navigate?: (url: string) => void
   /** 予約を使えると分かったとき */
   onReady?: () => void
+  /** 確認中と、使えるときは文を出さず、手順が足りないときだけ案内するか */
+  quiet?: boolean
 }
 
 export const Component = ({
   navigate = url => window.location.assign(url),
   onReady,
+  quiet = false,
 }: Props) => {
   const onReadyRef = useRef(onReady)
   onReadyRef.current = onReady
@@ -106,7 +109,7 @@ export const Component = ({
 
   return (
     <section
-      className={styles.connection}
+      className={`${styles.connection} ${quiet ? styles.quiet : ""}`}
       aria-label={t("schedule.connection.title")}
       data-testid="chronosky-connection"
       data-state={connection?.state ?? (errorKey ? "error" : "loading")}

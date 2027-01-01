@@ -27,13 +27,16 @@ test("ふだんは出ず、モードをオンにすると選んだ文字の書�
     await expect(style(page, "太字")).toBeDisabled()
     await editor(page).click()
     await page.keyboard.type("New art 夏 #tag")
-    await expect(panel(page)).toContainText("本文全体を変えます")
+    await expect(panel(page)).toContainText("本文全体")
 
     // 先頭の New だけを選ぶ
     await page.keyboard.press("Home")
     for (let i = 0; i < 3; i++) await page.keyboard.press("Shift+ArrowRight")
-    await expect(panel(page)).toContainText("選んだ文字を変えます")
+    await expect(panel(page)).toContainText("選んだ文字")
     await expect(style(page, "太字")).toContainText("𝗡𝗲𝘄")
+    // 短い文字では書体の名前も出し、入りきらない長さでは省く
+    const name = style(page, "太字").getByText("太字", { exact: true })
+    await expect(name).toBeVisible()
     await style(page, "太字").click()
     await expect(editor(page)).toHaveText("𝗡𝗲𝘄 art 夏 #tag")
     // 選んだままなので、続けて別の書体を試せる
@@ -43,6 +46,9 @@ test("ふだんは出ず、モードをオンにすると選んだ文字の書�
 
     // 選択をやめると本文全体に効く。ハッシュタグは変わらない
     await page.keyboard.press("End")
+    await page.keyboard.type(" and some more words")
+    await expect(name).toBeHidden()
+    for (let i = 0; i < 20; i++) await page.keyboard.press("Backspace")
     await style(page, "等幅").click()
     await expect(editor(page)).toHaveText("𝙽𝚎𝚠 𝚊𝚛𝚝 夏 #tag")
     await panel(page).getByRole("button", { name: "元に戻す" }).click()

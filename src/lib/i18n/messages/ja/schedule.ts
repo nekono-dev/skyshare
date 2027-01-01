@@ -36,6 +36,7 @@ export const schedule = {
     "schedule.setting.label": "予約投稿",
     "schedule.setting.description":
         "日時を指定して投稿できます。予約は、Bluesky の予約投稿サービス{link}に登録されます。{image}の予約投稿のみ対応しています。",
+    "schedule.setting.help": "{link} に登録します。動画は不可。",
     "schedule.setting.mediaImageAlt": "画像",
     "schedule.setting.chronoskyName": "Chronosky",
     "schedule.setting.chronoskyAria":
