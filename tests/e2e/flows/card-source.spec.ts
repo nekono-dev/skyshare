@@ -104,7 +104,7 @@ test("選んだ投稿の画像を外すか、モードを切ると、自動に�
         .click()
     const toggle = page
         .getByRole("group", { name: "クリエイターモード", exact: true })
-        .locator("label")
+        .locator('label[for="setting-creatorMode"]')
         .last()
     await toggle.click()
     // ふだんは選べず、一件目からカードを作る

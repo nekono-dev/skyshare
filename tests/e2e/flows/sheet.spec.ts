@@ -57,7 +57,7 @@ test.describe("bottom sheet", () => {
         test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
         test("画面の下側に開き、中身を下に引くと閉じる", async ({ page }) => {
-            const dialog = await open(page, "下書き・予約")
+            const dialog = await open(page, "下書き")
             const box = (await dialog.boundingBox())!
             expect(box.y + box.height).toBeGreaterThan(800)
 
@@ -117,7 +117,7 @@ test.describe("bottom sheet", () => {
     })
 
     test("PC では中央に開く", async ({ page }) => {
-        const dialog = await open(page, "下書き・予約")
+        const dialog = await open(page, "下書き")
         const box = (await dialog.boundingBox())!
         const { width, height } = page.viewportSize()!
         expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(12)

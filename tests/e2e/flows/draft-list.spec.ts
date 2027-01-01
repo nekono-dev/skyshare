@@ -1,5 +1,5 @@
 /**
- * 下書きと予約の一覧が、送るだけで続きを読み込むことと、スレッドに加えた投稿を外せることを確かめる。
+ * 下書きの一覧が、送るだけで続きを読み込むことと、スレッドに加えた投稿を外せることを確かめる。
  */
 import { expect, test, type Page } from "@playwright/test"
 import { loginWithAppPassword } from "./support"
@@ -20,11 +20,11 @@ const openPicker = async (page: Page) => {
     await loginWithAppPassword(page)
     await page.goto("/post/")
     await page.waitForLoadState("networkidle")
-    await page.getByRole("button", { name: "下書き・予約" }).click()
-    return page.getByRole("dialog", { name: "下書き・予約" })
+    await page.getByRole("button", { name: "下書き", exact: true }).click()
+    return page.getByRole("dialog", { name: "下書き", exact: true })
 }
 
-test("下書きと予約の一覧は、送ると続きが出る", async ({ page }) => {
+test("下書きの一覧は、送ると続きが出る", async ({ page }) => {
     await page.route(/\/v2\/bsky\/drafts\/?(\?.*)?$/, route => {
         const { list, cursor } = pageOf(route.request().url(), i => ({
             id: `draft${i}`,
@@ -34,35 +34,15 @@ test("下書きと予約の一覧は、送ると続きが出る", async ({ page 
         }))
         return route.fulfill({ json: { drafts: list, cursor } })
     })
-    await page.route(/\/v2\/schedules\/?(\?.*)?$/, route => {
-        const { list, cursor } = pageOf(route.request().url(), i => ({
-            id: `schedule${i}`,
-            status: "pending",
-            runAt: "2027-01-01T00:00:00Z",
-            preview: `予約${i}番`,
-            postCount: 1,
-            thumbnailIndex: null,
-            lastError: null,
-        }))
-        return route.fulfill({ json: { items: list, cursor } })
-    })
     const dialog = await openPicker(page)
 
-    for (const [tab, name] of [
-        ["下書き", "下書き"],
-        ["予約", "予約"],
-    ]) {
-        await dialog.getByRole("tab", { name: tab }).click()
-        await expect(dialog.getByText(`${name}0番`)).toBeVisible()
-        await expect(dialog.getByText(`${name}44番`)).toHaveCount(0)
-        for (const last of [19, 39, 44])
-            await dialog
-                .getByText(`${name}${last}番`, { exact: true })
-                .scrollIntoViewIfNeeded()
-        await expect(
-            dialog.getByText(new RegExp(`^${name}\\d+番$`)),
-        ).toHaveCount(45)
-    }
+    await expect(dialog.getByText("下書き0番")).toBeVisible()
+    await expect(dialog.getByText("下書き44番")).toHaveCount(0)
+    for (const last of [19, 39, 44])
+        await dialog
+            .getByText(`下書き${last}番`, { exact: true })
+            .scrollIntoViewIfNeeded()
+    await expect(dialog.getByText(/^下書き\d+番$/)).toHaveCount(45)
 })
 
 test("スレッドに加えた投稿は、編集しているその場で外せる", async ({ page }) => {

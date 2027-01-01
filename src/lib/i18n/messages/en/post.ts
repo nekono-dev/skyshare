@@ -87,7 +87,7 @@ export const post = {
     "post.shareTarget.next.taittsuu": "Opens Taittsuu after posting",
     "post.shareTarget.next.mastodon": "Opens Mastodon after posting",
     "post.shareTarget.next.misskey": "Opens Misskey after posting",
-    "post.shareTarget.scheduled": "Scheduled posts do not open a share screen",
+    "post.shareTarget.scheduled": "Scheduled for {date} (no share screen)",
     "post.shareDialog.aria": "Choose where to share",
     "post.shareDialog.x": "Post to X",
     "post.shareDialog.taittsuu": "Post to Taittsuu",
@@ -146,6 +146,12 @@ export const post = {
     "post.composer.posting": "Posting...",
     "post.creator.buttonOff": "Creator mode (off)",
     "post.creator.buttonOn": "Creator mode (on)",
+    "post.creator.clearRunAt.title": "Remove the scheduled time ({date})?",
+    "post.creator.clearRunAt.message":
+        'If you turn this off, the post is published as soon as you press "Post".',
+    "post.creator.clearRunAt.editing":
+        'If you turn this off, the scheduled post you are editing is cancelled. Its content stays in the form and is published as soon as you press "Post".',
+    "post.creator.clearRunAt.confirm": "Remove and turn off",
     "post.creator.hideHint": "You can hide this button in Settings.",
     "post.composer.drafts": "Drafts & scheduled",
     "post.composer.draftsTab": "Drafts",

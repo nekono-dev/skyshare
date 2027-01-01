@@ -5,10 +5,10 @@
  *   ページ固有のレイアウト（Baselayout・Sidebar 等）には依存しない。
  * - マウント時と `astro:page-load` のたびに localStorage から読み直す。View Transitions の遷移で
  *   React のインスタンスが再マウントされず使い回されても、PostForm 等で変えた最新の値を反映するため。
- * - 未ログインならログインページへ移す（`?guest` のゲスト表示を除く）。期限切れは `ScheduleSetting` が検知する。
+ * - 未ログインならログインページへ移す（`?guest` のゲスト表示を除く）。ログインの期限切れも確かめる。
  */
 import { useEffect, useRef, useState } from "react"
-import { getSession } from "@/client/openapi/client"
+import { getSession, listSchedules } from "@/client/openapi/client"
 import InlineIcon from "@/components/common/InlineIcon"
 import LocaleSelect from "@/components/common/select/LocaleSelect"
 import ThemeModeSelect from "@/components/common/select/ThemeModeSelect"
@@ -63,7 +63,7 @@ import styles from "./index.module.css"
  * - 「表示」「投稿」「クロスポスト」「クリエイターモード」の4グループに分けた設定一覧
  *
  * 例:
- * - 出力: 表示4件・投稿4件（+予約投稿）・クロスポスト5〜6件の設定一覧
+ * - 出力: 表示4件・投稿4件・クロスポスト5〜6件の設定一覧
  */
 export const Settings = () => {
   const { t, raw } = useT()
@@ -201,6 +201,10 @@ export const Settings = () => {
             : undefined
         if (activeAccount) {
           setAccountDid(activeAccount.did)
+          // アカウントの一覧は期限が切れていても返るため、ログインが要る軽い API で確かめる
+          const check = await listSchedules({ source: "legacy" })
+          if (!cancelled && check.status === 401)
+            window.location.href = "/login/"
         } else if (!isGuestModeRequested()) {
           window.location.href = "/login/"
         }
@@ -265,7 +269,7 @@ export const Settings = () => {
     },
   ]
 
-  // 投稿: 本文の入力補助 → 返信・引用の既定値の順（予約投稿はこの後ろに別部品で置く）。
+  // 投稿: 本文の入力補助 → 返信・引用の既定値の順。
   const postItems: SettingListItem[] = [
     {
       key: "hashtagSuggestEnabled",
@@ -380,7 +384,7 @@ export const Settings = () => {
     {
       key: "creatorMode",
       label: t("settings.creator.label"),
-      description: t("settings.creator.maskDescription"),
+      description: t("settings.creator.description"),
       checked: creatorMode,
       onCheckedChange: setCreatorMode,
     },
@@ -403,8 +407,6 @@ export const Settings = () => {
       <section className={`${ui["base-card"]} ${ui["base-padding"]}`}>
         <h2 className={ui.subject}>{t("settings.post.title")}</h2>
         <SettingList items={postItems} />
-        {/* 予約投稿の有効化はサーバーの登録状態に従うため、端末の設定とは別の部品が扱う */}
-        <ScheduleSetting />
       </section>
 
       <section className={`${ui["base-card"]} ${ui["base-padding"]}`}>
@@ -415,6 +417,14 @@ export const Settings = () => {
       <section className={`${ui["base-card"]} ${ui["base-padding"]}`}>
         <h2 className={ui.subject}>{t("settings.creator.title")}</h2>
         <SettingList items={creatorItems} />
+        {creatorMode && (
+          <>
+            <h3 className={styles.subtitle}>
+              {t("settings.creator.services")}
+            </h3>
+            <ScheduleSetting />
+          </>
+        )}
       </section>
 
       <SettingsDialog

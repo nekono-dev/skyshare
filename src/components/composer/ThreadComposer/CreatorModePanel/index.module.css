@@ -12,3 +12,17 @@
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
 }
+
+.subtitle {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.confirm {
+  background: var(--color-card-bg);
+}
+
+.message {
+  margin: 0;
+}

@@ -33,11 +33,8 @@ import { operation as schedulesDeleteById } from "./v2/schedules/[id]/delete"
 import { operation as schedulesGetById } from "./v2/schedules/[id]/get"
 import { operation as schedulesPutById } from "./v2/schedules/[id]/put"
 import { operation as scheduleImageGet } from "./v2/schedules/[id]/images/[index]/get"
-import { operation as scheduleLimitsGet } from "./v2/schedules/limits/get"
-import { operation as scheduleCredentialGet } from "./v2/schedules/credential/get"
-import { operation as scheduleAuthorizationPost } from "./v2/schedules/credential/authorization/post"
-import { operation as scheduleAuthorizationCompletionPost } from "./v2/schedules/credential/authorization/completion/post"
-import { operation as scheduleCredentialDelete } from "./v2/schedules/credential/delete"
+import { operation as chronoskyImageGet } from "./v2/schedules/images/get"
+import { operation as scheduleConnectionGet } from "./v2/schedules/connection/get"
 import { operation as bskyImagesGet } from "./v2/bsky/images/get"
 import { operation as bskyVideoUploadTokenPost } from "./v2/bsky/video/upload-token/post"
 import { operation as surveyRespondentGet } from "./v2/surveys/[surveyId]/respondent/get"
@@ -75,17 +72,8 @@ export const paths: ZodOpenApiPathsObject = {
         delete: schedulesDeleteById,
     },
     "/v2/schedules/{id}/images/{index}/": { get: scheduleImageGet },
-    "/v2/schedules/limits/": { get: scheduleLimitsGet },
-    "/v2/schedules/credential/": {
-        get: scheduleCredentialGet,
-        delete: scheduleCredentialDelete,
-    },
-    "/v2/schedules/credential/authorization/": {
-        post: scheduleAuthorizationPost,
-    },
-    "/v2/schedules/credential/authorization/completion/": {
-        post: scheduleAuthorizationCompletionPost,
-    },
+    "/v2/schedules/images/": { get: chronoskyImageGet },
+    "/v2/schedules/connection/": { get: scheduleConnectionGet },
     "/v2/bsky/images/": { get: bskyImagesGet },
     "/v2/bsky/video/upload-token/": { post: bskyVideoUploadTokenPost },
     "/v2/feedback/": { post: feedbackPost },

@@ -138,8 +138,8 @@ export const useThreadSubmit = ({
         try {
             const built = await buildThreadRequestBody({
                 segments,
-                manualImageAttach: shareToggles.manualImageAttach,
-                cardSegmentId,
+                // 予約では entry を作らない（投稿された後に、タイムラインから作る）
+                manualImageAttach: true,
             })
             if (!built.ok) {
                 setStatus(deferMessage(built.messageKey))
@@ -156,6 +156,13 @@ export const useThreadSubmit = ({
                     result.messageKey === "schedule.error.running"
                 ) {
                     setScheduleMode({ kind: "detached" })
+                }
+                // 元の予約はもう無いため、次の送信では新しい予約として作る
+                if (result.messageKey === "schedule.error.notRecreated") {
+                    setScheduleMode({
+                        kind: "new",
+                        runAt: scheduleTarget.runAt,
+                    })
                 }
                 setStatus(deferMessage(result.messageKey))
                 setStatusColor("#b00")

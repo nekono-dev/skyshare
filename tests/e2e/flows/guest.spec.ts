@@ -506,9 +506,9 @@ test.describe("guest demo", () => {
         const writes = recordWrites(page)
         const cancel = page.getByRole("button", { name: "キャンセル" })
         const save = page.getByRole("button", { name: "下書きを保存" })
-        const drafts = page.getByRole("dialog", { name: "下書き・予約" })
+        const drafts = page.getByRole("dialog", { name: "下書き", exact: true })
         const openDrafts = () =>
-            page.getByRole("button", { name: "下書き・予約" }).click()
+            page.getByRole("button", { name: "下書き", exact: true }).click()
         const body = page.locator('[contenteditable="true"]').first()
 
         await openComposer(page, "書きかけの文章")
@@ -522,7 +522,7 @@ test.describe("guest demo", () => {
         await page.goBack()
         await expect(page).toHaveURL(/\/post\//)
         await openDrafts()
-        await expect(drafts.getByRole("tab")).toHaveText(["下書き"])
+        await expect(drafts.getByRole("tab")).toHaveCount(0)
         await drafts.getByText("書きかけの文章").click()
         await expect(body).toHaveText("書きかけの文章")
         await body.click()

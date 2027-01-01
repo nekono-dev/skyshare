@@ -17,11 +17,12 @@ export const settings = {
     "settings.post.title": "Post",
     "settings.creator.title": "Creator mode",
     "settings.creator.label": "Use creator mode",
-    "settings.creator.maskDescription":
-        "Choose from every link card effect, including frosted glass and bokeh. In a thread, also pick the post used for the card.",
+    "settings.creator.description":
+        "Choose from every link card effect, including frosted glass and bokeh. In a thread, also pick the post used for the card. Special text and scheduled posts are available too.",
+    "settings.creator.services": "Connected services",
     "settings.creator.button.label": "Show the switch in the composer",
     "settings.creator.button.description":
-        "Turn creator mode on or off from the composer.",
+        "Turn creator mode and scheduled posts on or off from the composer.",
     "settings.crossPost.title": "Cross-post",
     "settings.pinnedFormDisabled.label": "Don't pin the post form",
     "settings.pinnedFormDisabled.description":

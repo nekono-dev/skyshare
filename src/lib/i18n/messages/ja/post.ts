@@ -87,7 +87,7 @@ export const post = {
     "post.shareTarget.next.taittsuu": "投稿後にタイッツーを開く",
     "post.shareTarget.next.mastodon": "投稿後にMastodonを開く",
     "post.shareTarget.next.misskey": "投稿後にMisskeyを開く",
-    "post.shareTarget.scheduled": "予約投稿では、共有先を開きません",
+    "post.shareTarget.scheduled": "{date}に予約（共有画面は開きません）",
     "post.shareDialog.aria": "共有先を選択",
     "post.shareDialog.x": "X に投稿",
     "post.shareDialog.taittsuu": "タイッツーに投稿",
@@ -146,6 +146,12 @@ export const post = {
     "post.composer.posting": "投稿中...",
     "post.creator.buttonOff": "クリエイターモード（オフ）",
     "post.creator.buttonOn": "クリエイターモード（オン）",
+    "post.creator.clearRunAt.title": "予約日時（{date}）を外しますか？",
+    "post.creator.clearRunAt.message":
+        "オフにすると、この投稿は「投稿」を押したときにすぐ公開されます。",
+    "post.creator.clearRunAt.editing":
+        "オフにすると、編集中の予約を取り消します。内容はフォームに残り、「投稿」を押すとすぐ公開されます。",
+    "post.creator.clearRunAt.confirm": "外してオフにする",
     "post.creator.hideHint": "このボタンは、設定画面で隠せます。",
     "post.composer.drafts": "下書き・予約",
     "post.composer.draftsTab": "下書き",

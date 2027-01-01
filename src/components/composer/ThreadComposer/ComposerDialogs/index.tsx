@@ -10,7 +10,6 @@ import TabButtons, {
   panelId,
   tabId,
 } from "@/components/common/section/TabButtons"
-import ChoiceDialog from "@/components/common/dialog/ChoiceDialog"
 import DraftListPanel from "@/components/composer/ThreadComposer/DraftListPanel"
 import ScheduleList from "@/components/composer/ThreadComposer/ScheduleList"
 import IntentShareDialog, {
@@ -36,16 +35,18 @@ type Props = Pick<
   | "setDraftItems"
   | "requestNavigation"
 > &
-  Pick<
-    ScheduleFlow,
-    "scheduleLoading" | "setupGuideOpen" | "setSetupGuideOpen"
-  > & {
+  Pick<ScheduleFlow, "scheduleLoading"> & {
     entryFormId: string
     draftTab: "drafts" | "schedules"
     setDraftTab: Dispatch<SetStateAction<"drafts" | "schedules">>
-    /** 真なら予約のタブを出さない（予約を使えないお試し表示） */
-    schedulesHidden: boolean
-    scheduleRegistered: boolean | null
+    /** 予約のタブを出すか（予約投稿がオンか、待機中の予約が残っているとき） */
+    schedulesShown: boolean
+    /** 予約の一覧の出し方。切っている間は取り消しだけにし、Chronosky に接続できていなければ設定へ案内する */
+    scheduleList: {
+      legacyOnly: boolean
+      cancelOnly: boolean
+      needsSetup: boolean
+    }
     applyScheduleToForm: (id: string) => Promise<void>
     shareRequest: IntentShareRequest | null
     setShareRequest: Dispatch<SetStateAction<IntentShareRequest | null>>
@@ -68,18 +69,20 @@ const ComposerDialogs = (props: Props) => {
     setDraftItems,
     requestNavigation,
     scheduleLoading,
-    setupGuideOpen,
-    setSetupGuideOpen,
     entryFormId,
     draftTab,
     setDraftTab,
-    schedulesHidden,
-    scheduleRegistered,
+    schedulesShown,
+    scheduleList,
     applyScheduleToForm,
     shareRequest,
     setShareRequest,
   } = props
   const { t } = useT()
+  const title = t(
+    schedulesShown ? "post.composer.draftListTitle" : "post.composer.draftsTab",
+  )
+  const tab = schedulesShown ? draftTab : "drafts"
   return (
     <>
       {scheduleLoading && (
@@ -89,32 +92,27 @@ const ComposerDialogs = (props: Props) => {
       <SettingsDialog
         open={draftModalOpen}
         onClose={() => setDraftModalOpen(false)}
-        title={t("post.composer.draftListTitle")}
+        title={title}
         width="lg"
       >
-        <TabButtons
-          idPrefix={`${entryFormId}-drafts`}
-          ariaLabel={t("post.composer.draftListTitle")}
-          items={[
-            { key: "drafts", label: t("post.composer.draftsTab") },
-            ...(schedulesHidden
-              ? []
-              : [
-                  {
-                    key: "schedules" as const,
-                    label: t("post.composer.schedulesTab"),
-                  },
-                ]),
-          ]}
-          value={draftTab}
-          onChange={setDraftTab}
-        />
+        {schedulesShown && (
+          <TabButtons
+            idPrefix={`${entryFormId}-drafts`}
+            ariaLabel={title}
+            items={[
+              { key: "drafts", label: t("post.composer.draftsTab") },
+              { key: "schedules", label: t("post.composer.schedulesTab") },
+            ]}
+            value={tab}
+            onChange={setDraftTab}
+          />
+        )}
         <div
           className={styles["draft-list-body"]}
           role="tabpanel"
           id={panelId(`${entryFormId}-drafts`, "drafts")}
           aria-labelledby={tabId(`${entryFormId}-drafts`, "drafts")}
-          hidden={draftTab !== "drafts"}
+          hidden={tab !== "drafts"}
         >
           <DraftListPanel
             items={draftItems}
@@ -134,13 +132,15 @@ const ComposerDialogs = (props: Props) => {
           role="tabpanel"
           id={panelId(`${entryFormId}-drafts`, "schedules")}
           aria-labelledby={tabId(`${entryFormId}-drafts`, "schedules")}
-          hidden={draftTab !== "schedules"}
+          hidden={tab !== "schedules"}
         >
           <ScheduleList
-            active={draftModalOpen && draftTab === "schedules"}
+            active={draftModalOpen && tab === "schedules"}
+            legacyOnly={scheduleList.legacyOnly}
+            cancelOnly={scheduleList.cancelOnly}
             onSelect={id => void applyScheduleToForm(id)}
             onOpenSettings={
-              scheduleRegistered === false
+              scheduleList.needsSetup
                 ? () => {
                     setDraftModalOpen(false)
                     requestNavigation("/settings/")
@@ -150,30 +150,6 @@ const ComposerDialogs = (props: Props) => {
           />
         </div>
       </SettingsDialog>
-
-      <ChoiceDialog
-        open={setupGuideOpen}
-        onClose={() => setSetupGuideOpen(false)}
-        ariaLabel={t("schedule.setupGuide.title")}
-        description={t("schedule.setupGuide.message")}
-        buttons={[
-          {
-            key: "openSettings",
-            label: t("schedule.setupGuide.open"),
-            variant: "blue",
-            onClick: () => {
-              setSetupGuideOpen(false)
-              requestNavigation("/settings/")
-            },
-          },
-          {
-            key: "close",
-            label: t("schedule.setupGuide.close"),
-            variant: "gray",
-            onClick: () => setSetupGuideOpen(false),
-          },
-        ]}
-      />
 
       <IntentShareDialog
         request={shareRequest}

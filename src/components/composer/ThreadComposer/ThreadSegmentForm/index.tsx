@@ -102,6 +102,8 @@ type Props = {
   scheduled?: boolean
   /** フォーム全体の操作。編集中のセグメントの中に、決まった場所で出す */
   formActions: {
+    /** 道具の行の上: 投稿できない理由など、フォーム全体の知らせ */
+    notice: React.ReactNode
     /** 文字数の左: 書きかけをやめる */
     cancel: React.ReactNode
     /** 文字数のすぐ下: やめる前の確認（開いているときだけ） */
@@ -112,9 +114,11 @@ type Props = {
     shareTarget: React.ReactNode
     /** 道具の行の右端: クリエイターモードの切り替えと、投稿する */
     submit: React.ReactNode
-    /** 道具の行のすぐ下: クリエイターモードの設定（開いているときだけ） */
-    creatorPanel: React.ReactNode
+    /** 道具の行のすぐ上: 予約日時かクリエイターモードの欄（開いているときだけ） */
+    panel: React.ReactNode
   }
+  /** スレッド全体で共用する返信と引用の制限。渡すと、この投稿では変更できない */
+  sharedPostGate?: SegmentState["postGate"] | null
   onRemove: () => void
   onChange: (next: SegmentState) => void
   onRequestSubmit: () => void
@@ -239,6 +243,7 @@ const Component: React.FC<Props> = ({
   cardIndex,
   onChooseCard,
   formActions,
+  sharedPostGate = null,
   onRemove,
   onChange,
   onRequestSubmit,
@@ -266,12 +271,13 @@ const Component: React.FC<Props> = ({
     },
     t("post.composer.counterLabel.taittsuu"),
   )
+  const postGate = sharedPostGate ?? segment.postGate
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [specialOpen, setSpecialOpen] = useState(false)
   // 今の設定を、ボタンに「誰でも反応可能・日本語」のようにまとめて出す
   const labelNameKey = selfLabelNameKey(segment.selfLabel)
   const settingsSummary = [
-    isDefaultPostGateValue(segment.postGate)
+    isDefaultPostGateValue(postGate)
       ? t("post.segment.gateOpen")
       : t("post.segment.gateRestricted"),
     labelNameKey && t(labelNameKey),
@@ -692,10 +698,15 @@ const Component: React.FC<Props> = ({
             title={t("post.settings.title")}
             onClose={() => setSettingsOpen(false)}
           >
+            {sharedPostGate && (
+              <p className={styles["settings-label"]}>
+                {t("schedule.sharedGate")}
+              </p>
+            )}
             <PostGateFields
-              value={segment.postGate}
+              value={postGate}
               accountDid={accountDid}
-              disabled={disabled}
+              disabled={disabled || sharedPostGate !== null}
               onChange={postGate => update({ postGate })}
             />
             <div className={styles["settings-pair"]}>
@@ -733,7 +744,7 @@ const Component: React.FC<Props> = ({
               onClose={() => setSpecialOpen(false)}
             />
           )}
-          {isActive && formActions.creatorPanel}
+          {isActive && formActions.panel}
           <ImagePicker
             ref={imagePickerRef}
             cardDisabled={linkCardDisabled}
@@ -777,6 +788,7 @@ const Component: React.FC<Props> = ({
           />
           {/* スマホの新規投稿では、画面の下に固定する */}
           <div className={styles.footer} data-composer-footer>
+            {isActive && formActions.notice}
             {mediaNotice && (
               <p role="status" className={styles["submit-reason"]}>
                 {t(mediaNotice)}

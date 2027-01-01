@@ -63,7 +63,7 @@ describe("収集する情報の記述", () => {
 
         expect(items).toContain("Blueskyアカウントに関する認証情報")
         expect(items).toContain(
-            "予約投稿機能有効化時は、添付画像を含む投稿内容およびBlueskyアカウントに関する認証情報",
+            "予約投稿の利用時は、添付画像を含む投稿内容。旧方式の予約が残っている場合は、その実行に必要な Bluesky アカウントに関する認証情報",
         )
         expect(items).toContain(
             "ホスティングプロバイダが収集するIPアドレスやブラウザ情報",
@@ -82,7 +82,7 @@ describe("収集する情報の記述", () => {
 
         expect(items).toContain("Credentials for your Bluesky account")
         expect(items).toContain(
-            "When scheduled posts are enabled: the post content, including attached images, and credentials for your Bluesky account",
+            "When you schedule posts: the post content, including attached images. While posts scheduled with the old method remain, credentials for your Bluesky account needed to publish them",
         )
         expect(items).toContain(
             "Your IP address and browser information collected by the hosting provider",
@@ -100,6 +100,9 @@ describe("収集する情報の記述", () => {
         const text = policyText("ja")
 
         expect(policyItems("ja", "external")).toContain(
+            "予約投稿の利用時の、予約投稿サービス Chronosky（https://chronosky.app/）への、アカウントの識別子・投稿内容・添付画像の送信",
+        )
+        expect(policyItems("ja", "external")).toContain(
             "本サービスの配信とデータの保管を委託するホスティングプロバイダでの取り扱い",
         )
         expect(text).not.toContain("Cloudflare")
@@ -110,6 +113,9 @@ describe("収集する情報の記述", () => {
     it("英語: 共有・セキュリティの用語を揃える", () => {
         const text = policyText("en")
 
+        expect(policyItems("en", "external")).toContain(
+            "Sending your account identifier, post content, and attached images to Chronosky (https://chronosky.app/), a scheduled posting service, when you schedule posts",
+        )
         expect(policyItems("en", "external")).toContain(
             "Handling by the hosting provider, which we use to deliver the Service and store its data",
         )
@@ -231,13 +237,13 @@ describe("保持期間と権利の記述", () => {
         const text = policyText("ja")
 
         expect(retention).toContain(
-            "予約投稿機能有効化時は、認証情報が無効になった、または機能が30日使われていない場合に削除されます。",
+            "旧方式の予約のための認証情報は、旧方式の予約がなくなった後に、順次削除します。",
         )
         expect(retention).toContain(
             "通信の情報は、ホスティングプロバイダが定める期間に限り保持されます。",
         )
         expect(text).toContain(
-            "予約投稿の変更・取消・削除は投稿フォームの「下書き・予約」から行えます。予約機能を無効化した場合、予約内容およびBlueskyアカウントに関する認証情報は削除されます。",
+            "予約投稿の変更・取消は投稿フォームの「下書き・予約」から行えます。予約投稿を無効化しても、Chronosky に登録した予約は残ります。Chronosky が保持する情報については、Chronosky へお問い合わせください。",
         )
         expect(text).not.toContain("180日")
         expect(text).not.toContain("再度の許可をご案内")
@@ -249,13 +255,13 @@ describe("保持期間と権利の記述", () => {
         const text = policyText("en")
 
         expect(retention).toContain(
-            "When scheduled posts are enabled, credentials are deleted if they become invalid or the feature goes unused for 30 days.",
+            "Credentials for the old scheduling method are deleted in turn after your posts scheduled with it are gone.",
         )
         expect(retention).toContain(
             "Traffic information is kept only for the period set by the hosting provider.",
         )
         expect(text).toContain(
-            "You can change, cancel, or delete scheduled posts from “Drafts & scheduled” in the post form. If you turn off scheduled posts, the scheduled post contents and credentials for your Bluesky account are deleted.",
+            "You can change or cancel scheduled posts from “Drafts & scheduled” in the post form. Turning off scheduled posts does not remove posts registered on Chronosky. For information held by Chronosky, please contact Chronosky.",
         )
         expect(text).not.toContain("180 days")
         expect(text).not.toContain("grant it again")

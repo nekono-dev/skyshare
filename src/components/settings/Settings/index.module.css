@@ -4,3 +4,9 @@
   gap: var(--space-4);
   margin: var(--space-2) 0;
 }
+
+.subtitle {
+  margin: var(--space-4) 0 0;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}

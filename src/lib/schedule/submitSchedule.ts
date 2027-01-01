@@ -3,8 +3,6 @@ import {
     createSchedule,
     deleteSchedule,
     getSchedule,
-    getScheduleImage,
-    listSchedules,
     updateSchedule,
 } from "@/client/openapi/client"
 import type {
@@ -81,21 +79,6 @@ export const cancelSchedule = async (id: string): Promise<Result> => {
 }
 
 /**
- * 予約の内容に含まれる画像の番号をすべて集める（重複なし、昇順）。
- *
- * Example: `{ posts: [{ images: [0, 1] }, { ogImage: 2 }], visual: 3 }` → `[0, 1, 2, 3]`
- */
-export const imageIndexesOf = (detail: ScheduleDetail): number[] => {
-    const indexes = new Set<number>()
-    for (const post of detail.posts) {
-        for (const n of post.images ?? []) indexes.add(n)
-        if (post.ogImage !== undefined) indexes.add(post.ogImage)
-    }
-    if (detail.visual !== undefined) indexes.add(detail.visual)
-    return [...indexes].sort((a, b) => a - b)
-}
-
-/**
  * 編集のために、予約の内容と画像を取得する。
  *
  * Output:
@@ -120,42 +103,26 @@ export const fetchScheduleForEdit = async (
         }
         const detail = res.data
         const images: Blob[] = []
-        const fetched = await Promise.all(
-            imageIndexesOf(detail).map(async index => ({
-                index,
-                res: await getScheduleImage(id, index),
-            })),
-        )
-        for (const { index, res: imageRes } of fetched) {
-            if (imageRes.status !== 200 || !(imageRes.data instanceof Blob)) {
+        for (const image of await Promise.all(
+            detail.imageUrls.map(async url => {
+                const imageRes = await fetch(url)
+                return imageRes.ok ? imageRes.blob() : imageRes.status
+            }),
+        )) {
+            if (typeof image === "number") {
                 return {
                     ok: false,
-                    messageKey: scheduleErrorKey(
-                        imageRes.status,
-                        errorCodeOf(imageRes.data),
-                    ),
+                    messageKey:
+                        image === 404
+                            ? "schedule.error.imageMissing"
+                            : scheduleErrorKey(image),
                 }
             }
-            images[index] = imageRes.data
+            images.push(image)
         }
         return { ok: true, runAt: new Date(detail.runAt), detail, images }
     } catch {
         console.error("fetchScheduleForEdit: request failed")
         return { ok: false, messageKey: "error.network" }
-    }
-}
-
-/**
- * 自分の待機中の予約の件数を取得する（予約の枠の表示に使う）。
- *
- * Output: 件数。取得に失敗したら null
- * Example: `await fetchPendingCount()` → `3`
- */
-export const fetchPendingCount = async (): Promise<number | null> => {
-    try {
-        const res = await listSchedules({ status: "pending", limit: 50 })
-        return res.status === 200 ? res.data.items.length : null
-    } catch {
-        return null
     }
 }
