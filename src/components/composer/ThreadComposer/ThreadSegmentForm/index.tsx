@@ -188,6 +188,8 @@ const buildTextCounters = (
   })
   return specs
 }
+/** 入力をやめてから、隠した部品を戻すまでの時間（ミリ秒） */
+const TYPING_END_MS = 250
 const pageMaxRows = 7
 const pageMinRows = 3
 
@@ -277,6 +279,20 @@ const Component: React.FC<Props> = ({
   ]
     .filter(Boolean)
     .join("・")
+  // 本文を入力している間か。スマホの新規投稿の画面では、キーボードで狭くなる分、入力に使わない部品を隠す
+  const [typing, setTyping] = useState(false)
+  const typingEndRef = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const startTyping = () => {
+    clearTimeout(typingEndRef.current)
+    setTyping(true)
+  }
+  const endTyping = () => {
+    clearTimeout(typingEndRef.current)
+    // すぐに戻すと、押そうとしたボタンの位置がずれて押し損ねるため、押し終わるのを待つ
+    typingEndRef.current = setTimeout(() => setTyping(false), TYPING_END_MS)
+  }
+  useEffect(() => () => clearTimeout(typingEndRef.current), [])
+  const whileTyping = typing ? styles["hidden-while-typing"] : ""
   const [isDraggingMedia, setIsDraggingMedia] = useState(false)
   const imagePickerRef = useRef<ImagePickerHandle>(null)
   // 画像か動画を添付しているか（作り直すサムネがある条件）
@@ -533,7 +549,11 @@ const Component: React.FC<Props> = ({
                 }
                 value={segment.text}
                 onChange={text => update({ text })}
-                onBlur={suggest.handleBlur}
+                onFocus={startTyping}
+                onBlur={() => {
+                  suggest.handleBlur()
+                  endTyping()
+                }}
                 onKeyDown={e => {
                   suggest.handleKeyDown(e)
                   handleTextareaKeyDown(e)
@@ -630,7 +650,10 @@ const Component: React.FC<Props> = ({
             <CharacterCounters value={segment.text} counters={textCounters} />
           </div>
           {isActive && formActions.quitPanel}
-          <div className={styles["settings-row"]}>
+          <div
+            className={`${styles["settings-row"]} ${whileTyping}`}
+            data-testid="composer-settings-row"
+          >
             <button
               type="button"
               className={`${ui["base-button"]} ${ui["text-button"]} ${ui["compact-button"]} ${ui["ghost-button"]} ${ui["ghost-accent"]} ${ui["disclosure-button"]} ${ui["flush-start"]} ${styles["settings-button"]}`}
@@ -683,7 +706,9 @@ const Component: React.FC<Props> = ({
             </div>
           </SettingsDialog>
 
-          {isActive && formActions.shareTarget}
+          {isActive && (
+            <div className={whileTyping}>{formActions.shareTarget}</div>
+          )}
           <div
             className={`${styles.tools} ${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-between"]} ${ui["toolbar-wrap"]}`}
           >

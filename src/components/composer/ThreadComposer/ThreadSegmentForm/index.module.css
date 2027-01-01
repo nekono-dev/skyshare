@@ -142,6 +142,14 @@
   min-height: 44px;
 }
 
+/* スマホの新規投稿の画面で、本文を入力している間だけ隠し、文章の見える行を増やす。
+   一覧の上に固定したフォームでは、隠すと下の一覧がずれるため、いつも出す */
+@media (max-width: 639px) {
+  :global([data-overlay-content]) .hidden-while-typing {
+    display: none;
+  }
+}
+
 /* 本文の右上に置く（編集していない投稿の「削除」と同じ位置） */
 .remove-active {
   flex: none;
