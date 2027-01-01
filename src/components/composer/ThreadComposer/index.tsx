@@ -517,8 +517,9 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
         />
       ) : null,
       drafts: draftsButton,
-      shareTarget: (
+      shareTarget: (aside: React.ReactNode) => (
         <ShareTargetSelect
+          aside={aside}
           value={shareToggles.shareTarget}
           onChange={shareToggles.onShareTargetChange}
           disabled={isSubmitting || scheduledRunAt !== null}

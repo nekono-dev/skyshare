@@ -73,7 +73,12 @@ test("キーボードが出ている間だけ設定と共有先を隠す。画�
     await expect(
         dialog.getByRole("button", { name: "写真・動画を追加" }),
     ).toBeVisible()
-    await expect(dialog.getByText("Bluesky")).toBeVisible()
+    await expect(
+        dialog.getByText("Bluesky").filter({ visible: true }),
+    ).toBeVisible()
+    await expect(
+        dialog.getByRole("button", { name: "キャンセル" }),
+    ).toBeVisible()
     await page.keyboard.insertText("長い文章です。\n".repeat(20))
     expect((await editor.boundingBox())!.height).toBeGreaterThan(130)
     expect(await bottomOf()).toBeLessThanOrEqual(KEYBOARD_HEIGHT)

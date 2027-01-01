@@ -56,6 +56,53 @@ for (const [name, width, top] of [
     })
 }
 
+test("スマホでは本文を 4 行分空け、書きかけの間は「下書き」を「キャンセル」に替える", async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await page.goto("/?guest=1")
+    await page.waitForLoadState("networkidle")
+    const form = page.locator("form").first()
+    const editor = form.locator("[data-post-body-editor]")
+    const lines = await editor.evaluate(
+        el => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight),
+    )
+    expect(lines).toBeCloseTo(4, 1)
+    const drafts = form.getByRole("button", { name: "下書き", exact: true })
+    const cancel = form.getByRole("button", { name: "キャンセル" })
+    await expect(drafts).toBeVisible()
+    await expect(cancel).toHaveCount(0)
+    const before = (await form.boundingBox())!.height
+    await editor.click()
+    await page.keyboard.type("a")
+    await expect(cancel).toBeVisible()
+    await expect(drafts).toHaveCount(0)
+    const text = await cancel.evaluate(el => {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        return range.getBoundingClientRect().right
+    })
+    const submit = (await form.getByTestId("composer-submit").boundingBox())!
+    expect(text).toBeLessThanOrEqual(submit.x + submit.width + 1)
+    expect((await form.boundingBox())!.height).toBeCloseTo(before, 0)
+})
+
+test("狭い幅でも、付けたラベルの名前が見える", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 })
+    await page.goto("/?guest=1")
+    await page.waitForLoadState("networkidle")
+    const settings = page.getByRole("button", { name: /^誰でも反応可能/ })
+    await settings.click()
+    await page.getByRole("combobox", { name: "コンテンツラベル" }).click()
+    await page.getByRole("option", { name: "ネタバレ" }).click()
+    await page.getByRole("button", { name: "閉じる" }).last().click()
+    const shown = settings.getByText("ネタバレ").filter({ visible: true })
+    await expect(shown).toBeVisible()
+    expect(
+        await shown.evaluate(el => el.scrollWidth - el.clientWidth),
+    ).toBeLessThanOrEqual(0)
+})
+
 test("共有先は、どの幅でも右端が切れない", async ({ page }) => {
     await page.goto("/settings/?guest=1")
     await page.waitForLoadState("networkidle")

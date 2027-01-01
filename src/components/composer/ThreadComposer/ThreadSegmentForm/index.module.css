@@ -141,29 +141,32 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  min-height: var(--row-height);
-}
-
-/* ボタンの高さで行が広がらないようにする。文字数だけは、入りきらなければ 2 段にして行を広げる */
-.settings-row,
-.counter-row > :first-child {
   height: var(--row-height);
-}
-
-.counter-row > :first-child {
-  display: flex;
-  align-items: center;
 }
 
 .counter-row,
 .counter-row > *,
 .settings-row,
-.settings-language {
+.settings-row > *,
+.share-aside,
+.share-aside > * {
   overflow: visible;
 }
 
 .cancel-space {
   visibility: hidden;
+}
+
+/* 道具の行に文字数まで収まるかで、置き場所を変える。収まるかは watchFit が測り、.editor-area に印を付ける */
+.editor-area[data-fit="wide"] .narrow-only,
+.editor-area:not([data-fit="wide"]) .wide-only,
+.editor-area:not([data-fit="wide"]) .counter-row {
+  display: none;
+}
+
+/* 設定の行の右端に置く「キャンセル」。文字の端を本文にそろえる */
+.cancel > button {
+  margin-inline: 0 calc(-1 * var(--ghost-padding, var(--btn-padding-x)));
 }
 
 /* 投稿の言語。「誰でも反応可能」の隣に並べ、「下書き・予約」は右端に残す */
@@ -186,9 +189,42 @@
 @media (max-width: 639px) {
   /* 言語を検索する間は、その入力欄まで消さない */
   :global([data-keyboard-open])
-    .hidden-with-keyboard:not(:has([role="combobox"][aria-expanded="true"])) {
+    .hidden-with-keyboard:not(:has([role="combobox"][aria-expanded="true"])),
+  :global([data-keyboard-open]) .share-target p,
+  :global([data-keyboard-open]) .share-target [role="radiogroup"] {
     display: none;
   }
+
+  :global([data-keyboard-open]) .share-aside {
+    flex: 1;
+  }
+
+  :global([data-keyboard-open]) .with-keyboard {
+    display: block;
+  }
+}
+
+/* 設定の行が隠れている間だけ、「キャンセル」を文字数の左に出す */
+.with-keyboard {
+  display: none;
+}
+
+.with-keyboard > button {
+  --font-size-sm: 0.875rem;
+}
+
+/* 共有先の説明の右に置く、文字数。スマホの幅でも説明と 1 行に並ぶよう、字を小さくする */
+.share-aside {
+  --font-size-sm: 0.75rem;
+  --space-3: 0.375rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-left: auto;
+}
+
+.editor-area:not([data-fit="wide"]) .share-target p {
+  font-size: 0.75rem;
 }
 
 /* 本文の右上に置く（編集していない投稿の「削除」と同じ位置） */
@@ -209,65 +245,38 @@
   margin-left: calc(-1 * var(--icon-inset));
 }
 
-.tools-area {
-  container-type: inline-size;
-  overflow: visible;
-}
-
-/* 狭い場所では、文字数を道具の上の行に出す */
-.counter-row {
-  flex: 1 0 100%;
-  box-sizing: border-box;
-  padding-left: var(--icon-inset);
-}
-
-/* 3 つ並ぶときは、スマホの幅でも 1 行に収まるよう字を小さくする */
-@container (max-width: 519px) {
-  .counter-row > :last-child:has(> :nth-child(3)) {
-    --font-size-sm: var(--font-size-xs);
-    --space-3: 0.375rem;
-  }
-
-  /* ボタンの余白が、そのまま間隔になる */
-  .counter-row {
-    gap: 0;
-  }
-}
-
 /* 「キャンセル」のすぐ下に開く確認 */
 .quit-panel {
+  order: -1;
   flex: 1 0 100%;
   box-sizing: border-box;
   min-width: 0;
   padding-left: var(--icon-inset);
 }
 
-/* 1 行に収まる場所では、文字数を「投稿」の側へ並べる。実際に収まるかは watchFit が測る */
-@container (min-width: 520px) {
-  .tools:not([data-fit="narrow"]) {
-    display: grid;
-    grid-template-columns: auto minmax(max-content, 1fr) auto;
-  }
+/* 1 行に収まる場所では、文字数を「投稿」の側へ並べる */
+.editor-area[data-fit="wide"] .tools {
+  display: grid;
+  grid-template-columns: auto minmax(max-content, 1fr) auto;
+}
 
-  .tools:not([data-fit="narrow"]) > * {
-    grid-row: 1;
-  }
+.editor-area[data-fit="wide"] .tools > * {
+  grid-row: 1;
+}
 
-  .tools:not([data-fit="narrow"]) > .tool-icons {
-    grid-column: 1;
-    flex-wrap: nowrap;
-  }
+.editor-area[data-fit="wide"] .tool-icons {
+  grid-column: 1;
+  flex-wrap: nowrap;
+}
 
-  .tools:not([data-fit="narrow"]) > .counter-row {
-    grid-column: 2;
-    justify-content: flex-end;
-    padding-left: 0;
-  }
+.editor-area[data-fit="wide"] .counter-row {
+  grid-column: 2;
+  justify-content: flex-end;
+}
 
-  .tools:not([data-fit="narrow"]) > .quit-panel {
-    grid-row: 2;
-    grid-column: 1 / -1;
-  }
+.editor-area[data-fit="wide"] .quit-panel {
+  grid-row: 2;
+  grid-column: 1 / -1;
 }
 
 /* 絵のアイコンと同じ色と大きさで「Aa」を見せる */
@@ -305,7 +314,14 @@
   }
 }
 
-.settings-summary {
+/* 全部は入りきらない幅では、短い要約に切り替える */
+.settings-button[data-fit="narrow"] .settings-summary,
+.settings-button:not([data-fit="narrow"]) .settings-short {
+  display: none;
+}
+
+.settings-summary,
+.settings-short {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -352,6 +368,13 @@
   pointer-events: none;
 }
 
+/* スマホでは、最初から 4 行分を空けておく */
+@media (max-width: 639px) {
+  .text-input-wrapper > [data-post-body-editor] {
+    min-height: 4lh;
+  }
+}
+
 /* スマホの新規投稿では、本文の欄が文章に合わせて伸び、見えている高さに収まらない分は欄の中を送る。
    ほかの部品の高さ（--composer-rest）は index.tsx が測る。それでも足りないときは、画面全体を送る */
 @media (max-width: 639px) {
@@ -371,7 +394,12 @@
     flex: 1 0 auto;
     /* 行数から決めた高さ（style 属性）を使わず、文章を全部出す。はみ出す分は画面全体を送る */
     height: auto !important;
-    min-height: 2lh;
+    /* 最初から 4 行分を空けておく。画面に入りきらないときだけ、2 行まで縮める */
+    min-height: clamp(
+      2lh,
+      calc(var(--sheet-max-height, 100dvh) - var(--composer-rest, 20rem)),
+      4lh
+    );
   }
 
   /* キーボードが出ている間は、画面に収まる高さにして欄の中を送る。下の画像や道具が見えなくならない */
