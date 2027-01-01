@@ -129,7 +129,7 @@ export const post = {
     "post.special.blackletter": "Blackletter",
     "post.special.reset": "Reset",
     "post.special.note":
-        "Only English letters and numbers change (numbers stay as they are in italic, script, and blackletter). Hashtags, mentions, and URLs never change. Screen readers may not read these characters correctly.",
+        "Turns English letters and numbers into styled characters.",
     "post.segment.addToThread": "Add to thread",
     "post.segment.emptyText": "(No text)",
     "post.segment.removeAria": "Delete this segment",

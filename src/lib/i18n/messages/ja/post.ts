@@ -128,8 +128,7 @@ export const post = {
     "post.special.outline": "袋文字",
     "post.special.blackletter": "ひげ文字",
     "post.special.reset": "元に戻す",
-    "post.special.note":
-        "変わるのは英数字だけです（斜体・筆記体・ひげ文字では数字も変わりません）。#・@・URLは変わりません。読み上げソフトでは正しく読まれないことがあります。",
+    "post.special.note": "英数字を、太字や筆記体などの飾り文字に変えます。",
     "post.segment.addToThread": "スレッドに追加",
     "post.segment.emptyText": "（本文未入力）",
     "post.segment.removeAria": "このセグメントを削除",
