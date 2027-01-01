@@ -68,6 +68,8 @@ type Props = {
    * アプリパスワードのフォームのハンドル欄と、OAuth の開始の入力済みの指定（`loginHint`）に使う。
    */
   initialHandle?: string
+  /** 表示したらすぐに OAuth のログインを始めるか。始められなければ、このフォームから選び直せる */
+  autoStart?: boolean
   /** お試し表示の場所。渡すと、ログインのボタンのすぐ下に入口を出す */
   guestHref?: string
 }
@@ -77,6 +79,7 @@ type Props = {
  *
  * Input:
  * - `initialHandle`: ハンドルの初期値（省略時は空欄・入力済みの指定なし）
+ * - `autoStart`: 表示と同時に OAuth のログインを始めるか
  *
  * Output:
  * - OAuth のボタン、それと入れ替わるアプリパスワードのフォーム、状態メッセージ表示を含む JSX
@@ -85,7 +88,11 @@ type Props = {
  * 例:
  * - 出力: 「Bluesky でログイン」のボタン。「従来形式でログイン」を押すと、同じ場所がハンドル・パスワードの入力とログインボタンに替わる
  */
-export const Component = ({ initialHandle, guestHref }: Props = {}) => {
+export const Component = ({
+  initialHandle,
+  autoStart = false,
+  guestHref,
+}: Props = {}) => {
   const { t, raw } = useT()
   const [handle, setHandle] = useState(initialHandle ?? "")
   const [password, setPassword] = useState("")
@@ -192,6 +199,25 @@ export const Component = ({ initialHandle, guestHref }: Props = {}) => {
     }
     setOauthStarting(false)
   }
+
+  const autoStartedRef = useRef(false)
+  useEffect(() => {
+    if (!autoStart || autoStartedRef.current) return
+    autoStartedRef.current = true
+    void startOAuth()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart])
+
+  useEffect(() => {
+    // 認可の画面からブラウザの「戻る」で戻ると、移動中の表示のまま復元されるため、押せるように戻す
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return
+      setOauthStarting(false)
+      setMessageKey("")
+    }
+    window.addEventListener("pageshow", handlePageShow)
+    return () => window.removeEventListener("pageshow", handlePageShow)
+  }, [])
 
   /**
    * フォーム送信時にセッション作成 API を呼び出す。
