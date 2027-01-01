@@ -63,6 +63,20 @@ const scrollCaretIntoView = (root: HTMLElement): void => {
   if (caret.top < 0) root.scrollTop += caret.top
   else if (caretBottom > root.clientHeight)
     root.scrollTop += caretBottom - root.clientHeight
+
+  // 新規投稿の画面では欄ではなく画面全体を送るため、固定した見出しと道具の間に入るまで送る
+  const sheet = root.closest<HTMLElement>("[data-overlay-content]")
+  const footer = sheet?.querySelector(
+    "[data-testid=segment-editor]:not([hidden]) [data-composer-footer]",
+  )
+  const header = sheet?.querySelector("[data-composer-header]")
+  if (!sheet || !footer || !header) return
+  const moved = measureIndexPixelPosition(root, selection.end) ?? caret
+  const top = root.getBoundingClientRect().top + moved.top
+  const hiddenAbove = header.getBoundingClientRect().bottom - top
+  const hiddenBelow = top + moved.height - footer.getBoundingClientRect().top
+  if (hiddenAbove > 0) sheet.scrollTop -= hiddenAbove
+  else if (hiddenBelow > 0) sheet.scrollTop += hiddenBelow
 }
 
 /**

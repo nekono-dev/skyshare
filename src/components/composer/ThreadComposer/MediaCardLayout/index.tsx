@@ -14,7 +14,7 @@ type Props = {
   /** 下の行の左に置く操作（追加・選び直し） */
   action?: ReactNode
   /** 下の行の右に置く短い説明 */
-  note: ReactNode
+  note?: ReactNode
 }
 
 const MediaCardLayout = ({ children, panel, action, note }: Props) => (
@@ -23,10 +23,12 @@ const MediaCardLayout = ({ children, panel, action, note }: Props) => (
       <div className={styles.main}>{children}</div>
       <div className={styles.side}>
         {panel}
-        <div className={styles.row}>
-          <span>{action}</span>
-          <span className={styles.note}>{note}</span>
-        </div>
+        {action || note ? (
+          <div className={styles.row}>
+            <span>{action}</span>
+            <span className={styles.note}>{note}</span>
+          </div>
+        ) : null}
       </div>
     </div>
   </div>

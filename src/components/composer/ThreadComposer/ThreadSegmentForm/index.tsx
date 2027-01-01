@@ -106,7 +106,7 @@ type Props = {
     cancel: React.ReactNode
     /** 文字数のすぐ下: やめる前の確認（開いているときだけ） */
     quitPanel: React.ReactNode
-    /** 投稿の設定の右: 下書きを開く */
+    /** 投稿の設定の右: 下書きを開く（新規投稿の画面では、見出しの行に出すためここには置かない） */
     drafts: React.ReactNode
     /** いちばん下: 投稿後に開く共有先。「投稿」が画面の隅に来ないよう、その下に置く */
     shareTarget: React.ReactNode
@@ -279,6 +279,14 @@ const Component: React.FC<Props> = ({
   ]
     .filter(Boolean)
     .join("・")
+  // 本文を入力しているか（画像の説明文の入力と区別する）。ボタンへフォーカスが移っただけでは変えず、
+  // キーボードが閉じきるまで見え方を保つ。実際に見え方を変えるのは、キーボードが出ている間だけ（CSS）
+  const [typingBody, setTypingBody] = useState(false)
+  const handleAreaFocus = ({ target }: React.FocusEvent<HTMLElement>) => {
+    if (target === editorRef.current) setTypingBody(true)
+    else if (target.matches('textarea, input:not([type="file"])'))
+      setTypingBody(false)
+  }
   const [isDraggingMedia, setIsDraggingMedia] = useState(false)
   const imagePickerRef = useRef<ImagePickerHandle>(null)
   // 画像か動画を添付しているか（作り直すサムネがある条件）
@@ -353,6 +361,21 @@ const Component: React.FC<Props> = ({
         wrapper.clientHeight
       const rest = sheet.scrollHeight - wrapper.offsetHeight + edges
       editor.style.setProperty("--composer-rest", `${rest}px`)
+      // 開いた欄を、固定した部品に隠れない位置まで送るために使う
+      const heightOf = (target: Element | null | undefined) =>
+        `${(target as HTMLElement | null)?.offsetHeight ?? 0}px`
+      sheet.style.setProperty(
+        "--fixed-header-height",
+        heightOf(sheet.querySelector("[data-composer-header]")),
+      )
+      sheet.style.setProperty(
+        "--fixed-footer-height",
+        heightOf(
+          editor
+            .closest("[data-testid=segment-editor]")
+            ?.querySelector("[data-composer-footer]"),
+        ),
+      )
     }
     measure()
     const observer = new ResizeObserver(measure)
@@ -518,6 +541,8 @@ const Component: React.FC<Props> = ({
           hidden={!isActive}
           data-testid="segment-editor"
           className={`${styles["editor-area"]} ${isDraggingMedia ? styles["drag-over"] : ""}`}
+          data-typing-body={typingBody || undefined}
+          onFocus={handleAreaFocus}
           onPaste={handlePaste}
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
@@ -578,7 +603,15 @@ const Component: React.FC<Props> = ({
             )}
           </div>
 
-          <div>
+          <div className={styles.media}>
+            {/* 切って見せている間に押すと、キーボードを閉じて全体を出す */}
+            <button
+              type="button"
+              className={styles["media-cover"]}
+              aria-label={t("image.card.showAll")}
+              tabIndex={-1}
+              onClick={() => editorRef.current?.blur()}
+            />
             <OgpPreview
               ogpFetch={ogpFetch}
               disabled={disabled}
@@ -635,11 +668,6 @@ const Component: React.FC<Props> = ({
               </span>
             </div>
           )}
-          <div className={styles["counter-row"]}>
-            <div>{isActive && formActions.cancel}</div>
-            <CharacterCounters value={segment.text} counters={textCounters} />
-          </div>
-          {isActive && formActions.quitPanel}
           <div
             className={`${styles["settings-row"]} ${styles["hidden-with-keyboard"]}`}
             data-testid="composer-settings-row"
@@ -657,7 +685,7 @@ const Component: React.FC<Props> = ({
                 {settingsSummary}
               </span>
             </button>
-            {isActive && formActions.drafts}
+            {isActive && variant === "page" && formActions.drafts}
           </div>
           <SettingsDialog
             open={settingsOpen}
@@ -696,58 +724,6 @@ const Component: React.FC<Props> = ({
             </div>
           </SettingsDialog>
 
-          <div
-            className={`${styles.tools} ${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-between"]} ${ui["toolbar-wrap"]}`}
-          >
-            <div
-              className={`${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-left"]} ${ui["toolbar-wrap"]} ${ui["toolbar-auto-width"]}`}
-            >
-              <MediaButton
-                ref={mediaInputRef}
-                onSelect={addMedia}
-                videoBlocked={videoBlocked}
-                blocked={
-                  segment.videoEntry ? "video.picker.exclusiveWithVideo" : null
-                }
-                disabled={disabled}
-              />
-              {creatorMode && (
-                <button
-                  type="button"
-                  className={`${ui["base-button"]} ${ui["ghost-button"]} ${ui["nontext-button"]} ${ui["md-button"]} ${styles["special-button"]}`}
-                  aria-label={t("post.special.title")}
-                  title={t("post.special.title")}
-                  aria-expanded={specialOpen}
-                  disabled={disabled}
-                  onMouseDown={e => e.preventDefault()}
-                  onClick={() => setSpecialOpen(open => !open)}
-                >
-                  Aa
-                </button>
-              )}
-              {runAtPicker}
-              <button
-                type="button"
-                className={`${ui["base-button"]} ${ui["ghost-button"]} ${ui["nontext-button"]} ${ui["md-button"]}`}
-                aria-label={t("post.segment.addToThread")}
-                title={t("post.segment.addToThread")}
-                disabled={disabled || !canAddSegment}
-                onClick={onAddSegment}
-              >
-                <img
-                  src={plusIcon.src}
-                  width={18}
-                  height={18}
-                  style={{
-                    width: "var(--size-icon-button)",
-                    height: "var(--size-icon-button)",
-                  }}
-                  alt=""
-                />
-              </button>
-            </div>
-            {isActive && formActions.submit}
-          </div>
           {isActive && creatorMode && specialOpen && (
             <SpecialTextPanel
               text={segment.text}
@@ -762,7 +738,6 @@ const Component: React.FC<Props> = ({
             ref={imagePickerRef}
             cardDisabled={linkCardDisabled}
             plainNote={plainNote}
-            onRequestAdd={() => mediaInputRef.current?.click()}
             value={segment.imageEntry}
             onChange={entry => {
               if (entry && segment.ogpResult) {
@@ -800,27 +775,90 @@ const Component: React.FC<Props> = ({
               setMaskPending(prev => ({ ...prev, video }))
             }
           />
-          {mediaNotice && (
-            <p role="status" className={styles["submit-reason"]}>
-              {t(mediaNotice)}
-            </p>
-          )}
-          {submitBlockedReason && !isMaskReason && (
-            <p
-              role="status"
-              data-testid="video-submit-reason"
-              className={styles["submit-reason"]}
-            >
-              {t(submitBlockedReason)}
-            </p>
-          )}
-          {isActive && (
-            <div
-              className={`${styles["share-target"]} ${styles["hidden-with-keyboard"]}`}
-            >
-              {formActions.shareTarget}
+          {/* スマホの新規投稿では、画面の下に固定する */}
+          <div className={styles.footer} data-composer-footer>
+            {mediaNotice && (
+              <p role="status" className={styles["submit-reason"]}>
+                {t(mediaNotice)}
+              </p>
+            )}
+            {submitBlockedReason && !isMaskReason && (
+              <p
+                role="status"
+                data-testid="video-submit-reason"
+                className={styles["submit-reason"]}
+              >
+                {t(submitBlockedReason)}
+              </p>
+            )}
+            <div className={styles["counter-row"]}>
+              <div>{isActive && formActions.cancel}</div>
+              <CharacterCounters value={segment.text} counters={textCounters} />
             </div>
-          )}
+            {isActive && formActions.quitPanel}
+            <div
+              className={`${styles.tools} ${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-between"]} ${ui["toolbar-wrap"]}`}
+            >
+              <div
+                className={`${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-left"]} ${ui["toolbar-wrap"]} ${ui["toolbar-auto-width"]}`}
+              >
+                <MediaButton
+                  ref={mediaInputRef}
+                  count={segment.imageEntry?.originalBlobs.length ?? 0}
+                  onSelect={addMedia}
+                  videoBlocked={videoBlocked}
+                  blocked={
+                    segment.videoEntry
+                      ? "video.picker.exclusiveWithVideo"
+                      : null
+                  }
+                  disabled={disabled}
+                />
+                {creatorMode && (
+                  <button
+                    type="button"
+                    className={`${ui["base-button"]} ${ui["ghost-button"]} ${ui["nontext-button"]} ${ui["md-button"]} ${styles["special-button"]}`}
+                    aria-label={t("post.special.title")}
+                    title={t("post.special.title")}
+                    aria-expanded={specialOpen}
+                    disabled={disabled}
+                    onMouseDown={e => e.preventDefault()}
+                    onClick={() => setSpecialOpen(open => !open)}
+                  >
+                    Aa
+                  </button>
+                )}
+                {runAtPicker}
+                <button
+                  type="button"
+                  className={`${ui["base-button"]} ${ui["ghost-button"]} ${ui["nontext-button"]} ${ui["md-button"]}`}
+                  aria-label={t("post.segment.addToThread")}
+                  title={t("post.segment.addToThread")}
+                  disabled={disabled || !canAddSegment}
+                  onClick={onAddSegment}
+                >
+                  <img
+                    src={plusIcon.src}
+                    width={18}
+                    height={18}
+                    style={{
+                      width: "var(--size-icon-button)",
+                      height: "var(--size-icon-button)",
+                    }}
+                    alt=""
+                  />
+                </button>
+              </div>
+              {isActive && formActions.submit}
+            </div>
+            {isActive && (
+              <div
+                className={`${styles["share-target"]} ${styles["hidden-with-keyboard"]}`}
+              >
+                {formActions.shareTarget}
+              </div>
+            )}
+          </div>
         </div>
 
         <div hidden={isActive} className={styles.row}>

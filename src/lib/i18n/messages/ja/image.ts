@@ -25,7 +25,7 @@ export const image = {
     "image.card.adjust": "調整",
     "image.card.adjustAria": "リンクカードを調整",
     "image.card.outside": "カードに入らない画像（Blueskyには投稿されます）",
-    "image.card.add": "画像を追加",
+    "image.card.showAll": "画像をすべて表示",
     "image.card.plainNote": "Blueskyにだけ投稿されます",
     "image.card.plainNoteWithCard":
         "Blueskyにだけ投稿されます。リンクカードは{index}件目の投稿から作ります",

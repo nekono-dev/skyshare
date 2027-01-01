@@ -83,6 +83,8 @@
   /* 画面の半分ほどで開き、中身が増えると上へ広がる */
   .tall-sheet .content {
     display: flex;
+    /* 下端の余白は、画面の下に固定する中身の側で取る */
+    padding-bottom: 0;
     flex-direction: column;
     box-sizing: border-box;
     min-height: min(50dvh, var(--sheet-max-height));

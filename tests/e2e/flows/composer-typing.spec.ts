@@ -153,3 +153,108 @@ test("キーボードが出ていても、そのまま「投稿」を押せる",
         page.locator("article").filter({ hasText: "そのまま投稿" }),
     ).toBeVisible()
 })
+
+const attachImage = async (page: Page) => {
+    await page
+        .getByRole("dialog")
+        .getByTestId("media-input")
+        .setInputFiles("public/materials/sample-photo.png")
+    await expect(page.getByTestId("media-count")).toHaveText("1")
+}
+
+test("画像を付けても、入力中は本文を広く見せ、画像は上の方だけを残す", async ({
+    page,
+}) => {
+    const { dialog, editor, bottomOf } = await openSheet(page)
+    await attachImage(page)
+    await editor.tap()
+    await setVisibleHeight(page, KEYBOARD_HEIGHT)
+    await page.keyboard.insertText("長い文章です。\n".repeat(20))
+    expect((await editor.boundingBox())!.height).toBeGreaterThan(110)
+    expect(await bottomOf()).toBeLessThanOrEqual(KEYBOARD_HEIGHT)
+    expect(await isCaretVisible(page)).toBe(true)
+    const cover = dialog.getByRole("button", { name: "画像をすべて表示" })
+    const picture = (await dialog.getByTestId("image-card").boundingBox())!
+    const shown = (await cover.boundingBox())!
+    const ratio = (shown.y + shown.height - picture.y) / (picture.width / 1.905)
+    expect(ratio).toBeGreaterThan(0.25)
+    expect(ratio).toBeLessThan(0.5)
+
+    // 押すとキーボードを閉じ、画像の全体を出す
+    await cover.tap()
+    await expect(editor).not.toBeFocused()
+    await setVisibleHeight(page, 844)
+    await expect(cover).toBeHidden()
+
+    // 説明文を入力している間は、その欄が隠れないよう切らない
+    await dialog.getByRole("button", { name: /^画像1を編集/ }).click()
+    const panel = dialog.getByRole("group", { name: "画像1", exact: true })
+    // 開いた欄は、固定した道具の下に隠れない
+    const isPanelVisible = async () => {
+        const box = (await panel.boundingBox())!
+        const footer = (await dialog
+            .locator("[data-composer-footer]")
+            .filter({ visible: true })
+            .boundingBox())!
+        return box.y + box.height <= footer.y + 1
+    }
+    await expect.poll(isPanelVisible).toBe(true)
+    await panel.getByRole("button", { name: "説明文" }).click()
+    await expect.poll(isPanelVisible).toBe(true)
+    await panel.getByRole("textbox").tap()
+    await setVisibleHeight(page, KEYBOARD_HEIGHT)
+    await expect(cover).toBeHidden()
+})
+
+test("入力をやめた後は本文を全部出し、見出しと「投稿」と共有先を画面に固定する", async ({
+    page,
+}) => {
+    const { dialog, editor, submit, targets, settings } = await openSheet(page)
+    await attachImage(page)
+    await editor.tap()
+    await page.keyboard.insertText("長い文章です。\n".repeat(20))
+    await editor.evaluate((element: HTMLElement) => element.blur())
+    await page.waitForTimeout(1000)
+    expect(
+        await editor.evaluate(
+            element => element.scrollHeight - element.clientHeight,
+        ),
+    ).toBeLessThanOrEqual(1)
+    const sheet = page.locator("[data-overlay-content]")
+    for (const top of [0, 200, 9999]) {
+        await sheet.evaluate((element, y) => element.scrollTo(0, y), top)
+        await expect(
+            dialog.getByRole("heading", { name: "新規投稿" }),
+        ).toBeInViewport({ ratio: 1 })
+        await expect(
+            dialog.getByRole("button", { name: "下書き・予約" }),
+        ).toBeInViewport({ ratio: 1 })
+        await expect(submit).toBeInViewport({ ratio: 1 })
+        await expect(targets).toBeInViewport({ ratio: 1 })
+    }
+    await expect(settings).toBeInViewport({ ratio: 1 })
+    await expect(
+        dialog.getByRole("button", { name: /画像を追加$/ }),
+    ).toHaveCount(0)
+})
+
+test("クリエイターモードの切り替えも、固定した道具の上に見える位置で開く", async ({
+    page,
+}) => {
+    const { dialog, editor } = await openSheet(page)
+    await attachImage(page)
+    await editor.evaluate((element: HTMLElement) => element.blur())
+    await dialog.getByRole("button", { name: /^クリエイターモード（/ }).tap()
+    const footer = dialog
+        .locator("[data-composer-footer]")
+        .filter({ visible: true })
+    const close = dialog
+        .getByRole("group", { name: "クリエイターモード", exact: true })
+        .getByRole("button", { name: "閉じる" })
+    await expect
+        .poll(async () => {
+            const box = (await close.boundingBox())!
+            return box.y + box.height <= (await footer.boundingBox())!.y
+        })
+        .toBe(true)
+})

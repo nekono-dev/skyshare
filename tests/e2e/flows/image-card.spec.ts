@@ -62,7 +62,7 @@ test("押すと操作が開き、もう一度押すと閉じる。普段は閉�
 
     // 「リンクカード」と書かれた帯を押しても、1 枚目が選ばれる
     await page
-        .getByRole("button", { name: "リンクカード 2枚で作ります" })
+        .getByRole("button", { name: /^リンクカード 2\/10枚・2枚で作ります/ })
         .click()
     await panel(page, 1).getByRole("button", { name: "削除" }).click()
     await expect(page.getByTestId("image-thumb")).toHaveCount(1)

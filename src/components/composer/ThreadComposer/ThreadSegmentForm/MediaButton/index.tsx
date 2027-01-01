@@ -18,6 +18,8 @@ type Props = {
   onSelect: (files: File[]) => void
   /** 動画を付けられないとき、その理由 */
   videoBlocked: PlainMessageKey | null
+  /** 付けた画像の枚数。0 なら数を出さない */
+  count: number
   /** 何も付けられないとき、その理由 */
   blocked: PlainMessageKey | null
   disabled: boolean
@@ -27,6 +29,7 @@ const MediaButton = ({
   ref,
   onSelect,
   videoBlocked,
+  count,
   blocked,
   disabled,
 }: Props) => {
@@ -47,6 +50,11 @@ const MediaButton = ({
         aria-disabled={unavailable}
       >
         <img src={mediaIcon.src} className={styles.icon} alt="" />
+        {count > 0 ? (
+          <span className={styles.count} aria-hidden data-testid="media-count">
+            {count}
+          </span>
+        ) : null}
       </label>
       <input
         ref={ref}
