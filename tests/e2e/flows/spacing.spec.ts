@@ -67,6 +67,10 @@ test("共有先は、どの幅でも右端が切れない", async ({ page }) => 
                 message: `幅 ${width}px`,
             })
             .toBeLessThanOrEqual(0)
-        await expect(group.getByText("共有メニュー")).toBeVisible()
+        // スマホの幅では絵だけ、少し広ければ選んだものに名前を添える
+        const room = await group.evaluate(el => el.clientWidth)
+        await expect(group.getByText("共有メニュー")).toBeVisible({
+            visible: room >= 420,
+        })
     }
 })

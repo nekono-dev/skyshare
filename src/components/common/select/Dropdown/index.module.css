@@ -155,3 +155,18 @@
   border: 0;
   font-weight: 600;
 }
+
+/* 開いている間は検索の入力欄になるため、ほかの入力欄と同じ面と余白を付ける */
+.plain:has([aria-expanded="true"])::after {
+  right: var(--space-2);
+}
+
+.plain .trigger[aria-expanded="true"] {
+  background: var(--color-field-bg);
+  outline-offset: 0;
+}
+
+.plain .trigger[aria-expanded="true"],
+.plain:has([aria-expanded="true"]) .sizer-plain {
+  padding: 0 calc(var(--space-2) + 1.25rem) 0 var(--space-3);
+}

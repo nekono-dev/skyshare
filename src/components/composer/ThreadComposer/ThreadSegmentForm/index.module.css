@@ -284,6 +284,11 @@
   min-width: 0;
 }
 
+/* 狭い幅では、絵を縮めずに要約のほうを省く */
+.settings-button > img {
+  flex: none;
+}
+
 /* 隣の「下書き・予約」は切らさず、返信などの要約のほうを省く */
 .settings-language ~ * {
   flex: none;

@@ -23,16 +23,19 @@
   opacity: 0.5;
 }
 
-/* 狭い場所では、選んだものだけ名前を出す。それでも入らない長さなら名前の末尾を省く */
+/* スマホのような狭い場所では、絵だけを並べる（選んだものの名前は、上の文に出ている） */
 .container label {
   flex: 1 1 auto;
   min-width: 0;
 }
 
-.container input:checked + * .name {
-  display: inline;
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* 少し広ければ、選んだものだけ名前を出す。入らない長さなら名前の末尾を省く */
+@container (min-width: 420px) {
+  .container input:checked + * .name {
+    display: inline;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 
 /* 6 つの名前が 1 列に収まる場所。実際に収まるかは watchFit が測る */
