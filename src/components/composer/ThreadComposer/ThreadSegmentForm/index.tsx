@@ -107,7 +107,7 @@ type Props = {
     quitPanel: React.ReactNode
     /** 投稿の設定の右: 下書きを開く */
     drafts: React.ReactNode
-    /** 道具の行の上: 投稿後に開く共有先 */
+    /** いちばん下: 投稿後に開く共有先。「投稿」が画面の隅に来ないよう、その下に置く */
     shareTarget: React.ReactNode
     /** 道具の行の右端: クリエイターモードの切り替えと、投稿する */
     submit: React.ReactNode
@@ -706,9 +706,6 @@ const Component: React.FC<Props> = ({
             </div>
           </SettingsDialog>
 
-          {isActive && (
-            <div className={whileTyping}>{formActions.shareTarget}</div>
-          )}
           <div
             className={`${styles.tools} ${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-between"]} ${ui["toolbar-wrap"]}`}
           >
@@ -803,6 +800,11 @@ const Component: React.FC<Props> = ({
             >
               {t(submitBlockedReason)}
             </p>
+          )}
+          {isActive && (
+            <div className={`${styles["share-target"]} ${whileTyping}`}>
+              {formActions.shareTarget}
+            </div>
           )}
         </div>
 

@@ -53,6 +53,13 @@ test("入力中は設定と共有先を隠し、離れると戻す。画像・�
     await editor.evaluate((element: HTMLElement) => element.blur())
     await expect(settings).toBeVisible()
     await expect(targets).toBeVisible()
+    // 共有先は「投稿」の下に置き、「投稿」を画面の隅から離す
+    const submitBox = (await dialog
+        .getByTestId("composer-submit")
+        .boundingBox())!
+    expect((await targets.boundingBox())!.y).toBeGreaterThanOrEqual(
+        submitBox.y + submitBox.height,
+    )
     await editor.tap()
     await expect(settings).toBeHidden()
 })
