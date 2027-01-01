@@ -258,3 +258,35 @@ test("クリエイターモードの切り替えも、固定した道具の上�
         })
         .toBe(true)
 })
+
+test("画像を選ぶ画面が出ている間は、キーボードが閉じても画面を下げない", async ({
+    page,
+}) => {
+    const { dialog, settings, bottomOf } = await openSheet(page)
+    const button = dialog.locator("label").filter({ has: page.locator("img") })
+    const openPicker = async () => {
+        await dialog.locator("[data-post-body-editor]").tap()
+        await setVisibleHeight(page, KEYBOARD_HEIGHT)
+        await expect(settings).toBeHidden()
+        const before = await bottomOf()
+        const chooser = page.waitForEvent("filechooser")
+        await button.first().tap()
+        const opened = await chooser
+        await setVisibleHeight(page, 844)
+        // 閉じきったとみなすまでの時間が過ぎても動かない
+        await page.waitForTimeout(1200)
+        expect(await bottomOf()).toBe(before)
+        return opened
+    }
+
+    // 取り消したら、元の大きさに戻す
+    await openPicker()
+    await dialog.getByTestId("media-input").dispatchEvent("cancel")
+    await expect(settings).toBeVisible()
+
+    // 選び終えたら、画像を付けて元の大きさに戻す
+    const chooser = await openPicker()
+    await chooser.setFiles("public/materials/sample-photo.png")
+    await expect(page.getByTestId("media-count")).toHaveText("1")
+    await expect(settings).toBeVisible()
+})

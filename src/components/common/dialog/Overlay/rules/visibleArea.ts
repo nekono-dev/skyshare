@@ -62,6 +62,11 @@ export const attachVisibleArea = (element: HTMLElement): (() => void) => {
     let expectTimer: ReturnType<typeof setTimeout> | undefined
     /** キーボードが閉じる途中か。途中で合わせると 2 段に動くため、閉じきるまで今のまま待つ */
     let closing = false
+    /**
+     * ファイルを選ぶ画面を開いている間、保ち続ける高さ。開いていなければ null。
+     * iOS の選択肢は押した位置に出るため、キーボードが閉じても要素を下げず、ボタンと離れないようにする
+     */
+    let heldHeight: number | null = null
 
     const apply = (top: number, height: number, keyboardOpen: boolean) => {
         element.style.setProperty("--visible-top", `${top}px`)
@@ -72,6 +77,11 @@ export const attachVisibleArea = (element: HTMLElement): (() => void) => {
     const update = () => {
         // 指で拡大しているときは、拡大した一部分に縮めず、そのまま見せる
         if (viewport.scale > 1.01) return
+        if (heldHeight !== null) {
+            // キーボードが閉じて画面の押し上げが戻っても、見た目の位置を変えない
+            apply(viewport.offsetTop, heldHeight, true)
+            return
+        }
         const isNarrow = viewport.height < window.screen.height * KEYBOARD_RATIO
         const keyboardOpen = isNarrow && isEditable(document.activeElement)
         if (expecting && !keyboardOpen) return
@@ -100,6 +110,7 @@ export const attachVisibleArea = (element: HTMLElement): (() => void) => {
         // ボタンなどへ移ったときは、キーボードが閉じきるまで動かさない（押そうとした位置からずれるため）
         if (!isEditable(event.target)) return
         closing = false
+        heldHeight = null
         const height = readRememberedHeight()
         if (
             height !== null &&
@@ -130,12 +141,34 @@ export const attachVisibleArea = (element: HTMLElement): (() => void) => {
         }, EXPECT_MS)
         timers.add(timer)
     }
+    const release = () => {
+        if (heldHeight === null) return
+        heldHeight = null
+        closing = false
+        updateUntilSettled()
+    }
+    const handleClick = ({ target }: MouseEvent) => {
+        if (!(
+            target instanceof Element && target.matches('input[type="file"]')
+        )) {
+            // 取り消しを知らせないブラウザでも、次に何かを押せば元に戻す
+            release()
+            return
+        }
+        if (!element.hasAttribute("data-keyboard-open")) return
+        heldHeight = parseFloat(
+            element.style.getPropertyValue("--visible-height"),
+        )
+    }
 
     updateUntilSettled()
     viewport.addEventListener("resize", update)
     viewport.addEventListener("scroll", update)
     element.addEventListener("focusin", handleFocusIn)
     element.addEventListener("focusout", handleFocusOut)
+    element.addEventListener("click", handleClick)
+    element.addEventListener("change", release)
+    element.addEventListener("cancel", release)
     return () => {
         timers.forEach(clearTimeout)
         clearTimeout(expectTimer)
@@ -143,6 +176,9 @@ export const attachVisibleArea = (element: HTMLElement): (() => void) => {
         viewport.removeEventListener("scroll", update)
         element.removeEventListener("focusin", handleFocusIn)
         element.removeEventListener("focusout", handleFocusOut)
+        element.removeEventListener("click", handleClick)
+        element.removeEventListener("change", release)
+        element.removeEventListener("cancel", release)
         element.style.removeProperty("--visible-top")
         element.style.removeProperty("--visible-height")
         element.removeAttribute("data-keyboard-open")

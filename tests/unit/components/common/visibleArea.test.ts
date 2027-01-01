@@ -31,7 +31,9 @@ const fakeElement = () => {
             toggleAttribute: (name: string, on: boolean) =>
                 on ? attributes.add(name) : attributes.delete(name),
             removeAttribute: (name: string) => attributes.delete(name),
+            hasAttribute: (name: string) => attributes.has(name),
             style: {
+                getPropertyValue: (k: string) => values.get(k) ?? "",
                 setProperty: (k: string, v: string) => values.set(k, v),
                 removeProperty: (k: string) => values.delete(k),
             },
@@ -113,6 +115,35 @@ describe("attachVisibleArea", () => {
 
         // キーボードが出てこなければ、測った大きさに戻す
         vi.advanceTimersByTime(400)
+        expect(values.get("--visible-height")).toBe("844px")
+        expect(attributes.size).toBe(0)
+        detach()
+        vi.useRealTimers()
+    })
+
+    it("ファイルを選ぶ画面を開いている間は、見た目の位置を保ち、取り消したら合わせ直す", () => {
+        vi.useFakeTimers()
+        const viewport = Object.assign(new EventTarget(), {
+            offsetTop: 40,
+            height: 400,
+            scale: 1,
+        })
+        stubBrowser(viewport)
+        const { values, attributes, element } = fakeElement()
+        const detach = attachVisibleArea(element)
+        // この要素は matches が常に真なので、ファイルの入力欄が押されたのと同じになる
+        element.dispatchEvent(new Event("focusout"))
+        element.dispatchEvent(new Event("click"))
+        Object.assign(viewport, { offsetTop: 0, height: 844 })
+        viewport.dispatchEvent(new Event("resize"))
+        vi.advanceTimersByTime(2000)
+        expect(Object.fromEntries(values)).toEqual({
+            "--visible-top": "0px",
+            "--visible-height": "400px",
+        })
+        expect(attributes.has("data-keyboard-open")).toBe(true)
+
+        element.dispatchEvent(new Event("cancel"))
         expect(values.get("--visible-height")).toBe("844px")
         expect(attributes.size).toBe(0)
         detach()
