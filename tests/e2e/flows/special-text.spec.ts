@@ -1,0 +1,61 @@
+/**
+ * クリエイターモードで、選んだ文字と本文全体の書体を変え、元に戻せることを確かめる。
+ */
+import { expect, test, type Page } from "@playwright/test"
+
+const editor = (page: Page) => page.locator("[data-post-body-editor]").first()
+const opener = (page: Page) =>
+    page
+        .getByRole("button", { name: "特殊文字", exact: true })
+        .filter({ visible: true })
+const panel = (page: Page) => page.getByRole("group", { name: "特殊文字" })
+const style = (page: Page, name: string) =>
+    panel(page).getByRole("button", { name, exact: true })
+
+test("ふだんは出ず、モードをオンにすると選んだ文字の書体を変えられる", async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto("/?guest=1")
+    await page.waitForLoadState("networkidle")
+    await expect(opener(page)).toHaveCount(0)
+    await page.evaluate(() => localStorage.setItem("creatorMode", "true"))
+    await page.reload()
+    await page.waitForLoadState("networkidle")
+
+    await opener(page).click()
+    await expect(style(page, "太字")).toBeDisabled()
+    await editor(page).click()
+    await page.keyboard.type("New art 夏 #tag")
+    await expect(panel(page)).toContainText("本文全体を変えます")
+
+    // 先頭の New だけを選ぶ
+    await page.keyboard.press("Home")
+    for (let i = 0; i < 3; i++) await page.keyboard.press("Shift+ArrowRight")
+    await expect(panel(page)).toContainText("選んだ文字を変えます")
+    await expect(style(page, "太字")).toContainText("𝗡𝗲𝘄")
+    await style(page, "太字").click()
+    await expect(editor(page)).toHaveText("𝗡𝗲𝘄 art 夏 #tag")
+    // 選んだままなので、続けて別の書体を試せる
+    await style(page, "筆記体").click()
+    await expect(editor(page)).toHaveText("𝓝𝓮𝔀 art 夏 #tag")
+    await expect(editor(page)).toBeFocused()
+
+    // 選択をやめると本文全体に効く。ハッシュタグは変わらない
+    await page.keyboard.press("End")
+    await style(page, "等幅").click()
+    await expect(editor(page)).toHaveText("𝙽𝚎𝚠 𝚊𝚛𝚝 夏 #tag")
+    await panel(page).getByRole("button", { name: "元に戻す" }).click()
+    await expect(editor(page)).toHaveText("New art 夏 #tag")
+    await expect(
+        panel(page).getByRole("button", { name: "元に戻す" }),
+    ).toBeDisabled()
+
+    await style(page, "袋文字").click()
+    await panel(page).getByRole("button", { name: "閉じる" }).click()
+    await expect(panel(page)).toHaveCount(0)
+    await page.getByTestId("composer-submit").first().click()
+    await expect(
+        page.locator("article").filter({ hasText: "ℕ𝕖𝕨 𝕒𝕣𝕥 夏" }),
+    ).toBeVisible()
+})

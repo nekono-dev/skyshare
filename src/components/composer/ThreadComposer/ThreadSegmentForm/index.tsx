@@ -26,6 +26,7 @@ import VideoPicker, {
 import LanguageSelect, {
   postLanguageName,
 } from "@/components/composer/ThreadComposer/ThreadSegmentForm/LanguageSelect"
+import SpecialTextPanel from "@/components/composer/ThreadComposer/ThreadSegmentForm/SpecialTextPanel"
 import MediaButton from "@/components/composer/ThreadComposer/ThreadSegmentForm/MediaButton"
 import { pickMedia } from "@/components/composer/ThreadComposer/ThreadSegmentForm/MediaButton/pickMedia"
 import SettingsDialog from "@/components/common/dialog/SettingsDialog"
@@ -266,6 +267,7 @@ const Component: React.FC<Props> = ({
     t("post.composer.counterLabel.taittsuu"),
   )
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [specialOpen, setSpecialOpen] = useState(false)
   // 今の設定を、ボタンに「誰でも反応可能・日本語」のようにまとめて出す
   const labelNameKey = selfLabelNameKey(segment.selfLabel)
   const settingsSummary = [
@@ -699,6 +701,20 @@ const Component: React.FC<Props> = ({
                 }
                 disabled={disabled}
               />
+              {creatorMode && (
+                <button
+                  type="button"
+                  className={`${ui["base-button"]} ${ui["ghost-button"]} ${ui["nontext-button"]} ${ui["md-button"]} ${styles["special-button"]}`}
+                  aria-label={t("post.special.title")}
+                  title={t("post.special.title")}
+                  aria-expanded={specialOpen}
+                  disabled={disabled}
+                  onMouseDown={e => e.preventDefault()}
+                  onClick={() => setSpecialOpen(open => !open)}
+                >
+                  Aa
+                </button>
+              )}
               {runAtPicker}
               <button
                 type="button"
@@ -722,6 +738,15 @@ const Component: React.FC<Props> = ({
             </div>
             {isActive && formActions.submit}
           </div>
+          {isActive && creatorMode && specialOpen && (
+            <SpecialTextPanel
+              text={segment.text}
+              onChange={text => update({ text })}
+              editorRef={editorRef}
+              disabled={disabled}
+              onClose={() => setSpecialOpen(false)}
+            />
+          )}
           {isActive && formActions.creatorPanel}
           <ImagePicker
             ref={imagePickerRef}

@@ -212,14 +212,24 @@ export const getPlainTextSelection = (
  * Output:
  * - なし（副作用としてSelectionを更新する）
  */
-export const setPlainTextCaret = (root: HTMLElement, index: number): void => {
-    const { node, offset } = resolveIndexToNodeOffset(root, index)
+export const setPlainTextCaret = (root: HTMLElement, index: number): void =>
+    setPlainTextSelection(root, { start: index, end: index })
+
+/** root配下の平文の範囲（UTF-16単位）を選択する。`start` と `end` が同じならキャレットを置く。 */
+export const setPlainTextSelection = (
+    root: HTMLElement,
+    { start, end }: { start: number; end: number },
+): void => {
     const selection = window.getSelection()
     if (!selection) return
-
+    const from = resolveIndexToNodeOffset(root, start)
     const range = document.createRange()
-    range.setStart(node, offset)
-    range.collapse(true)
+    range.setStart(from.node, from.offset)
+    if (end === start) range.collapse(true)
+    else {
+        const to = resolveIndexToNodeOffset(root, end)
+        range.setEnd(to.node, to.offset)
+    }
     selection.removeAllRanges()
     selection.addRange(range)
 }

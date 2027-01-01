@@ -32,6 +32,10 @@ const picture = async (page: Page, color: string, w: number, h: number) => ({
 
 /** お試しで 3 枚の画像と続きを投稿し、その Entry のページを開く */
 const openEntry = async (page: Page) => {
+    await page.context().route(
+        url => url.hostname !== "localhost",
+        route => route.abort(),
+    )
     await page.goto("/?guest=1")
     await page.waitForLoadState("networkidle")
     await page
@@ -53,7 +57,10 @@ const openEntry = async (page: Page) => {
         .click()
     await editor.click()
     await page.keyboard.type("続きの投稿")
+    // 投稿すると X の画面も開く。後で開く Entry のページと取り違えないよう、先に受け取って閉じる
+    const sharePopup = page.waitForEvent("popup")
     await page.getByTestId("composer-submit").filter({ visible: true }).click()
+    await (await sharePopup).close()
     const card = page.locator("article").filter({ hasText: "三枚の画像" })
     const close = card.getByRole("button", { name: "共有を閉じる" })
     const link = card.getByRole("link", { name: "Entryを開く" })
@@ -125,21 +132,20 @@ test("拡大した画面は払うと前後へ移り、ピンチで拡大して�
     await expect(dialog).toContainText("1/3")
 
     const client = await entry.context().newCDPSession(entry)
-    const pinch = (scaleFactor: number) =>
-        client.send("Input.synthesizePinchGesture", {
-            x: 195,
-            y: 400,
-            scaleFactor,
-        })
     const scale = () => entry.evaluate(() => window.visualViewport!.scale)
-    await pinch(2)
+    await client.send("Input.synthesizePinchGesture", {
+        x: 195,
+        y: 400,
+        scaleFactor: 2,
+    })
     await expect.poll(scale).toBeGreaterThan(1.5)
     await expect(dialog).toContainText("1/3")
     await swipe(entry, -200)
     await expect(dialog).toContainText("1/3")
 
     // 元の大きさに戻すと、また払って移れる
-    await pinch(0.3)
+    // （縮めるピンチは、指の位置が画面の外とみなされて送れないことがあるため、倍率を直接戻す）
+    await client.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 })
     await expect.poll(scale).toBeLessThan(1.01)
     await swipe(entry, -200)
     await expect(dialog).toContainText("2/3")

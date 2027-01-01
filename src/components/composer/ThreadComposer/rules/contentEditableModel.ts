@@ -18,6 +18,7 @@ export {
     resolveIndexToNodeOffset,
     getPlainTextSelection,
     setPlainTextCaret,
+    setPlainTextSelection,
     findCaretAnchorNode,
 } from "./contentEditableModelDom"
 export {
