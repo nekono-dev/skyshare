@@ -5,7 +5,7 @@
  * - IME 変換中は DOM 同期を止め、カーソル移動や変換中断を防ぐ。
  * - 汎用の `CountedTextInput` に影響させず、同じ制御の決まりを保つ。
  */
-import React, { useLayoutEffect, useRef } from "react"
+import React, { useEffect, useLayoutEffect, useRef } from "react"
 import {
   clampAutoGrowHeightPx,
   computeAutoGrowBounds,
@@ -129,6 +129,7 @@ const Component: React.FC<Props> = ({
       )
       root.style.height = `${minHeightPx}px`
       root.style.overflowY = "auto"
+      scrollCaretIntoView(root)
       return
     }
 
@@ -153,6 +154,15 @@ const Component: React.FC<Props> = ({
     scrollCaretIntoView(root)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, autoGrow, rows, maxRows])
+
+  // キーボードの出入りなどで欄の高さが変わったときも、カーソルを見える位置に保つ
+  useEffect(() => {
+    const root = editorRef.current
+    if (!root) return
+    const observer = new ResizeObserver(() => scrollCaretIntoView(root))
+    observer.observe(root)
+    return () => observer.disconnect()
+  }, [editorRef])
 
   const handleInput = () => {
     if (isComposingRef.current) {

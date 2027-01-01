@@ -4,11 +4,33 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { attachVisibleArea } from "@/components/common/dialog/Overlay/rules/visibleArea"
 
+/** 入力欄の代わり。`matches` が真なら入力欄とみなされる */
+class FakeTarget extends EventTarget {
+    matches = () => true
+}
+
+const stubBrowser = (viewport: object, storage: string | null = null) => {
+    vi.stubGlobal("Element", FakeTarget)
+    vi.stubGlobal("document", { activeElement: new FakeTarget() })
+    vi.stubGlobal("window", {
+        visualViewport: viewport,
+        screen: { height: 844 },
+        innerWidth: 390,
+        matchMedia: () => ({ matches: true }),
+        localStorage: { getItem: () => storage, setItem: () => {} },
+    })
+}
+
 const fakeElement = () => {
     const values = new Map<string, string>()
+    const attributes = new Set<string>()
     return {
         values,
-        element: Object.assign(new EventTarget(), {
+        attributes,
+        element: Object.assign(new FakeTarget(), {
+            toggleAttribute: (name: string, on: boolean) =>
+                on ? attributes.add(name) : attributes.delete(name),
+            removeAttribute: (name: string) => attributes.delete(name),
             style: {
                 setProperty: (k: string, v: string) => values.set(k, v),
                 removeProperty: (k: string) => values.delete(k),
@@ -26,7 +48,7 @@ describe("attachVisibleArea", () => {
             height: 844,
             scale: 1,
         })
-        vi.stubGlobal("window", { visualViewport: viewport })
+        stubBrowser(viewport)
         const { values, element } = fakeElement()
         const detach = attachVisibleArea(element)
         expect(values.get("--visible-height")).toBe("844px")
@@ -57,7 +79,7 @@ describe("attachVisibleArea", () => {
             height: 844,
             scale: 1,
         })
-        vi.stubGlobal("window", { visualViewport: viewport })
+        stubBrowser(viewport)
         const { values, element } = fakeElement()
         const detach = attachVisibleArea(element)
         element.dispatchEvent(new Event("focusin"))
@@ -69,6 +91,31 @@ describe("attachVisibleArea", () => {
         Object.assign(viewport, { height: 700 })
         vi.advanceTimersByTime(2000)
         expect(values.size).toBe(0)
+        vi.useRealTimers()
+    })
+
+    it("前に測った高さがあれば、入力欄に入った時点で合わせ、動く前の大きさに戻さない", () => {
+        vi.useFakeTimers()
+        const viewport = Object.assign(new EventTarget(), {
+            offsetTop: 0,
+            height: 844,
+            scale: 1,
+        })
+        stubBrowser(viewport, "390:400")
+        const { values, attributes, element } = fakeElement()
+        const detach = attachVisibleArea(element)
+        expect(attributes.size).toBe(0)
+        element.dispatchEvent(new Event("focusin"))
+        expect(values.get("--visible-height")).toBe("400px")
+        expect(attributes.has("data-keyboard-open")).toBe(true)
+        vi.advanceTimersByTime(600)
+        expect(values.get("--visible-height")).toBe("400px")
+
+        // キーボードが出てこなければ、測った大きさに戻す
+        vi.advanceTimersByTime(400)
+        expect(values.get("--visible-height")).toBe("844px")
+        expect(attributes.size).toBe(0)
+        detach()
         vi.useRealTimers()
     })
 

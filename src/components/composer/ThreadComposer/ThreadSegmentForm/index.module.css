@@ -147,10 +147,11 @@
   margin-top: var(--space-2);
 }
 
-/* スマホの新規投稿の画面で、本文を入力している間だけ隠し、文章の見える行を増やす。
+/* スマホの新規投稿の画面で、キーボードが出ている間だけ隠し、文章の見える行を増やす。印は Overlay の
+   rules/visibleArea.ts が、大きさを合わせるのと同時に付け外しする（別々に動くと画面がちらつくため）。
    一覧の上に固定したフォームでは、隠すと下の一覧がずれるため、いつも出す */
 @media (max-width: 639px) {
-  :global([data-overlay-content]) .hidden-while-typing {
+  :global([data-keyboard-open]) .hidden-with-keyboard {
     display: none;
   }
 }
