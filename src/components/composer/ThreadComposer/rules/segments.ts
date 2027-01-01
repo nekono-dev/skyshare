@@ -407,12 +407,21 @@ const firstImageIndex = (detail: ScheduleDetail): number =>
 /**
  * リンクカード（Entry の visual）の元になる投稿の位置を返す。
  *
- * - 画像か動画のある、最も上の投稿。1 回の投稿でカードは 1 つだけのため、ほかの投稿の画像はカードにならない。
+ * - 自分で選んだ投稿に画像か動画があれば、それを使う（クリエイターモード）。
+ * - ふだんは、画像か動画のある、最も上の投稿。1 回の投稿でカードは 1 つだけのため、ほかの投稿の画像はカードにならない。
  * - 投稿の追加・取り外しや画像の付け外しのたびに求め直す（カードの投稿を抜くと、次に近い投稿へ移る）。
  *
- * Input: `segments`（スレッドの各投稿） / Output: 位置（0 から）。なければ -1
+ * Input: `segments`（スレッドの各投稿）、`chosenId`（自分で選んだ投稿の ID。自動なら null）
+ * Output: 位置（0 から）。なければ -1
  */
 export const findCardSegmentIndex = (
-    segments: Pick<SegmentState, "imageEntry" | "videoEntry">[],
-): number =>
-    segments.findIndex(segment => !!segment.imageEntry || !!segment.videoEntry)
+    segments: Pick<SegmentState, "id" | "imageEntry" | "videoEntry">[],
+    chosenId: string | null = null,
+): number => {
+    const hasMedia = (segment: (typeof segments)[number]) =>
+        !!segment.imageEntry || !!segment.videoEntry
+    const chosen = segments.findIndex(
+        segment => segment.id === chosenId && hasMedia(segment),
+    )
+    return chosen === -1 ? segments.findIndex(hasMedia) : chosen
+}

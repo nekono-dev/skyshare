@@ -95,6 +95,8 @@ type Props = {
   linkCardDisabled: boolean
   /** リンクカードの元になる投稿の位置。なければ -1 */
   cardIndex: number
+  /** この投稿の画像からリンクカードを作るように選ぶ。選べないとき（クリエイターモードがオフ）は渡さない */
+  onChooseCard?: () => void
   /** 予約の実行日時が設定されているか。設定中は動画を添付できない */
   scheduled?: boolean
   /** フォーム全体の操作。編集中のセグメントの中に、決まった場所で出す */
@@ -234,6 +236,7 @@ const Component: React.FC<Props> = ({
   scheduled = false,
   linkCardDisabled,
   cardIndex,
+  onChooseCard,
   formActions,
   onRemove,
   onChange,
@@ -576,6 +579,19 @@ const Component: React.FC<Props> = ({
             />
             <div className={styles["media-preview"]}>
               <div ref={imagePreviewContainerRef} />
+              {onChooseCard &&
+                plainNote !== null &&
+                !linkCardDisabled &&
+                hasMedia && (
+                  <button
+                    type="button"
+                    className={`${ui["base-button"]} ${ui["text-button"]} ${ui["compact-button"]} ${ui["ghost-button"]} ${ui["ghost-accent"]} ${ui["flush-start"]} ${styles["choose-card"]}`}
+                    disabled={disabled}
+                    onClick={onChooseCard}
+                  >
+                    {t("image.card.choose")}
+                  </button>
+                )}
               {/* 強さを変えるたびに出入りするため、行を取らず画像に重ねて画面の上下動を防ぐ */}
               {isMaskReason && (
                 <p

@@ -17,6 +17,8 @@ import { findCardSegmentIndex } from "./segments"
 export type SubmitThreadParams = {
     segments: SegmentState[]
     manualImageAttach: boolean
+    /** リンクカードの元に自分で選んだ投稿の ID。自動なら null */
+    cardSegmentId?: string | null
 }
 
 export type SubmitThreadResult =
@@ -199,13 +201,13 @@ export const buildThreadRequestBody = async (
     | { ok: true; body: CreateEntryBody; wantsSkyshareEntry: boolean }
     | { ok: false; messageKey: PlainMessageKey }
 > => {
-    const { segments, manualImageAttach } = params
+    const { segments, manualImageAttach, cardSegmentId } = params
 
-    // entry作成候補（画像投稿かつmanualImageAttachが無効）のうち、先頭のsegmentのみを
-    // visual元として自動選択する（複数候補があっても、entryはリクエスト全体で最大1件）。
+    // entry作成候補（画像投稿かつmanualImageAttachが無効）のうち、自分で選んだsegmentか、
+    // なければ先頭のsegmentだけをvisual元にする（複数候補があっても、entryはリクエスト全体で最大1件）。
     const entryCandidateIndex = manualImageAttach
         ? -1
-        : findCardSegmentIndex(segments)
+        : findCardSegmentIndex(segments, cardSegmentId)
     const wantsSkyshareEntry = entryCandidateIndex !== -1
 
     const posts = await Promise.all(segments.map(buildPostItem))

@@ -19,7 +19,7 @@ export const settings = {
     "settings.creator.title": "クリエイターモード",
     "settings.creator.label": "クリエイターモードを使う",
     "settings.creator.maskDescription":
-        "リンクカードの加工を、すりガラス・玉ぼけなど、すべての種類から選べます。",
+        "リンクカードの加工を、すりガラス・玉ぼけなど、すべての種類から選べます。スレッドでは、カードにする投稿も選べます。",
     "settings.creator.button.label": "投稿画面に切り替えボタンを表示",
     "settings.creator.button.description":
         "投稿フォームから、クリエイターモードを切り替えられます。",
