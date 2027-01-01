@@ -6,7 +6,6 @@
  */
 import { entryAtUri } from "@/lib/atproto/nsid"
 import type { Translator } from "@/lib/i18n/translate"
-import type { PostLinkCard } from "@/lib/entry/postEmbedView"
 import type { TimelinePost, TimelineSkyshareEntry } from "@/lib/timeline/posts"
 import {
     GUEST_VIDEO_OG_IMAGE_PATH,
@@ -29,13 +28,10 @@ type GuestPostSeed = Pick<TimelinePost, "indexedAt" | "text"> &
         rkey: string
     }
 
-/** お試しの投稿。リンクカードは一覧に出さず、共有リンクのページだけで使う */
-export type GuestPost = TimelinePost & { linkCard?: PostLinkCard }
-
 /** お試しの 1 件。スレッドと、その起点の投稿に対応する共有リンクの組 */
 export type GuestSample = {
     /** `skyshareEntry` は付けない。リンクの有無は `linked` と `state.ts` の記録で決まる */
-    thread: { rootPost: GuestPost; replies: GuestPost[] }
+    thread: { rootPost: TimelinePost; replies: TimelinePost[] }
     /** 作成済みのリンク、または「作成」を押したときにできるリンク。画像も動画も無ければ `undefined` */
     entry?: TimelineSkyshareEntry
     /** 最初からリンクを作成済みとして見せるか */

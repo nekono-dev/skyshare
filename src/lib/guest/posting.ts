@@ -10,13 +10,13 @@ import { normalizePostFacets } from "@/lib/atproto/richTextSegments"
 import { buildEntryText } from "@/lib/entry/entryText"
 import { getLocale } from "@/lib/i18n/store"
 import { createTranslator } from "@/lib/i18n/translate"
-import type { TimelineSkyshareEntry } from "@/lib/timeline/posts"
+import type { TimelinePost, TimelineSkyshareEntry } from "@/lib/timeline/posts"
 import type { UploadVideoParams, VideoBlobRef } from "@/lib/video/videoUploader"
 import { RichText } from "@atproto/api"
 import { siteOrigin } from "@/vars"
 import { GUEST_POSTED_RKEY_PREFIX, serveGuestSamples } from "./previewChannel"
 import { guestEntryPath } from "./samples/assets"
-import { GUEST_DID, GUEST_HANDLE, type GuestPost } from "./samples/posts"
+import { GUEST_DID, GUEST_HANDLE } from "./samples/posts"
 import { addGuestPostedSample } from "./state"
 
 /** 投稿フォームの 1 投稿分のうち、お試しで使う項目 */
@@ -112,7 +112,7 @@ export const submitGuestThread = async ({
         return url
     }
 
-    const posts = segments.map((segment, index): GuestPost => {
+    const posts = segments.map((segment, index): TimelinePost => {
         const rkey = index === 0 ? rootRkey : `${rootRkey}r${index}`
         const { imageEntry, videoEntry, ogpResult } = segment
         const facets = detectFacetsLocally(segment.text)
