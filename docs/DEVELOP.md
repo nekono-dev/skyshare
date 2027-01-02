@@ -448,3 +448,10 @@ done
 ### 6.9 push では登録しない（決定 2026-10-31）
 
 `.githooks/pre-push` はテストだけを実行する。GitHub の Variables・Secrets への登録は、運用者が `npm run sync:github` を手動で実行する（「5.0 デプロイ前の準備」）。
+
+### 6.10 bluefeed との連携
+
+- bluefeed の API は、Worker が `https://www.bluefeed.app/xrpc/` を直接呼ぶ。Skyshare 側に鍵や登録は要らない。宛先は `src/lib/bluefeed/service.ts`、呼び出しは `src/lib/bluefeed/client.ts`。
+- 本人の証明（Service Auth JWT）は、利用者の PDS の `com.atproto.server.getServiceAuth` で、呼び出しごとに発行してもらう。保存もログへの出力もしない。アプリパスワードでは発行できることを確認済み。OAuth は、ログインの権限（`transition:generic`）で足りる見込みで、追加の許可は求めない。
+- 使う API は、自分のフィードの一覧（`listFeeds`）と投稿の追加（`addPosts`）の 2 つ。外部向けの API に、フィードから投稿を外すものはない（2027-01-02 時点）。確認で加えた投稿は、bluefeed の画面で外す。
+- E2E では、`PUBLIC_BLUEFEED_ORIGIN` で偽の bluefeed（`tests/support/fakeBluefeed.ts`）へ向ける。本番と develop では設定しない（証明の送り先が変わるため）。

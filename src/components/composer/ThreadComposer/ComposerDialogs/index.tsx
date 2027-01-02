@@ -30,6 +30,7 @@ type Props = Pick<
   | "draftListLoading"
   | "hasMoreDrafts"
   | "loadMoreDrafts"
+  | "reloadDrafts"
   | "draftModalOpen"
   | "setDraftModalOpen"
   | "setDraftItems"
@@ -64,6 +65,7 @@ const ComposerDialogs = (props: Props) => {
     draftListLoading,
     hasMoreDrafts,
     loadMoreDrafts,
+    reloadDrafts,
     draftModalOpen,
     setDraftModalOpen,
     setDraftItems,
@@ -119,6 +121,7 @@ const ComposerDialogs = (props: Props) => {
             loading={draftListLoading}
             hasMore={hasMoreDrafts}
             onLoadMore={loadMoreDrafts}
+            onReload={reloadDrafts}
             error={draftListError ? t(draftListError) : undefined}
             onSelectDraft={draft => {
               setDraftModalOpen(false)

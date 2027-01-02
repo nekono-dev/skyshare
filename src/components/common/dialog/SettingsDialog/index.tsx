@@ -20,6 +20,8 @@ type Props = {
   width?: "sm" | "lg" | "xl"
   /** 見出しの右、×の手前に置く操作 */
   headerAction?: ReactNode
+  /** スマホ幅での置き方。文字を入力する内容では、キーボードの上に収まる `tall-sheet` を使う */
+  mobile?: "sheet" | "tall-sheet"
   children: ReactNode
 }
 
@@ -29,6 +31,7 @@ const SettingsDialog = ({
   onClose,
   width = "sm",
   headerAction,
+  mobile = "sheet",
   children,
 }: Props) => {
   const { t } = useT()
@@ -36,7 +39,7 @@ const SettingsDialog = ({
     <Overlay
       open={open}
       onClose={onClose}
-      mobile="sheet"
+      mobile={mobile}
       contentClassName={ui[`width-${width}`]}
     >
       <div role="dialog" aria-label={title} className={styles.dialog}>

@@ -6,7 +6,6 @@
  * - Chronosky に接続できていない間は、日時の代わりに接続の案内を出す。
  */
 import { useState, type ReactNode } from "react"
-import InlinePanel from "@/components/common/section/InlinePanel"
 import calendarIcon from "@/images/calendar.svg"
 import calendarWhiteIcon from "@/images/calendar-white.svg"
 import SchedulerNotice, {
@@ -20,6 +19,7 @@ import {
   toLocalInputValue,
   type RunAtLimits,
 } from "@/lib/schedule/runAtInput"
+import ToolPanel from "../ToolPanel"
 import styles from "./index.module.css"
 import ui from "@/styles/ui.module.css"
 
@@ -48,6 +48,8 @@ type ButtonProps = {
   disabled: boolean
   /** ボタンを押せない理由（title に出す） */
   disabledReason?: string
+  /** 一緒に使えない道具を使っているか。薄く見せるが、押すと切り替えるかを聞く */
+  locked?: boolean
   onClick: () => void
 }
 
@@ -57,6 +59,7 @@ export const RunAtButton = ({
   open,
   disabled,
   disabledReason,
+  locked = false,
   onClick,
 }: ButtonProps) => {
   const { t } = useT()
@@ -76,7 +79,7 @@ export const RunAtButton = ({
         src={value ? calendarWhiteIcon.src : calendarIcon.src}
         width={18}
         height={18}
-        className={styles.icon}
+        className={`${styles.icon} ${locked ? styles.locked : ""}`}
         alt=""
       />
     </button>
@@ -134,49 +137,55 @@ const RunAtPanel = ({
 
   const button = `${ui["base-button"]} ${ui["text-button"]}`
   return (
-    <InlinePanel
-      reveal
-      ariaLabel={t("schedule.picker.title")}
-      className={styles.panel}
+    <ToolPanel
+      title={t("schedule.picker.title")}
+      onClose={onClose}
+      inlineActions={
+        <button
+          type="button"
+          className={`${button} ${ui["white-button"]}`}
+          onClick={onClose}
+        >
+          {t("schedule.picker.close")}
+        </button>
+      }
       actions={
-        <>
-          {value && (
-            <button
-              type="button"
-              className={`${button} ${ui["red-button"]}`}
-              disabled={disabled}
-              onClick={() => {
-                onClose()
-                onChange(null)
-              }}
-            >
-              {t("schedule.picker.clear")}
-            </button>
-          )}
-          <button
-            type="button"
-            className={`${button} ${ui["white-button"]}`}
-            onClick={onClose}
-          >
-            {t("schedule.picker.close")}
-          </button>
-          {limits && (
-            <button
-              type="button"
-              className={`${button} ${ui["blue-button"]}`}
-              disabled={
-                disabled || range !== "ok" || !picked || fullKind !== undefined
-              }
-              onClick={() => {
-                if (!picked) return
-                onClose()
-                onChange(picked)
-              }}
-            >
-              {t("schedule.picker.set")}
-            </button>
-          )}
-        </>
+        (value || limits) && (
+          <>
+            {value && (
+              <button
+                type="button"
+                className={`${button} ${ui["red-button"]}`}
+                disabled={disabled}
+                onClick={() => {
+                  onClose()
+                  onChange(null)
+                }}
+              >
+                {t("schedule.picker.clear")}
+              </button>
+            )}
+            {limits && (
+              <button
+                type="button"
+                className={`${button} ${ui["blue-button"]}`}
+                disabled={
+                  disabled ||
+                  range !== "ok" ||
+                  !picked ||
+                  fullKind !== undefined
+                }
+                onClick={() => {
+                  if (!picked) return
+                  onClose()
+                  onChange(picked)
+                }}
+              >
+                {t("schedule.picker.set")}
+              </button>
+            )}
+          </>
+        )
       }
     >
       {limits ? (
@@ -258,7 +267,7 @@ const RunAtPanel = ({
       ) : (
         connection
       )}
-    </InlinePanel>
+    </ToolPanel>
   )
 }
 export default RunAtPanel

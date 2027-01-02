@@ -60,7 +60,7 @@ const submit = async (page: Page) => {
     const popup = page.waitForEvent("popup")
     await button.click()
     await (await popup).close()
-    await expect(page.getByText(/お試しの投稿を一覧に加えました/)).toBeVisible()
+    await expect(page.getByText(/お試しで投稿しました/)).toBeVisible()
 }
 
 /** 投稿の「…」から、削除の確認を開く */

@@ -240,7 +240,10 @@ describe("ScheduleList sources", () => {
       />,
     )
     await waitFor(() =>
-      expect(listSchedules).toHaveBeenCalledWith({ source: "legacy" }),
+      expect(listSchedules).toHaveBeenCalledWith(
+        { source: "legacy" },
+        expect.anything(),
+      ),
     )
   })
 })

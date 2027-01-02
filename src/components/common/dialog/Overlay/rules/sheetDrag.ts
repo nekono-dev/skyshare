@@ -68,13 +68,15 @@ export const shouldClose = (distancePx: number, elapsedMs: number): boolean =>
  *
  * Input:
  * - `sheet`: 動かす要素（スクロールする要素を兼ねてよい）
- * - `onClose`: 閉じると決まったとき。呼び出し側が閉じなければ、元の位置に戻す
+ * - `onClose`: 閉じる動きが終わったとき。呼び出し側が閉じなければ、元の位置に戻す
+ * - `onRelease`: 閉じると決まって、指を離したとき。iOS がキーボードを出せるのは、この操作の中だけ
  *
  * Output: 操作を外す関数
  */
 export const attachSheetDrag = (
     sheet: HTMLElement,
     onClose: () => void,
+    onRelease: () => void = () => {},
 ): (() => void) => {
     let start: { x: number; y: number; time: number } | null = null
     let distance = 0
@@ -143,6 +145,7 @@ export const attachSheetDrag = (
             return
         }
         settle("translateY(100%)")
+        onRelease()
         timer = setTimeout(() => {
             onClose()
             // 閉じなかった（確認を出したなど）ときに、隠れたままにしない

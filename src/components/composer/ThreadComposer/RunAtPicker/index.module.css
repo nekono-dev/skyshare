@@ -8,10 +8,6 @@
   color: var(--color-red-text);
 }
 
-:local(.panel) {
-  margin: var(--space-2) 0;
-}
-
 :local(.icon) {
   width: var(--size-icon-button);
   height: var(--size-icon-button);
@@ -66,4 +62,8 @@
 
 :local(.slot)[data-full="true"] :local(.slot-used) {
   background: var(--color-red-text);
+}
+
+:local(.locked) {
+  opacity: 0.4;
 }

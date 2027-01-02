@@ -11,7 +11,7 @@ export const schedule = {
     "schedule.updated": "予約を更新しました。",
     "schedule.cancelled": "予約を取り消しました。",
     "schedule.loadingEdit": "予約を読み込んでいます…",
-    "schedule.applied": "予約をフォームに読み込みました。",
+    "schedule.applied": "予約を読み込みました。",
     "schedule.picker.button": "予約日時を指定",
     "schedule.picker.title": "予約日時",
     "schedule.picker.runAt": "投稿する日時",
@@ -94,10 +94,10 @@ export const schedule = {
     "schedule.list.deleteConfirm": "削除する",
     "schedule.error.invalid": "予約の内容が正しくありません。",
     "schedule.error.notFound":
-        "予約が見つかりませんでした。すでに投稿されたか、取り消された可能性があります。",
+        "予約がありません。投稿か取り消しが済んだ可能性があります。",
     "schedule.error.running": "実行中のため操作できません。",
     "schedule.error.tooMany":
-        "予約の件数が上限に達しています。先に不要な予約を取り消してください。",
+        "予約が上限です。不要な予約を取り消してください。",
     "schedule.error.server": "予約の処理に失敗しました。",
     "schedule.failure.CredentialMissing":
         "予約用の許可がなくなっていたため、投稿できませんでした。フォームに書き戻して、もう一度予約してください。",
@@ -121,26 +121,21 @@ export const schedule = {
     "schedule.list.cancelMessage":
         "この予約を取り消し、内容を削除します。よろしいですか。",
     "schedule.error.permissionRequired":
-        "Chronosky を使う権限がありません。設定画面で許可してください。",
+        "Chronosky の権限がありません。設定で許可してください。",
     "schedule.error.signupRequired":
-        "Chronosky に登録していません。設定画面の案内から登録してください。",
+        "Chronosky に未登録です。設定から登録してください。",
     "schedule.error.unavailable":
-        "Chronosky に接続できませんでした。時間をおいて、もう一度お試しください。",
+        "Chronosky に接続できません。時間をおいてお試しください。",
     "schedule.error.slotTaken":
-        "ほかの予約との間隔が短すぎます。日時を変えてください（無料プランは10分以上あける必要があります）。",
-    "schedule.error.tooSoon":
-        "予約の日時が近すぎます。5分より先の日時を指定してください。",
-    "schedule.error.tooLate":
-        "予約の日時が、Chronosky のプランで指定できる範囲を超えています。",
-    "schedule.error.monthlyLimit":
-        "Chronosky で30日間に予約できる件数の上限に達しています。",
-    "schedule.error.threadTooLong":
-        "スレッドの件数が、Chronosky のプランで予約できる上限を超えています。",
+        "ほかの予約と近すぎます（無料プランは10分以上あける）。",
+    "schedule.error.tooSoon": "5分より先の日時を指定してください。",
+    "schedule.error.tooLate": "プランで指定できる期間を超えています。",
+    "schedule.error.monthlyLimit": "30日間に予約できる件数の上限です。",
+    "schedule.error.threadTooLong": "スレッドが、プランの上限より長いです。",
     "schedule.error.imagesTooLarge":
-        "画像の枚数か容量が、予約できる上限（1件の予約で35枚・合計10MB）を超えています。",
-    "schedule.error.unsupported":
-        "Skyshare で編集できない内容（動画・引用など）を含む予約です。Chronosky の画面で編集してください。",
+        "画像が上限（35枚・合計10MB）を超えています。",
+    "schedule.error.unsupported": "Chronosky の画面でだけ編集できる予約です。",
     "schedule.error.notRecreated":
-        "元の予約は取り消されましたが、新しい内容で予約できませんでした。入力は残っています。もう一度「予約」を押してください。",
+        "元の予約は消えました。もう一度「予約」を押してください。",
     "schedule.error.imageMissing": "予約の画像を取得できませんでした。",
 } as const

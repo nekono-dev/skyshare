@@ -17,6 +17,8 @@ const THIN_ENTRY_FILES = [
     "src/pages/v2/schedules/connection.ts",
     "src/pages/v2/schedules/images.ts",
     "src/pages/v2/schedules/[id]/images/[index].ts",
+    "src/pages/v2/bluefeed/feeds.ts",
+    "src/pages/v2/bluefeed/posts.ts",
     "src/pages/v2/feedback.ts",
 ] as const
 

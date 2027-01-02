@@ -88,6 +88,7 @@ export const startFakeBluesky = (
             fixtures: options.fixtures,
             body,
             store,
+            authorization: req.headers.authorization,
         })
         if (!reply) {
             send(res, 404, { error: "NotFound", message: "no fake route" })

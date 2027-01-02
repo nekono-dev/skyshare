@@ -15,7 +15,7 @@ const style = (page: Page, name: string) =>
 test("ふだんは出ず、モードをオンにすると選んだ文字の書体を変えられる", async ({
     page,
 }) => {
-    await page.setViewportSize({ width: 390, height: 844 })
+    await page.setViewportSize({ width: 1100, height: 844 })
     await page.goto("/?guest=1")
     await page.waitForLoadState("networkidle")
     await expect(opener(page)).toHaveCount(0)
@@ -64,4 +64,33 @@ test("ふだんは出ず、モードをオンにすると選んだ文字の書�
     await expect(
         page.locator("article").filter({ hasText: "ℕ𝕖𝕨 𝕒𝕣𝕥 夏" }),
     ).toBeVisible()
+})
+
+test("スマホでは下から出る画面で開き、選んだ文字を変えた後、選択したまま入力に戻る", async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto("/?guest=1")
+    await page.evaluate(() => localStorage.setItem("creatorMode", "true"))
+    await page.reload()
+    await page.waitForLoadState("networkidle")
+    await editor(page).click()
+    await page.keyboard.type("New art")
+    await page.keyboard.press("Home")
+    for (let i = 0; i < 3; i++) await page.keyboard.press("Shift+ArrowRight")
+    await opener(page).click()
+
+    const sheet = page.getByRole("dialog", { name: "特殊文字" })
+    await expect(sheet).toContainText("選んだ文字")
+    // キーボードを閉じて、下から出る画面が隠れないようにする
+    await expect(editor(page)).not.toBeFocused()
+    await sheet.getByRole("button", { name: "太字", exact: true }).click()
+    await expect(editor(page)).toHaveText("𝗡𝗲𝘄 art")
+    await sheet.getByRole("button", { name: "筆記体", exact: true }).click()
+    await expect(editor(page)).toHaveText("𝓝𝓮𝔀 art")
+    await sheet.getByRole("button", { name: "閉じる" }).click()
+    await expect(sheet).toHaveCount(0)
+    await expect(editor(page)).toBeFocused()
+    await page.keyboard.type("Old")
+    await expect(editor(page)).toHaveText("Old art")
 })

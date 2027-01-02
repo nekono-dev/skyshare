@@ -40,6 +40,8 @@ export const privacy = {
         "利用者の操作に基づく、Bluesky への投稿や他の SNS への共有",
     "privacy.external.chronosky":
         "予約投稿の利用時の、予約投稿サービス Chronosky（https://chronosky.app/）への、アカウントの識別子・投稿内容・添付画像の送信",
+    "privacy.external.bluefeed":
+        "bluefeed との連携の利用時の、フィード作成サービス bluefeed（https://www.bluefeed.app/）への、本人確認のための短時間の証明（アカウントの識別子を含む）・投稿の識別子の送信",
     "privacy.external.item2":
         "本サービスの配信とデータの保管を委託するホスティングプロバイダでの取り扱い",
     "privacy.external.item3": "アクセス解析のための Google への送信",

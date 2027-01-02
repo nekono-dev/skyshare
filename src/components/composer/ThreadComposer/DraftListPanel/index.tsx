@@ -22,6 +22,8 @@ export type DraftListPanelProps = {
   /** 続きがあるか。末尾まで送ると `onLoadMore` を呼ぶ */
   hasMore: boolean
   onLoadMore: () => void
+  /** 最初の取得に失敗したとき、先頭から取り直す */
+  onReload: () => void
   onSelectDraft: (draft: DraftListItem) => void | Promise<void>
 }
 
@@ -94,15 +96,25 @@ const DraftListPanel = ({
   error,
   hasMore,
   onLoadMore,
+  onReload,
   onSelectDraft,
 }: DraftListPanelProps) => {
   const { t } = useT()
   if (items.length === 0) {
     if (loading) return <Loading message={t("post.composer.loadingDrafts")} />
+    if (!error)
+      return <p className={styles["empty-state"]}>{t("entry.draft.empty")}</p>
     return (
-      <p className={error ? styles["error-state"] : styles["empty-state"]}>
-        {error ?? t("entry.draft.empty")}
-      </p>
+      <div role="alert">
+        <p className={styles["error-state"]}>{error}</p>
+        <button
+          type="button"
+          className={`${ui["base-button"]} ${ui["text-button"]} ${ui["gray-button"]}`}
+          onClick={onReload}
+        >
+          {t("common.listRetry")}
+        </button>
+      </div>
     )
   }
 

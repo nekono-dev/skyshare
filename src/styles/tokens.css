@@ -94,6 +94,8 @@
 
   /* 濃い赤ボタン用。スレッド全体削除など、より強い警告を示す操作に使う。 */
   --color-red-strong: rgb(185, 28, 28);
+  /* 成功のトーストの地。白い字が読める濃さにする */
+  --color-success-toast: rgb(21, 110, 56);
   --color-red-strong-hover: rgb(108, 14, 14);
 
   --color-black: #000000;

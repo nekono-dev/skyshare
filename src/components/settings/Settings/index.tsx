@@ -14,6 +14,7 @@ import LocaleSelect from "@/components/common/select/LocaleSelect"
 import ThemeModeSelect from "@/components/common/select/ThemeModeSelect"
 import SettingsDialog from "@/components/common/dialog/SettingsDialog"
 import PostGateFields from "@/components/composer/PostGateFields"
+import BluefeedSetting from "@/components/bluefeed/BluefeedSetting"
 import ScheduleSetting from "@/components/schedule/ScheduleSetting"
 import SettingList, {
   type SettingListItem,
@@ -423,6 +424,7 @@ export const Settings = () => {
               {t("settings.creator.services")}
             </h3>
             <ScheduleSetting />
+            <BluefeedSetting />
           </>
         )}
       </section>

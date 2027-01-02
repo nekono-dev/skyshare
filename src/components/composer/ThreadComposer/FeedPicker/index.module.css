@@ -1,0 +1,84 @@
+.icon {
+  width: var(--size-icon-button);
+  height: var(--size-icon-button);
+}
+
+/* カードの中は一律ではみ出しを隠すため、ボタンの広げた押せる範囲が切れて横にずれないよう戻す */
+.head,
+.selected {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  overflow: visible;
+}
+
+.head > :last-child {
+  margin-left: auto;
+}
+
+.note {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.message {
+  margin: 0;
+  font-size: var(--font-size-sm);
+}
+
+.reload {
+  align-self: flex-start;
+}
+
+.list {
+  --row-height: 44px;
+  /* 4 つ半を見せ、続きがあると分かるようにする */
+  max-height: calc(var(--row-height) * 4.5);
+  /* 下端を欄の端まで寄せ、途中で切れた行が続きに見えるようにする */
+  margin-bottom: calc(-1 * var(--space-3));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  height: var(--row-height);
+  border-top: 1px solid var(--color-border);
+  cursor: pointer;
+}
+
+.row input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--color-bluesky);
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selected {
+  box-sizing: border-box;
+  min-height: 40px;
+  margin: var(--space-1) 0;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-gray);
+  font-size: var(--font-size-sm);
+}
+
+.selected > button {
+  margin-left: auto;
+}
+
+.locked {
+  opacity: 0.4;
+}

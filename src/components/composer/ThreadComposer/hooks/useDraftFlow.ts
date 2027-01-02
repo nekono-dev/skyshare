@@ -2,6 +2,7 @@
  * 下書きの読み込み・保存・破棄と、未保存入力からの離脱確認を管理する。
  * フォーム状態は呼び出し側が所有し、必要な値と更新関数を受け取る。
  */
+import { showToast } from "@/lib/platform/toast"
 import {
     type Dispatch,
     type SetStateAction,
@@ -23,11 +24,7 @@ import {
     getGuestDrafts,
     updateGuestDraft,
 } from "@/lib/guest"
-import {
-    deferMessage,
-    type DeferredMessage,
-    type PlainMessageKey,
-} from "@/lib/i18n/translate"
+import { deferMessage, type PlainMessageKey } from "@/lib/i18n/translate"
 import { normalizeDraftList } from "@/lib/timeline/draftList"
 import {
     cancelAction,
@@ -45,6 +42,8 @@ import {
 
 /** 下書きを 1 回に取得する件数 */
 const DRAFT_PAGE_SIZE = 20
+/** 一覧の取得を打ち切るまでの長さ（ミリ秒） */
+const LIST_TIMEOUT_MS = 20_000
 
 // 読み込んだ下書きの元の内容。保存のときに更新するか、新規に作るかを決める
 export type LoadedDraft = {
@@ -67,8 +66,8 @@ export type UseDraftFlowParams = {
     setRestoredFailedId: Dispatch<SetStateAction<string | null>>
     setEditChoiceOpen: Dispatch<SetStateAction<boolean>>
     setDraftTab: Dispatch<SetStateAction<"drafts" | "schedules">>
-    setStatus: Dispatch<SetStateAction<DeferredMessage | null>>
-    setStatusColor: Dispatch<SetStateAction<string | undefined>>
+    /** 入力を初期化したとき */
+    onReset: () => void
 }
 
 /**
@@ -89,8 +88,7 @@ export const useDraftFlow = ({
     setRestoredFailedId,
     setEditChoiceOpen,
     setDraftTab,
-    setStatus,
-    setStatusColor,
+    onReset,
 }: UseDraftFlowParams) => {
     const [loadedDraft, setLoadedDraft] = useState<LoadedDraft | null>(null)
     const [draftModalOpen, setDraftModalOpen] = useState(false)
@@ -139,6 +137,7 @@ export const useDraftFlow = ({
         setLoadedDraft(null)
         setScheduleMode(initialScheduleMode)
         setRestoredFailedId(null)
+        onReset()
     }
 
     /** 下書きを 1 回分取得する。`cursor` があれば続きを末尾に足し、無ければ置き換える */
@@ -153,7 +152,11 @@ export const useDraftFlow = ({
         try {
             const res = await (guestMode
                 ? getGuestDrafts()
-                : getDrafts({ limit: DRAFT_PAGE_SIZE, cursor }))
+                : getDrafts(
+                      { limit: DRAFT_PAGE_SIZE, cursor },
+                      // 応答が返らないまま、読み込み中で止まらないようにする
+                      { signal: AbortSignal.timeout(LIST_TIMEOUT_MS) },
+                  ))
             if (res.status !== 200) {
                 setDraftListError("post.composer.draftListLoadFailed")
                 return
@@ -210,8 +213,7 @@ export const useDraftFlow = ({
         // 下書きは予約と結び付かないため、予約の状態を通常の入力へ戻す（予約そのものは残る）
         setScheduleMode(initialScheduleMode)
         setRestoredFailedId(null)
-        setStatus(deferMessage("post.composer.draftApplied"))
-        setStatusColor("green")
+        showToast("success", deferMessage("post.composer.draftApplied"))
     }
 
     /**
@@ -359,16 +361,17 @@ export const useDraftFlow = ({
                 : await (guestMode ? createGuestDraft : createDraft)({ posts })
 
             if (res.status !== 200) {
-                setStatus(deferMessage("post.composer.draftSaveFailed"))
-                setStatusColor("#b00")
+                showToast(
+                    "error",
+                    deferMessage("post.composer.draftSaveFailed"),
+                )
                 return
             }
 
             finishAfterDraftConfirm()
         } catch (error) {
             console.error("ThreadComposer: failed to save draft", error)
-            setStatus(deferMessage("post.composer.draftSaveFailed"))
-            setStatusColor("#b00")
+            showToast("error", deferMessage("post.composer.draftSaveFailed"))
         } finally {
             setIsSavingDraft(false)
         }
@@ -426,6 +429,7 @@ export const useDraftFlow = ({
         setIsSavingDraft,
         resetInputFields,
         openDraftPicker,
+        reloadDrafts: () => void loadDrafts(),
         applyDraftToForm,
         deleteDraftSilently,
         hasUnsavedDraftChanges,

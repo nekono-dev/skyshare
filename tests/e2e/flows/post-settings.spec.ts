@@ -46,7 +46,7 @@ test.describe("post settings", () => {
     })
 
     test("投稿の言語を、フォームの上でそのまま選べる", async ({ page }) => {
-        await page.setViewportSize({ width: 360, height: 800 })
+        await page.setViewportSize({ width: 1100, height: 800 })
         await openTimeline(page)
         const language = page.getByRole("combobox", { name: "投稿言語" })
         await expect(language).toHaveValue("日本語")

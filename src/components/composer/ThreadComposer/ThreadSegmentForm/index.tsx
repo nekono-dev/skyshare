@@ -358,6 +358,7 @@ const Component: React.FC<Props> = ({
   const mediaInputRef = useRef<HTMLInputElement>(null)
   const imagePreviewContainerRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<HTMLDivElement>(null)
+  const mediaRef = useRef<HTMLDivElement>(null)
   const toolsRef = useRef<HTMLDivElement>(null)
   const areaRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -388,6 +389,12 @@ const Component: React.FC<Props> = ({
         wrapper.clientHeight
       const rest = sheet.scrollHeight - wrapper.offsetHeight + edges
       editor.style.setProperty("--composer-rest", `${rest}px`)
+      // 画像を除いた高さ。入力中に、本文の 4 行を取った残りを画像に使うため
+      const media = mediaRef.current
+      media?.style.setProperty(
+        "--composer-fixed",
+        `${rest - media.offsetHeight}px`,
+      )
       // 開いた欄を、固定した部品に隠れない位置まで送るために使う
       const heightOf = (target: Element | null | undefined) =>
         `${(target as HTMLElement | null)?.offsetHeight ?? 0}px`
@@ -631,7 +638,11 @@ const Component: React.FC<Props> = ({
             )}
           </div>
 
-          <div className={styles.media}>
+          <div
+            ref={mediaRef}
+            className={styles.media}
+            data-sheet-full={hasMedia || undefined}
+          >
             {/* 切って見せている間に押すと、キーボードを閉じて全体を出す */}
             <button
               type="button"
@@ -697,7 +708,7 @@ const Component: React.FC<Props> = ({
             </div>
           )}
           <div
-            className={`${styles["settings-row"]} ${styles["hidden-with-keyboard"]}`}
+            className={styles["settings-row"]}
             data-testid="composer-settings-row"
           >
             <button
@@ -923,9 +934,6 @@ const Component: React.FC<Props> = ({
                   <div
                     className={`${styles["narrow-only"]} ${styles["share-aside"]}`}
                   >
-                    <span className={styles["with-keyboard"]}>
-                      {formActions.cancel}
-                    </span>
                     <CharacterCounters
                       value={segment.text}
                       counters={textCounters}

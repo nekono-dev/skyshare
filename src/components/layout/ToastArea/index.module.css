@@ -1,0 +1,88 @@
+/* 共有先を選ぶ画面などの Overlay より上に出す */
+.area {
+  position: fixed;
+  right: var(--space-2);
+  bottom: var(--space-4);
+  left: var(--space-2);
+  z-index: calc(var(--overlay-z, 60) + 5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  max-width: 30rem;
+  min-height: 48px;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-success-toast);
+  color: #fff;
+  box-shadow: var(--shadow-floating);
+  font-size: 0.875rem;
+  cursor: pointer;
+  pointer-events: auto;
+  /* 横へ払う動きを、ブラウザの操作に取られないようにする */
+  touch-action: pan-y;
+  user-select: none;
+  animation: toast-in 0.2s ease;
+}
+
+.toast[data-kind="error"] {
+  background: var(--color-red-strong);
+}
+
+.text {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.action {
+  flex: none;
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: 1px solid currentcolor;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.toast img {
+  /* 閉じる絵を、濃い地の上で白く見せる */
+  filter: brightness(0) invert(1);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (max-width: 639px) {
+  .area {
+    top: calc(env(safe-area-inset-top) + var(--space-2));
+    bottom: auto;
+  }
+
+  .toast {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}

@@ -14,6 +14,8 @@ export const CREATOR_SETTING_DEFAULTS = {
     creatorModeButton: true,
     /** 予約投稿を使うか。クリエイターモードがオンの間だけ効く */
     scheduleEnabled: false,
+    /** bluefeed と連携するか。クリエイターモードがオンの間だけ効く */
+    bluefeedEnabled: false,
 }
 
 export type CreatorSettingName = keyof typeof CREATOR_SETTING_DEFAULTS
