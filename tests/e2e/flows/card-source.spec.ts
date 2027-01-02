@@ -60,7 +60,7 @@ const compose = async (page: Page) => {
 
 test("二件目を選ぶと、その画像でカードができる", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("creatorMode", "true"))
-    await page.setViewportSize({ width: 390, height: 844 })
+    await page.setViewportSize({ width: 1100, height: 900 })
     await compose(page)
     // 画像の欄のすぐ下に出る
     const plain = (await visible(page, "image-plain").boundingBox())!

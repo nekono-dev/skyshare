@@ -52,7 +52,11 @@ const LanguageList = ({
       {shown.length === 0 && (
         <p className={styles.empty}>{t("common.dropdown.empty")}</p>
       )}
-      <div role="listbox" aria-label={t("common.postLanguage")}>
+      <div
+        role="listbox"
+        aria-label={t("common.postLanguage")}
+        className={styles.list}
+      >
         {shown.map(option => (
           <button
             key={option.value}

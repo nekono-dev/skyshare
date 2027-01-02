@@ -11,13 +11,17 @@
   white-space: nowrap;
 }
 
-/* 一覧を送っても、検索欄は上に残す */
 .search {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  padding-bottom: var(--space-1);
-  background: var(--color-card-bg);
+  flex: none;
+}
+
+/* 題名と検索欄は動かさず、一覧だけを送る */
+.list {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 .empty {

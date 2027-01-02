@@ -16,6 +16,8 @@ import { useCreatorSetting } from "@/components/settings/Settings/useCreatorSett
 import paletteIcon from "@/images/palette.svg"
 import paletteFilledIcon from "@/images/palette-filled.svg"
 import ui from "@/styles/ui.module.css"
+import ToolPanel from "../ToolPanel"
+import { useMobileLayout } from "../ToolPanel/useMobileLayout"
 import styles from "./index.module.css"
 
 type ButtonProps = {
@@ -69,6 +71,7 @@ const CreatorModePanel = ({
   onClose,
 }: Props) => {
   const { t } = useT()
+  const mobile = useMobileLayout()
   const [creatorMode, setCreatorMode] = useCreatorSetting("creatorMode")
   const [, setScheduleEnabled] = useCreatorSetting("scheduleEnabled")
   // 予約日時を外す確認をしている、オフにする前のスイッチ
@@ -122,17 +125,16 @@ const CreatorModePanel = ({
     </InlinePanel>
   )
   return (
-    <InlinePanel
-      reveal
-      ariaLabel={t("settings.creator.title")}
-      className={styles.panel}
-    >
+    <ToolPanel title={t("settings.creator.title")} onClose={onClose}>
       <div className={styles.sections}>
         <div className={styles.section}>
           <CompactSetting
             name="creatorMode"
-            label={t("settings.creator.title")}
-            heading
+            // スマホでは、画面の題名と重ならない名前にする
+            label={t(
+              mobile ? "settings.creator.label" : "settings.creator.title",
+            )}
+            heading={!mobile}
             help={t("settings.creator.help")}
             checked={creatorMode}
             disabled={disabled}
@@ -140,11 +142,13 @@ const CreatorModePanel = ({
               !next && schedule ? setConfirming("mode") : setCreatorMode(next)
             }
             trailing={
-              <PanelIconButton
-                kind="close"
-                ariaLabel={t("common.close")}
-                onClick={onClose}
-              />
+              !mobile && (
+                <PanelIconButton
+                  kind="close"
+                  ariaLabel={t("common.close")}
+                  onClick={onClose}
+                />
+              )
             }
           />
           {confirming === "mode" && confirm}
@@ -166,7 +170,7 @@ const CreatorModePanel = ({
           </div>
         )}
       </div>
-    </InlinePanel>
+    </ToolPanel>
   )
 }
 

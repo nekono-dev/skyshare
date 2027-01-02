@@ -13,7 +13,9 @@ const panel = (page: Page) =>
         .getByRole("dialog", { name: "フィードに追加" })
         .or(page.getByRole("group", { name: "フィードに追加" }))
 const selected = (page: Page) => page.getByTestId("selected-feed")
-const notice = (page: Page) => page.getByTestId("feed-add-notice")
+/** フィードに関する知らせ（投稿の結果とは別に出る） */
+const notice = (page: Page) =>
+    page.getByTestId("toast").filter({ hasText: "に追加" })
 
 const start = async (page: Page) => {
     await loginWithAppPassword(page)
@@ -45,6 +47,10 @@ test("連携をオンにしてフィードを選び、投稿すると、その�
         .getByRole("button", { name: "クリエイターモード（オン）" })
         .click()
     await page.locator('label[for="setting-bluefeed"]').last().click()
+    await page
+        .getByRole("dialog", { name: "クリエイターモード" })
+        .getByRole("button", { name: "閉じる" })
+        .click()
     await expect(openButton(page)).toBeVisible()
     expect(await requests()).not.toContain(LIST)
 
@@ -81,8 +87,6 @@ test("連携をオンにしてフィードを選び、投稿すると、その�
     expect(hidden).toBeGreaterThan(0)
     await list.getByText("水彩", { exact: true }).click()
     await expect(selected(page)).toContainText("「水彩」に追加")
-    // 予約とは一緒に使えない
-    await expect(page.getByTestId("schedule-picker-button")).toBeDisabled()
 
     await page.locator("[data-post-body-editor]").first().click()
     await page.keyboard.type("E2E のフィードへの投稿です")
@@ -139,9 +143,47 @@ test("追加に失敗しても投稿は成功し、再試行できる", async ({
     await page.keyboard.type("失敗した後に試し直す投稿")
     await page.getByTestId("composer-submit").first().click()
     await expect(notice(page)).toContainText(
-        "投稿しましたが、「スケッチ」に追加できませんでした。",
+        "「スケッチ」に追加できませんでした。",
     )
     fail = false
     await notice(page).getByRole("button", { name: "再試行" }).click()
     await expect(notice(page)).toContainText("「スケッチ」に追加しました。")
+})
+
+test("予約とフィードの片方を使っている間にもう片方を押すと、切り替えるかを聞く", async ({
+    page,
+}) => {
+    await start(page)
+    await page.evaluate(() => localStorage.setItem("bluefeedEnabled", "true"))
+    await page.reload()
+    await page.waitForLoadState("networkidle")
+    const calendar = page.getByTestId("schedule-picker-button")
+    await choose(page, "漫画")
+
+    // フィード → 予約
+    await calendar.click()
+    const toSchedule = page.getByRole("dialog", {
+        name: "予約投稿に切り替えますか？",
+    })
+    await toSchedule.getByRole("button", { name: "やめる" }).click()
+    await expect(selected(page)).toContainText("「漫画」に追加")
+    await calendar.click()
+    await toSchedule.getByRole("button", { name: "切り替える" }).click()
+    await expect(toSchedule).toHaveCount(0)
+    await expect(selected(page)).toHaveCount(0)
+    await page.locator("[data-post-body-editor]").first().click()
+    await page.keyboard.type("切り替えの確認")
+    await page.getByRole("button", { name: "設定", exact: true }).click()
+    await expect(page.getByTestId("composer-submit")).toHaveText("予約")
+
+    // 予約 → フィード
+    await openButton(page).click()
+    const toFeed = page.getByRole("dialog", {
+        name: "フィードに切り替えますか？",
+    })
+    await expect(toFeed).toContainText("予約は外れ、すぐ公開されます。")
+    await toFeed.getByRole("button", { name: "切り替える" }).click()
+    await expect(page.getByTestId("composer-submit")).toHaveText("投稿")
+    await panel(page).getByText("水彩", { exact: true }).click()
+    await expect(selected(page)).toContainText("「水彩」に追加")
 })

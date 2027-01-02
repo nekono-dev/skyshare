@@ -2,7 +2,7 @@
  * 投稿フォームの道具の行のボタン（予約日時・フィード・クリエイターモード）と、押すと開く欄をまとめる。
  *
  * - 欄は同時に 1 つだけ開く。
- * - 予約とフィードへの追加は一緒に使えないため、片方を選んでいる間は、もう片方を押せなくする。
+ * - 予約とフィードへの追加は一緒に使えないため、片方を使っている間にもう片方を押すと、切り替えるかを聞く。
  */
 import { useEffect, useState, type ReactNode } from "react"
 import { useLocale, useT } from "@/components/i18n/useTranslation"
@@ -15,6 +15,7 @@ import { runAtOf } from "@/lib/schedule/scheduleMode"
 import CreatorModePanel, { CreatorModeButton } from "../CreatorModePanel"
 import FeedPanel, { FeedButton, SelectedFeed } from "../FeedPicker"
 import RunAtPanel, { RunAtButton } from "../RunAtPicker"
+import SwitchDialog from "../ToolPanel/SwitchDialog"
 import type { useScheduleFlow } from "./useScheduleFlow"
 
 type Params = {
@@ -75,7 +76,9 @@ export const useToolPanels = ({
   const [modeButtonShown] = useCreatorSetting("creatorModeButton")
   const [creatorMode] = useCreatorSetting("creatorMode")
   const [bluefeedSwitch] = useCreatorSetting("bluefeedEnabled")
-  const [opened, setOpened] = useState<"mode" | "feed" | null>(null)
+  const [opened, setOpened] = useState<
+    "mode" | "feed" | "toSchedule" | "toFeed" | null
+  >(null)
   const { scheduleMode, runAtPickerOpen, setRunAtPickerOpen } = flow
   const runAt = runAtOf(scheduleMode)
   const feedShown = !guestMode && creatorMode && bluefeedSwitch
@@ -92,17 +95,16 @@ export const useToolPanels = ({
           <RunAtButton
             value={runAt}
             open={runAtPickerOpen}
-            disabled={
-              isSubmitting || (runAt === null && (hasVideo || feed !== null))
-            }
+            disabled={isSubmitting || (runAt === null && hasVideo)}
             disabledReason={
-              feed
-                ? t("bluefeed.scheduleUnavailable")
-                : hasVideo
-                  ? t("schedule.unavailableVideo")
-                  : undefined
+              hasVideo ? t("schedule.unavailableVideo") : undefined
             }
+            locked={feed !== null}
             onClick={() => {
+              if (feed) {
+                setOpened("toSchedule")
+                return
+              }
               close()
               setRunAtPickerOpen(!runAtPickerOpen)
             }}
@@ -112,9 +114,16 @@ export const useToolPanels = ({
           <FeedButton
             value={feed}
             open={opened === "feed"}
-            disabled={isSubmitting || runAt !== null}
-            disabledReason={runAt ? t("bluefeed.picker.scheduled") : undefined}
-            onClick={() => toggle("feed")}
+            disabled={isSubmitting}
+            locked={runAt !== null}
+            onClick={() => {
+              if (!runAt) {
+                toggle("feed")
+                return
+              }
+              setRunAtPickerOpen(false)
+              setOpened("toFeed")
+            }}
           />
         )}
       </>
@@ -126,53 +135,79 @@ export const useToolPanels = ({
         onClick={() => toggle("mode")}
       />
     ),
-    panel: runAtPickerOpen ? (
-      <RunAtPanel
-        value={runAt}
-        limits={availability.limits}
-        connection={
-          <ChronoskyConnection
-            navigate={navigate}
-            onReady={availability.reload}
-          />
-        }
-        disabled={isSubmitting}
-        // 編集中の予約は、すでに枠を使っている
-        slots={
-          availability.slots && {
-            ...availability.slots,
-            consumes: scheduleMode.kind !== "editing",
+    panel:
+      opened === "toSchedule" && feed ? (
+        <SwitchDialog
+          title={t("post.switch.toSchedule.title")}
+          message={t("post.switch.toSchedule.message")}
+          onSwitch={() => {
+            setFeed(null)
+            close()
+            setRunAtPickerOpen(true)
+          }}
+          onClose={close}
+        />
+      ) : opened === "toFeed" ? (
+        <SwitchDialog
+          title={t("post.switch.toFeed.title")}
+          message={t(
+            scheduleMode.kind === "editing"
+              ? "post.switch.toFeed.editing"
+              : "post.switch.toFeed.message",
+          )}
+          // 編集中の予約を取り消せなければ、フィードは選ばせない
+          onSwitch={async () =>
+            setOpened((await flow.handleRunAtChange(null)) ? "feed" : null)
           }
-        }
-        onChange={next => void flow.handleRunAtChange(next)}
-        onClose={() => setRunAtPickerOpen(false)}
-      />
-    ) : opened === "mode" && modeButtonShown ? (
-      <CreatorModePanel
-        disabled={isSubmitting}
-        schedule={
-          runAt && {
-            label: formatRunAtLabel(runAt, locale),
-            editing: scheduleMode.kind === "editing",
+          onClose={close}
+        />
+      ) : runAtPickerOpen ? (
+        <RunAtPanel
+          value={runAt}
+          limits={availability.limits}
+          connection={
+            <ChronoskyConnection
+              navigate={navigate}
+              onReady={availability.reload}
+            />
           }
-        }
-        onClearSchedule={() => flow.handleRunAtChange(null)}
-        navigate={navigate}
-        onClose={close}
-      />
-    ) : opened === "feed" && feedShown && runAt === null ? (
-      <FeedPanel
-        value={feed}
-        disabled={isSubmitting}
-        onChange={setFeed}
-        onClose={close}
-      />
-    ) : feed ? (
-      <SelectedFeed
-        feed={feed}
-        disabled={isSubmitting}
-        onClear={() => setFeed(null)}
-      />
-    ) : null,
+          disabled={isSubmitting}
+          // 編集中の予約は、すでに枠を使っている
+          slots={
+            availability.slots && {
+              ...availability.slots,
+              consumes: scheduleMode.kind !== "editing",
+            }
+          }
+          onChange={next => void flow.handleRunAtChange(next)}
+          onClose={() => setRunAtPickerOpen(false)}
+        />
+      ) : opened === "mode" && modeButtonShown ? (
+        <CreatorModePanel
+          disabled={isSubmitting}
+          schedule={
+            runAt && {
+              label: formatRunAtLabel(runAt, locale),
+              editing: scheduleMode.kind === "editing",
+            }
+          }
+          onClearSchedule={() => flow.handleRunAtChange(null)}
+          navigate={navigate}
+          onClose={close}
+        />
+      ) : opened === "feed" && feedShown && runAt === null ? (
+        <FeedPanel
+          value={feed}
+          disabled={isSubmitting}
+          onChange={setFeed}
+          onClose={close}
+        />
+      ) : feed ? (
+        <SelectedFeed
+          feed={feed}
+          disabled={isSubmitting}
+          onClear={() => setFeed(null)}
+        />
+      ) : null,
   }
 }

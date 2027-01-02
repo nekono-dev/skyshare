@@ -2,28 +2,21 @@
  * 予約日時・編集中の予約・取り消しに関する状態と手順を管理する。
  * 予約の取り消しと適用は下書きフローにも依存するため、フォーム本体が組み合わせる。
  */
-import { type Dispatch, type SetStateAction, useState } from "react"
+import { showToast } from "@/lib/platform/toast"
+import { useState } from "react"
 import { cancelSchedule } from "@/lib/schedule/submitSchedule"
 import {
     applyRunAtChange,
     initialScheduleMode,
     type ScheduleMode,
 } from "@/lib/schedule/scheduleMode"
-import { deferMessage, type DeferredMessage } from "@/lib/i18n/translate"
-
-export type UseScheduleFlowParams = {
-    setStatus: Dispatch<SetStateAction<DeferredMessage | null>>
-    setStatusColor: Dispatch<SetStateAction<string | undefined>>
-}
+import { deferMessage } from "@/lib/i18n/translate"
 
 /**
  * 予約の状態（日時・編集中の予約・取り消し）と、日時の指定に関する手順を持つ。
  * 予約の取り消しと予約の適用は、下書きの手順と互いに依存するため、投稿フォームの本体に残す。
  */
-export const useScheduleFlow = ({
-    setStatus,
-    setStatusColor,
-}: UseScheduleFlowParams) => {
+export const useScheduleFlow = () => {
     // 予約の状態（日時なし・新規の予約・予約の編集中・編集中に取り消した後）
     const [scheduleMode, setScheduleMode] =
         useState<ScheduleMode>(initialScheduleMode)
@@ -68,12 +61,10 @@ export const useScheduleFlow = ({
         const result = await cancelSchedule(cancelScheduleId)
         if (!result.ok) {
             setScheduleMode(previous)
-            setStatus(deferMessage(result.messageKey))
-            setStatusColor("#b00")
+            showToast("error", deferMessage(result.messageKey))
             return false
         }
-        setStatus(deferMessage("schedule.cancelled"))
-        setStatusColor("green")
+        showToast("success", deferMessage("schedule.cancelled"))
         return true
     }
 

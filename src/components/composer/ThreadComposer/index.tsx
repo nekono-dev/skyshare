@@ -6,7 +6,6 @@
  */
 import { useLocale, useT } from "@/components/i18n/useTranslation"
 import { uploadGuestVideo } from "@/lib/guest"
-import { type DeferredMessage } from "@/lib/i18n/translate"
 import { createPortal, flushSync } from "react-dom"
 import {
   forwardRef,
@@ -147,8 +146,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
     // DOM上で先に出現する別インスタンスのform要素に誤って結びつき、
     // クリックしたのとは別インスタンスのsegments state（空のことが多い）で
     // 投稿されてしまう。インスタンスごとに一意なidにすることでこれを防ぐ。
-    const translator = useT()
-    const { t, raw } = translator
+    const { t } = useT()
     const entryFormId = useId()
     const [languageCode, setLanguageCode] = useState("ja")
     // サムネ加工を作り直している最中の投稿（セグメントの id）
@@ -209,15 +207,9 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
       return () => document.removeEventListener("astro:page-load", reload)
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
-    // ステータス文言は組み立て関数で保持し、描画時に現在の表示言語で評価する
-    // （表示後に言語を切り替えても追従させるため）。
-    const [status, setStatus] = useState<DeferredMessage | null>(null)
     // 投稿先選択ダイアログの共有対象。`onShareRequest` 未指定時のみこのstateで描画する。
     const [shareRequest, setShareRequest] = useState<IntentShareRequest | null>(
       null,
-    )
-    const [statusColor, setStatusColor] = useState<string | undefined>(
-      undefined,
     )
     // 下書き・予約の画面のタブ。開くたびに下書きのタブへ戻す
     const [draftTab, setDraftTab] = useState<"drafts" | "schedules">("drafts")
@@ -225,7 +217,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
     const rootSegment = segments[0]
     const hasTextInput = segments.some(s => s.text.trim().length > 0)
     const isThread = segments.length > 1
-    const scheduleFlow = useScheduleFlow({ setStatus, setStatusColor })
+    const scheduleFlow = useScheduleFlow()
     const {
       scheduleMode,
       setScheduleMode,
@@ -302,8 +294,6 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
       setRestoredFailedId,
       setEditChoiceOpen,
       setDraftTab,
-      setStatus,
-      setStatusColor,
       // フィードは投稿ごとに選び直す
       onReset: () => setFeed(null),
     })
@@ -323,8 +313,6 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
         setLoadedDraft,
         setDraftModalOpen,
         setPendingNavigation,
-        setStatus,
-        setStatusColor,
         closeForm,
         goToPendingNavigation,
       })
@@ -368,7 +356,16 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
       const editor = shownEditorIn(entryFormRef.current)
       if (!editor) return
       focusEditor(editor)
-      editor.scrollIntoView({ block: "nearest" })
+      // 足した欄が、画面に固定した道具の行の裏に隠れないようにする。長ければ、本文の欄を優先する
+      const reveal = () => {
+        editor
+          .closest("[data-testid=segment-editor]")
+          ?.scrollIntoView({ block: "nearest" })
+        editor.scrollIntoView({ block: "nearest" })
+      }
+      reveal()
+      // 本文の欄の高さは、ほかの部品を測った後（次の描画）に決まり直す
+      requestAnimationFrame(() => requestAnimationFrame(reveal))
     }
 
     /**
@@ -436,8 +433,6 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
       useThreadSubmit({
         segments,
         rootSegment,
-        setStatus,
-        setStatusColor,
         target,
         canSubmitNow,
         guestMode,
@@ -706,17 +701,6 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
                 estimatedEntryUrl={estimatedEntryUrl}
               />
             ))}
-
-            {status !== null && (
-              <div
-                id="status"
-                aria-live="polite"
-                className={`${ui["base-component"]} ${ui["toolbar"]}`}
-                style={{ color: statusColor }}
-              >
-                {status.format(translator)}
-              </div>
-            )}
           </form>
         </div>
       </>

@@ -250,25 +250,20 @@ test("入力をやめた後は本文を全部出し、見出しと「投稿」�
     ).toHaveCount(0)
 })
 
-test("クリエイターモードの切り替えも、固定した道具の上に見える位置で開く", async ({
+test("クリエイターモードの切り替えも、下から出る画面で開く", async ({
     page,
 }) => {
-    const { dialog, editor } = await openSheet(page)
-    await attachImage(page)
-    await editor.evaluate((element: HTMLElement) => element.blur())
+    const { dialog } = await openSheet(page)
     await dialog.getByRole("button", { name: /^クリエイターモード（/ }).tap()
-    const footer = dialog
-        .locator("[data-composer-footer]")
-        .filter({ visible: true })
-    const close = dialog
-        .getByRole("group", { name: "クリエイターモード", exact: true })
-        .getByRole("button", { name: "閉じる" })
-    await expect
-        .poll(async () => {
-            const box = (await close.boundingBox())!
-            return box.y + box.height <= (await footer.boundingBox())!.y
-        })
-        .toBe(true)
+    const sheet = page.getByRole("dialog", { name: "クリエイターモード" })
+    await sheet.locator('label[for="setting-creatorMode"]').last().tap()
+    await expect(
+        sheet.getByRole("switch", { name: "bluefeedと連携" }),
+    ).toBeVisible()
+    await sheet.getByRole("button", { name: "閉じる" }).tap()
+    await expect(
+        dialog.getByRole("button", { name: "特殊文字", exact: true }),
+    ).toBeVisible()
 })
 
 test("画像を選ぶ画面が出ている間は、キーボードが閉じても画面を下げない", async ({
@@ -360,6 +355,14 @@ test("言語は下から出る画面で選び、選んだら入力に戻る", as
     expect(
         await search.evaluate(el => parseFloat(getComputedStyle(el).fontSize)),
     ).toBeGreaterThanOrEqual(16)
+    // 一覧を送っても、題名と×と検索欄は動かない
+    const close = sheet.getByRole("button", { name: "閉じる" })
+    const before = (await close.boundingBox())!.y
+    const list = sheet.getByRole("listbox")
+    expect(await list.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+    await list.evaluate(el => el.scrollTo(0, 1500))
+    expect((await close.boundingBox())!.y).toBe(before)
+    await expect(search).toBeInViewport({ ratio: 1 })
     await search.fill("English")
     await sheet.getByRole("option", { name: "English" }).tap()
     await expect(sheet).toHaveCount(0)
@@ -388,4 +391,112 @@ test("スレッドに追加・削除しても、そのまま入力を続けら�
     await expect(shown).toBeFocused()
     await page.keyboard.type("の続き")
     await expect(shown).toHaveText("1 つ目の続き")
+})
+
+/** 指で動かす */
+const swipe = async (
+    page: Page,
+    from: { x: number; y: number },
+    by: { x?: number; y?: number },
+) => {
+    const client = await page.context().newCDPSession(page)
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", rate = 0) =>
+        client.send("Input.dispatchTouchEvent", {
+            type,
+            touchPoints:
+                type === "touchEnd"
+                    ? []
+                    : [
+                          {
+                              x: from.x + (by.x ?? 0) * rate,
+                              y: from.y + (by.y ?? 0) * rate,
+                          },
+                      ],
+        })
+    await touch("touchStart")
+    for (let i = 1; i <= 10; i++) {
+        await touch("touchMove", i / 10)
+        await page.waitForTimeout(20)
+    }
+    await touch("touchEnd")
+}
+
+test("下に引いて閉じても、指を離したときに入力へ戻る", async ({ page }) => {
+    const { dialog, editor } = await openSheet(page)
+    for (const name of ["投稿の設定", "下書き"]) {
+        await dialog
+            .getByRole("button", {
+                name: name === "下書き" ? name : "誰でも反応可能",
+                exact: name === "下書き",
+            })
+            .tap()
+        const sheet = page.getByRole("dialog", { name, exact: true })
+        await expect(sheet).toBeVisible()
+        await page.waitForTimeout(400)
+        const title = (await sheet.getByRole("heading").boundingBox())!
+        await swipe(page, { x: title.x + 20, y: title.y + 10 }, { y: 220 })
+        // 閉じる動きを待つと、iOS はキーボードを出せない
+        await expect(editor).toBeFocused({ timeout: 150 })
+        await expect(sheet).toHaveCount(0)
+        await expect(editor).toBeFocused()
+    }
+})
+
+test("スレッドを足すたびに、新しい欄が道具の行に隠れず見える", async ({
+    page,
+}) => {
+    const { dialog } = await openSheet(page)
+    await setVisibleHeight(page, KEYBOARD_HEIGHT)
+    const shown = dialog
+        .locator("[data-post-body-editor]")
+        .filter({ visible: true })
+    const add = dialog
+        .getByRole("button", { name: "スレッドに追加" })
+        .filter({ visible: true })
+    for (let i = 0; i < 4; i++) {
+        await add.tap()
+        await expect(shown).toBeFocused()
+        await expect
+            .poll(async () => {
+                const box = (await shown.boundingBox())!
+                const tools = (await add.boundingBox())!
+                return box.y + box.height - tools.y
+            })
+            .toBeLessThanOrEqual(0)
+        expect((await shown.boundingBox())!.y).toBeGreaterThan(40)
+    }
+})
+
+test("知らせは、タップ・左へのスワイプ・×で消せる", async ({ page }) => {
+    const { submit } = await openSheet(page)
+    await page.evaluate(() =>
+        localStorage.setItem("popupIntentInsteadOfWebshare", "true"),
+    )
+    const toast = page.getByTestId("toast")
+    const post = async (text: string) => {
+        await page.keyboard.insertText(text)
+        await submit.tap()
+        await expect(toast).toHaveCount(1)
+        const { lines } = await toast.locator("p").evaluate(el => ({
+            lines:
+                el.clientHeight / parseFloat(getComputedStyle(el).lineHeight),
+        }))
+        expect(lines).toBeLessThan(2.5)
+    }
+    const reopen = async () => {
+        await expect(toast).toHaveCount(0)
+        await page.keyboard.press("Escape")
+        await page.getByRole("button", { name: "新規投稿", exact: true }).tap()
+        await page.waitForTimeout(600)
+    }
+    await post("1 つ目")
+    await toast.locator("p").tap()
+    await reopen()
+    await post("2 つ目")
+    const box = (await toast.boundingBox())!
+    await swipe(page, { x: box.x + 200, y: box.y + 20 }, { x: -120 })
+    await reopen()
+    await post("3 つ目")
+    await toast.getByRole("button", { name: "閉じる" }).tap()
+    await expect(toast).toHaveCount(0)
 })

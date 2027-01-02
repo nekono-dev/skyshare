@@ -37,7 +37,7 @@ const confirm = async (page: Page) => {
 test("投稿フォームで切り替えると加工の種類が変わり、本文と、選んだ加工は残る", async ({
     page,
 }) => {
-    await page.setViewportSize({ width: 390, height: 844 })
+    await page.setViewportSize({ width: 1100, height: 900 })
     await page.goto("/?guest=1")
     await page.waitForLoadState("networkidle")
     await page.locator("[data-post-body-editor]").first().click()

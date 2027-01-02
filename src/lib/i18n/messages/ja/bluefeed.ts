@@ -13,18 +13,11 @@ export const bluefeed = {
     "bluefeed.picker.empty":
         "自分のフィードがありません。{link}で作ってから、もう一度読み込んでください。",
     "bluefeed.picker.reload": "もう一度読み込む",
-    "bluefeed.picker.scheduled": "予約投稿は、フィードに追加できません",
-    "bluefeed.scheduleUnavailable": "フィードに追加する投稿は、予約できません",
     "bluefeed.retry": "再試行",
-    "bluefeed.add.added": "「{name}」に追加しました。",
-    "bluefeed.add.failed": "投稿しましたが、「{name}」に追加できませんでした。",
-    "bluefeed.add.reason.permissionRequired":
+    "bluefeed.permissionRequired":
         "bluefeed を使う権限がありません。{link}と使えます。",
-    "bluefeed.add.reason.feedNotFound":
-        "このアカウントのフィードに見つかりません。",
-    "bluefeed.add.reason.postNotFound":
-        "bluefeed が投稿をまだ見つけられません。少し待ってからお試しください。",
-    "bluefeed.add.reason.unavailable":
-        "bluefeed に接続できないか、受け付けられませんでした。",
     "bluefeed.reauthorize.link": "ログインし直す",
+    "bluefeed.added": "「{name}」に追加しました。",
+    "bluefeed.addFailed": "「{name}」に追加できませんでした。",
+    "bluefeed.addFailed.permission": "フィードに追加できませんでした。",
 } as const

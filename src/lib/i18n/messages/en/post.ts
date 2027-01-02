@@ -140,13 +140,19 @@ export const post = {
 
     "post.composer.draftListLoadFailed": "Failed to load drafts.",
     "post.composer.draftApplied": "Draft loaded.",
-    "post.composer.draftSaveFailed": "Failed to save the draft.",
-    "post.composer.sending": "Sending…",
-    "post.composer.guestProcessing": "Processing…",
+    "post.composer.draftSaveFailed": "Could not save the draft.",
     "post.composer.loadingDrafts": "Loading drafts...",
     "post.composer.draftListTitle": "Drafts & scheduled",
     "post.composer.formAria": "Post form",
     "post.composer.posting": "Posting...",
+    "post.switch.keep": "Keep",
+    "post.switch.confirm": "Switch",
+    "post.switch.toSchedule.title": "Switch to scheduling?",
+    "post.switch.toSchedule.message": "The feed will be cleared.",
+    "post.switch.toFeed.title": "Switch to a feed?",
+    "post.switch.toFeed.message":
+        "The schedule will be cleared, and the post goes out right away.",
+    "post.switch.toFeed.editing": "The scheduled post will be cancelled.",
     "post.creator.buttonOff": "Creator mode (off)",
     "post.creator.buttonOn": "Creator mode (on)",
     "post.creator.clearRunAt.title": "Remove the scheduled time ({date})?",
@@ -168,30 +174,24 @@ export const post = {
     "post.settings.language": "Language",
 
     "post.submit.overlong": "You can't post over 300 characters",
-    "post.submit.postFailed": "Failed to post to Bluesky.",
-    "post.submit.entryCreateFailed":
-        "Posted to Bluesky, but failed to create the Skyshare record.",
-    "post.submit.unexpected": "An unexpected error occurred while posting.",
+    "post.submit.postFailed": "Could not post.",
+    "post.submit.entryCreateFailed": "Posted, but could not create the Entry.",
+    "post.submit.unexpected": "Something went wrong while posting.",
     "post.submit.failed": "Failed to post.",
 
-    "post.share.resultSuccess": "Posted to Bluesky",
-    "post.share.resultGuest": "Added the demo post to the list",
+    "post.share.resultSuccess": "Posted",
+    "post.share.resultGuest": "Posted (demo)",
     "post.share.service.taittsuu": "Taittsuu",
     "post.share.service.mastodon": "Mastodon",
     "post.share.service.misskey": "Misskey",
-    "post.share.service.x": "x.com",
+    "post.share.service.x": "X",
     "post.share.chooseTarget": "{result}. Choose where to share.",
-    "post.share.popupOpened": "{result}. Opened the {service} post screen.",
-    "post.share.popupBlocked":
-        '{result}. Could not open the {service} post screen. Check your popup blocker. A dialog to choose where to share has been opened, and the auto-popup destination is now "Choose when posting".',
-    "post.share.webShareDone": "{result}. Sent the post to the Web Share API.",
-    "post.share.webShareCancelled":
-        "{result}. The Web Share API share was cancelled.",
-    "post.share.reason.unsupported":
-        "Because this browser doesn't support the Web Share API",
-    "post.share.reason.failed": "Because sharing with the Web Share API failed",
+    "post.share.popupOpened": "{result}. Opened {service}.",
+    "post.share.popupBlocked": "{result}, but could not open {service}.",
+    "post.share.webShareDone": "{result} and shared.",
+    "post.share.webShareCancelled": "{result}. Not shared.",
     "post.share.fallbackOpened":
-        "{result}. Opened the post screen. {reason}, the option to open a popup has been turned on.",
+        "{result}. Opened X, as the share menu is unavailable.",
     "post.share.fallbackBlocked":
-        '{result}, but the post screen could not be opened. Check your popup blocker. A dialog to choose where to share has been opened, and the auto-popup destination is now "Choose when posting".',
+        "{result}, but could not open the share screen.",
 } satisfies MessageEntries

@@ -78,3 +78,7 @@
 .selected > button {
   margin-left: auto;
 }
+
+.locked {
+  opacity: 0.4;
+}

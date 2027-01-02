@@ -23,8 +23,8 @@ type ButtonProps = {
   value: Feed | null
   open: boolean
   disabled: boolean
-  /** ボタンを押せない理由（title に出す） */
-  disabledReason?: string
+  /** 一緒に使えない道具を使っているか。薄く見せるが、押すと切り替えるかを聞く */
+  locked?: boolean
   onClick: () => void
 }
 
@@ -33,7 +33,7 @@ export const FeedButton = ({
   value,
   open,
   disabled,
-  disabledReason,
+  locked = false,
   onClick,
 }: ButtonProps) => {
   const { t } = useT()
@@ -44,14 +44,14 @@ export const FeedButton = ({
       aria-label={t("bluefeed.picker.title")}
       aria-pressed={value !== null}
       aria-expanded={open}
-      title={(disabled && disabledReason) || t("bluefeed.picker.title")}
+      title={t("bluefeed.picker.title")}
       disabled={disabled}
       data-testid="feed-picker-button"
       onClick={onClick}
     >
       <img
         src={(value ? feedWhiteIcon : feedIcon).src}
-        className={styles.icon}
+        className={`${styles.icon} ${locked ? styles.locked : ""}`}
         alt=""
       />
     </button>
@@ -125,7 +125,7 @@ const FeedPanel = ({ value, disabled, onChange, onClose }: Props) => {
       ? renderSlots(
           raw(
             result.state === "permissionRequired"
-              ? "bluefeed.add.reason.permissionRequired"
+              ? "bluefeed.permissionRequired"
               : "bluefeed.picker.loadFailed",
           ),
           { link: <a href="/accounts/">{t("bluefeed.reauthorize.link")}</a> },

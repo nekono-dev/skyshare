@@ -236,6 +236,18 @@
   min-width: 32px;
 }
 
+/* 青く塗るボタンは、幅が縮んでも丸のままにする */
+.tool-icons > [aria-pressed="true"] {
+  height: auto;
+  aspect-ratio: 1;
+}
+
+/* 画面に固定した見出しと道具の行の裏に隠れない位置まで送る */
+.text-input-wrapper > [data-post-body-editor] {
+  scroll-margin-top: var(--fixed-header-height, 0px);
+  scroll-margin-bottom: calc(var(--fixed-footer-height, 0px) + 48px);
+}
+
 /* 「キャンセル」のすぐ下に開く確認 */
 .quit-panel {
   grid-column: 1 / -1;

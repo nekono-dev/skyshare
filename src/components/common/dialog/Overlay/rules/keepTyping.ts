@@ -95,7 +95,7 @@ const restore = ({ editor, selected, root, release }: Typing): void => {
     release()
 }
 
-/** 重ねた画面を開いたときに呼ぶ。Output: 閉じたときに呼ぶ関数 */
+/** 重ねた画面を開いたときに呼ぶ。Output: 閉じたときに呼ぶ関数（2 回目からは何もしない） */
 export const keepTyping = (): (() => void) => {
     if (!typing) {
         const active = document.activeElement
@@ -110,7 +110,10 @@ export const keepTyping = (): (() => void) => {
         active.blur()
     }
     openCount += 1
+    let left = false
     return () => {
+        if (left) return
+        left = true
         openCount -= 1
         // 同じ操作で次の画面が開くことがあるため、描画が終わるのを待ってから決める
         queueMicrotask(() => {

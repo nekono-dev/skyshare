@@ -13,7 +13,7 @@ export const schedule = {
     "schedule.updated": "The scheduled post was updated.",
     "schedule.cancelled": "The scheduled post was cancelled.",
     "schedule.loadingEdit": "Loading the scheduled post…",
-    "schedule.applied": "Loaded the scheduled post into the form.",
+    "schedule.applied": "Loaded the scheduled post.",
     "schedule.picker.button": "Set a schedule",
     "schedule.picker.title": "Schedule",
     "schedule.picker.runAt": "Post at",
@@ -95,10 +95,10 @@ export const schedule = {
     "schedule.list.deleteConfirm": "Delete",
     "schedule.error.invalid": "The scheduled post is not valid.",
     "schedule.error.notFound":
-        "The scheduled post was not found. It may have been published or cancelled.",
+        "Not found. It may have been posted or cancelled.",
     "schedule.error.running": "It is running and cannot be changed now.",
     "schedule.error.tooMany":
-        "You have reached the limit of scheduled posts. Cancel ones you no longer need first.",
+        "You have too many scheduled posts. Cancel some first.",
     "schedule.error.server": "Failed to process the scheduled post.",
     "schedule.failure.CredentialMissing":
         "The permission for scheduling was missing. Restore the post to the form and schedule it again.",
@@ -121,28 +121,22 @@ export const schedule = {
     "schedule.list.cancelTitle": "Cancel the scheduled post",
     "schedule.list.cancelMessage":
         "This cancels the scheduled post and deletes its content. Continue?",
-    "schedule.error.permissionRequired":
-        "Permission to use Chronosky is missing. Allow it in Settings.",
+    "schedule.error.permissionRequired": "Allow Chronosky in Settings first.",
     "schedule.error.signupRequired":
-        "You are not signed up for Chronosky. Follow the guide in Settings to sign up.",
-    "schedule.error.unavailable":
-        "Could not connect to Chronosky. Please try again later.",
+        "Sign up for Chronosky from Settings first.",
+    "schedule.error.unavailable": "Could not reach Chronosky. Try again later.",
     "schedule.error.slotTaken":
-        "This is too close to another scheduled post. Choose another time (the free plan requires at least 10 minutes between posts).",
-    "schedule.error.tooSoon":
-        "The time is too soon. Choose a time more than 5 minutes from now.",
-    "schedule.error.tooLate":
-        "The time is beyond the range allowed by your Chronosky plan.",
-    "schedule.error.monthlyLimit":
-        "You have reached the number of posts you can schedule on Chronosky in 30 days.",
+        "Too close to another scheduled post (10+ minutes on the free plan).",
+    "schedule.error.tooSoon": "Choose a time more than 5 minutes from now.",
+    "schedule.error.tooLate": "Your plan does not allow a time that far ahead.",
+    "schedule.error.monthlyLimit": "You reached your plan's 30-day limit.",
     "schedule.error.threadTooLong":
-        "The thread has more posts than your Chronosky plan allows.",
+        "The thread is longer than your plan allows.",
     "schedule.error.imagesTooLarge":
-        "The images exceed the limit for scheduling (35 images and 10 MB in total).",
-    "schedule.error.unsupported":
-        "This scheduled post has content that Skyshare cannot edit, such as a video or quote. Edit it on Chronosky.",
+        "Images exceed the limit (35 images, 10 MB).",
+    "schedule.error.unsupported": "This can only be edited on Chronosky.",
     "schedule.error.notRecreated":
-        "The original was cancelled, but the new version could not be scheduled. Your input is still here. Press “Schedule” again.",
+        "The original was cancelled. Press Schedule again.",
     "schedule.error.imageMissing":
         "Could not load the images of the scheduled post.",
 } satisfies MessageEntries

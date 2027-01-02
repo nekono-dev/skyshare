@@ -63,3 +63,7 @@
 :local(.slot)[data-full="true"] :local(.slot-used) {
   background: var(--color-red-text);
 }
+
+:local(.locked) {
+  opacity: 0.4;
+}

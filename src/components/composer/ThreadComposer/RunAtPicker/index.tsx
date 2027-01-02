@@ -48,6 +48,8 @@ type ButtonProps = {
   disabled: boolean
   /** ボタンを押せない理由（title に出す） */
   disabledReason?: string
+  /** 一緒に使えない道具を使っているか。薄く見せるが、押すと切り替えるかを聞く */
+  locked?: boolean
   onClick: () => void
 }
 
@@ -57,6 +59,7 @@ export const RunAtButton = ({
   open,
   disabled,
   disabledReason,
+  locked = false,
   onClick,
 }: ButtonProps) => {
   const { t } = useT()
@@ -76,7 +79,7 @@ export const RunAtButton = ({
         src={value ? calendarWhiteIcon.src : calendarIcon.src}
         width={18}
         height={18}
-        className={styles.icon}
+        className={`${styles.icon} ${locked ? styles.locked : ""}`}
         alt=""
       />
     </button>

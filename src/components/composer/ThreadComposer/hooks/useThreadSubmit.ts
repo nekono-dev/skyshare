@@ -2,10 +2,11 @@
  * 投稿・予約の送信状態、結果表示、成功後の後処理を管理する。
  * リクエスト本文の組み立てと共有先の分岐は純粋な判断関数へ委ねる。
  */
+import { showToast } from "@/lib/platform/toast"
 import { type Dispatch, type SetStateAction, useRef, useState } from "react"
 import { RichText } from "@atproto/api"
 import type { CreateScheduleBody } from "@/client/openapi/model"
-import { deferMessage, type DeferredMessage } from "@/lib/i18n/translate"
+import { deferMessage } from "@/lib/i18n/translate"
 import type { IntentShareRequest } from "@/components/share/IntentShareDialog"
 import { detectLinkFacets, extractTagsFromFacets } from "@/lib/atproto/richtext"
 import { addHashtagsToHistory } from "@/lib/settings/hashtagHistorySettings"
@@ -39,8 +40,6 @@ import type { SegmentState } from "../rules/segments"
 export type UseThreadSubmitParams = {
     segments: SegmentState[]
     rootSegment: SegmentState
-    setStatus: Dispatch<SetStateAction<DeferredMessage | null>>
-    setStatusColor: Dispatch<SetStateAction<string | undefined>>
     target: ReturnType<typeof submitTarget>
     canSubmitNow: boolean
     guestMode: boolean
@@ -97,8 +96,6 @@ const recordUsedHashtagsToHistory = (
 export const useThreadSubmit = ({
     segments,
     rootSegment,
-    setStatus,
-    setStatusColor,
     target,
     canSubmitNow,
     guestMode,
@@ -138,8 +135,6 @@ export const useThreadSubmit = ({
         scheduleTarget: Exclude<typeof target, { kind: "post" }>,
     ) => {
         setIsSubmitting(true)
-        setStatus(deferMessage("schedule.sending"))
-        setStatusColor(undefined)
         try {
             const built = await buildThreadRequestBody({
                 segments,
@@ -147,8 +142,7 @@ export const useThreadSubmit = ({
                 manualImageAttach: true,
             })
             if (!built.ok) {
-                setStatus(deferMessage(built.messageKey))
-                setStatusColor("#b00")
+                showToast("error", deferMessage(built.messageKey))
                 return
             }
             const result = await submitSchedule(
@@ -169,8 +163,7 @@ export const useThreadSubmit = ({
                         runAt: scheduleTarget.runAt,
                     })
                 }
-                setStatus(deferMessage(result.messageKey))
-                setStatusColor("#b00")
+                showToast("error", deferMessage(result.messageKey))
                 return
             }
             segments.forEach(segment =>
@@ -185,18 +178,17 @@ export const useThreadSubmit = ({
                 nextRootPostGate = readPostGateDefaultSetting()
             }
             resetInputFields(nextRootPostGate)
-            setStatus(
+            showToast(
+                "success",
                 deferMessage(
                     scheduleTarget.kind === "create"
                         ? "schedule.created"
                         : "schedule.updated",
                 ),
             )
-            setStatusColor("green")
         } catch (err) {
             console.error(err)
-            setStatus(deferMessage("error.network"))
-            setStatusColor("#b00")
+            showToast("error", deferMessage("error.network"))
         } finally {
             setIsSubmitting(false)
         }
@@ -245,14 +237,6 @@ export const useThreadSubmit = ({
         const popupWindow = willAutoPopup ? preOpenPopupWindow() : null
 
         setIsSubmitting(true)
-        setStatus(
-            deferMessage(
-                guestMode
-                    ? "post.composer.guestProcessing"
-                    : "post.composer.sending",
-            ),
-        )
-        setStatusColor(undefined)
 
         try {
             // 「投稿後にデフォルト値を更新する」がONなら今回使った（先頭セグメントの）設定を
@@ -273,8 +257,7 @@ export const useThreadSubmit = ({
 
             if (!result.ok) {
                 popupWindow?.close()
-                setStatusColor("#b00")
-                setStatus(deferMessage(result.messageKey))
+                showToast("error", deferMessage(result.messageKey))
                 return
             }
 
@@ -360,13 +343,11 @@ export const useThreadSubmit = ({
                 }
             }
             resetInputFields(nextRootPostGate)
-            setStatus({ format: dispatch.status })
-            setStatusColor(dispatch.statusColor)
+            showToast("success", { format: dispatch.status })
         } catch (err) {
             popupWindow?.close()
             console.error(err)
-            setStatusColor("#b00")
-            setStatus(deferMessage("error.network"))
+            showToast("error", deferMessage("error.network"))
         } finally {
             setIsSubmitting(false)
         }

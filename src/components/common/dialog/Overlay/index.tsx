@@ -84,6 +84,7 @@ const Overlay: React.FC<Props> = ({
   const pressedOnBackdrop = useRef(false)
   const instanceIdRef = useRef<symbol | undefined>(undefined)
   if (!instanceIdRef.current) instanceIdRef.current = Symbol("overlay")
+  const backToTypingRef = useRef(() => {})
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
 
@@ -112,15 +113,23 @@ const Overlay: React.FC<Props> = ({
 
   // 投稿フォームに重ねて開いたとき、閉じたら入力の続きへ戻す
   useLayoutEffect(() => {
-    if (open && mobile && window.matchMedia(MOBILE_QUERY).matches)
-      return keepTyping()
+    if (!open || !mobile || !window.matchMedia(MOBILE_QUERY).matches) return
+    const back = keepTyping()
+    backToTypingRef.current = back
+    return back
   }, [open, mobile])
 
   useEffect(() => {
     const content = contentRef.current
     if (!open || !mobile || !content) return
     if (!window.matchMedia(MOBILE_QUERY).matches) return
-    const detach = [attachSheetDrag(content, () => onCloseRef.current())]
+    const detach = [
+      attachSheetDrag(
+        content,
+        () => onCloseRef.current(),
+        () => backToTypingRef.current(),
+      ),
+    ]
     if (mobile === "tall-sheet")
       detach.push(attachVisibleArea(content.parentElement!))
     return () => detach.forEach(fn => fn())

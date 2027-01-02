@@ -3,10 +3,6 @@
   height: var(--size-icon-button);
 }
 
-.panel {
-  margin: var(--space-2) 0;
-}
-
 /* 行が高さを持っているため、欄の上下の余白はほとんど要らない */
 .sections {
   margin-block: calc(-1 * var(--space-2));
