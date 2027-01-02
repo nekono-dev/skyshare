@@ -11,6 +11,8 @@ class FakeTarget extends EventTarget {
 
 const stubBrowser = (viewport: object, storage: string | null = null) => {
     vi.stubGlobal("Element", FakeTarget)
+    vi.stubGlobal("requestAnimationFrame", () => 0)
+    vi.stubGlobal("cancelAnimationFrame", () => {})
     vi.stubGlobal("document", { activeElement: new FakeTarget() })
     vi.stubGlobal("window", {
         visualViewport: viewport,
@@ -21,7 +23,8 @@ const stubBrowser = (viewport: object, storage: string | null = null) => {
     })
 }
 
-const fakeElement = () => {
+/** `containsFocus`: 開いた時点で、中の入力欄がフォーカスされているか */
+const fakeElement = (containsFocus = false) => {
     const values = new Map<string, string>()
     const attributes = new Set<string>()
     return {
@@ -32,6 +35,7 @@ const fakeElement = () => {
                 on ? attributes.add(name) : attributes.delete(name),
             removeAttribute: (name: string) => attributes.delete(name),
             hasAttribute: (name: string) => attributes.has(name),
+            contains: () => containsFocus,
             style: {
                 getPropertyValue: (k: string) => values.get(k) ?? "",
                 setProperty: (k: string, v: string) => values.set(k, v),
@@ -44,6 +48,20 @@ const fakeElement = () => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe("attachVisibleArea", () => {
+    it("開いたときに入力欄がフォーカスされていれば、キーボードが出る前に収める", () => {
+        const viewport = Object.assign(new EventTarget(), {
+            offsetTop: 0,
+            height: 844,
+            scale: 1,
+        })
+        stubBrowser(viewport, "390:500")
+        const { values, attributes, element } = fakeElement(true)
+        const detach = attachVisibleArea(element)
+        expect(values.get("--visible-height")).toBe("500px")
+        expect(attributes.has("data-keyboard-open")).toBe(true)
+        detach()
+    })
+
     it("キーボードで狭くなった範囲を渡し、外すと元に戻す", () => {
         const viewport = Object.assign(new EventTarget(), {
             offsetTop: 0,
