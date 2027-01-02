@@ -7,8 +7,11 @@ import { fakeRequestPaths, loginWithAppPassword } from "./support"
 const ADD = "POST /xrpc/app.bluefeed.feed.addPosts"
 const LIST = "GET /xrpc/app.bluefeed.feed.listFeeds"
 const openButton = (page: Page) => page.getByTestId("feed-picker-button")
+/** フィードの一覧。スマホでは下から出る画面、広い画面ではその場で開く欄 */
 const panel = (page: Page) =>
-    page.getByRole("group", { name: "フィードに追加" })
+    page
+        .getByRole("dialog", { name: "フィードに追加" })
+        .or(page.getByRole("group", { name: "フィードに追加" }))
 const selected = (page: Page) => page.getByTestId("selected-feed")
 const notice = (page: Page) => page.getByTestId("feed-add-notice")
 
@@ -64,6 +67,9 @@ test("連携をオンにしてフィードを選び、投稿すると、その�
 
     // 一覧は 4 つ半だけ見せ、残りは欄の中を送る
     await openButton(page).click()
+    await expect(
+        page.getByRole("dialog", { name: "フィードに追加" }),
+    ).toBeVisible()
     const list = panel(page).getByRole("radiogroup")
     await expect(list.getByRole("radio")).toHaveCount(7)
     const { rows, hidden } = await list.evaluate(el => ({

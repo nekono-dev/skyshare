@@ -3,10 +3,6 @@
   height: var(--size-icon-button);
 }
 
-.panel {
-  margin: var(--space-2) 0;
-}
-
 /* カードの中は一律ではみ出しを隠すため、ボタンの広げた押せる範囲が切れて横にずれないよう戻す */
 .head,
 .selected {

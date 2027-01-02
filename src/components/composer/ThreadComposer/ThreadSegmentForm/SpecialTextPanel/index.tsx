@@ -1,7 +1,8 @@
 /**
  * 選んだ文字（なければ本文全体）の書体を変える欄。見本を押すと、その場で本文が置き換わる。
  *
- * - 本文の選択を保つため、ボタンを押しても入力欄からフォーカスを移さない。
+ * - 本文の選択を保つため、ボタンを押しても入力欄からフォーカスを移さない。スマホでは下から出る画面で開くため、
+ *   開いたときの選択を覚えておき、閉じたときに戻す。
  * - 変えた後も同じ文字を選んだままにし、続けて別の書体を試せるようにする。
  */
 import {
@@ -11,7 +12,6 @@ import {
   useState,
   type RefObject,
 } from "react"
-import InlinePanel from "@/components/common/section/InlinePanel"
 import PanelIconButton from "@/components/common/section/PanelIconButton"
 import { useT } from "@/components/i18n/useTranslation"
 import {
@@ -25,6 +25,8 @@ import {
   type SpecialTextStyle,
   type TextRange,
 } from "../../rules/specialText"
+import ToolPanel from "../../ToolPanel"
+import { useMobileLayout } from "../../ToolPanel/useMobileLayout"
 import styles from "./index.module.css"
 
 type Props = {
@@ -49,6 +51,12 @@ const fitNames = (list: HTMLElement) => {
     list.dataset.names = "hidden"
 }
 
+/** 入力欄にフォーカスがあるときの、選んでいる範囲。選んでいなければ null */
+const readSelection = (editor: HTMLDivElement): TextRange | null => {
+  const range = getPlainTextSelection(editor)
+  return range && range.start !== range.end ? range : null
+}
+
 const SpecialTextPanel = ({
   text,
   onChange,
@@ -57,7 +65,14 @@ const SpecialTextPanel = ({
   onClose,
 }: Props) => {
   const { t } = useT()
-  const [selected, setSelected] = useState<TextRange | null>(null)
+  const mobile = useMobileLayout()
+  /** 開いたときに入力していたか */
+  const [wasTyping] = useState(
+    () => document.activeElement === editorRef.current,
+  )
+  const [selected, setSelected] = useState<TextRange | null>(() =>
+    wasTyping && editorRef.current ? readSelection(editorRef.current) : null,
+  )
   const [helpOpen, setHelpOpen] = useState(false)
   const restoreRef = useRef<TextRange | null>(null)
 
@@ -66,8 +81,7 @@ const SpecialTextPanel = ({
       const editor = editorRef.current
       // 入力欄から離れている間の変化では、最後に選んだ範囲を保つ
       if (!editor || document.activeElement !== editor) return
-      const range = getPlainTextSelection(editor)
-      setSelected(range && range.start !== range.end ? range : null)
+      setSelected(readSelection(editor))
     }
     read()
     document.addEventListener("selectionchange", read)
@@ -98,6 +112,14 @@ const SpecialTextPanel = ({
     onChange(next.text)
   }
 
+  const close = () => {
+    onClose()
+    const editor = editorRef.current
+    if (!mobile || !wasTyping || !editor) return
+    editor.focus({ preventScroll: true })
+    if (range) setPlainTextSelection(editor, range)
+  }
+
   const samples = SPECIAL_TEXT_STYLES.map(style => ({
     style,
     sample: specialTextSample(text, range, style),
@@ -121,44 +143,57 @@ const SpecialTextPanel = ({
     return () => observer.disconnect()
   }, [shownKey])
 
+  const status = (
+    <span className={styles.note} role="status">
+      {t(range ? "post.special.selected" : "post.special.whole")}
+    </span>
+  )
+  const tools = (
+    <>
+      <PanelIconButton
+        kind="info"
+        ariaLabel={t("common.about", { name: t("post.special.title") })}
+        expanded={helpOpen}
+        onMouseDown={keepSelection}
+        onClick={() => setHelpOpen(open => !open)}
+      />
+      <button
+        type="button"
+        className={styles.reset}
+        disabled={disabled || applySpecialText(text, range, null).text === text}
+        onMouseDown={keepSelection}
+        onClick={() => apply(null)}
+      >
+        {t("post.special.reset")}
+      </button>
+    </>
+  )
   return (
-    <InlinePanel
-      reveal
-      ariaLabel={t("post.special.title")}
-      className={styles.panel}
-    >
-      <div className={styles.head}>
-        <strong>{t("post.special.title")}</strong>
-        <span className={styles.note} role="status">
-          {t(range ? "post.special.selected" : "post.special.whole")}
-        </span>
+    <ToolPanel
+      title={t("post.special.title")}
+      onClose={close}
+      headerAction={
         <span className={styles.actions}>
-          <PanelIconButton
-            kind="info"
-            ariaLabel={t("common.about", { name: t("post.special.title") })}
-            expanded={helpOpen}
-            onMouseDown={keepSelection}
-            onClick={() => setHelpOpen(open => !open)}
-          />
-          <button
-            type="button"
-            className={styles.reset}
-            disabled={
-              disabled || applySpecialText(text, range, null).text === text
-            }
-            onMouseDown={keepSelection}
-            onClick={() => apply(null)}
-          >
-            {t("post.special.reset")}
-          </button>
-          <PanelIconButton
-            kind="close"
-            ariaLabel={t("common.close")}
-            onMouseDown={keepSelection}
-            onClick={onClose}
-          />
+          {status}
+          {tools}
         </span>
-      </div>
+      }
+      inlineHead={
+        <div className={styles.head}>
+          <strong>{t("post.special.title")}</strong>
+          {status}
+          <span className={styles.actions}>
+            {tools}
+            <PanelIconButton
+              kind="close"
+              ariaLabel={t("common.close")}
+              onMouseDown={keepSelection}
+              onClick={close}
+            />
+          </span>
+        </div>
+      }
+    >
       {helpOpen && <p className={styles.note}>{t("post.special.note")}</p>}
       <div ref={listRef} className={styles.list}>
         {shown.map(({ style, sample }) => (
@@ -181,7 +216,7 @@ const SpecialTextPanel = ({
           </button>
         ))}
       </div>
-    </InlinePanel>
+    </ToolPanel>
   )
 }
 

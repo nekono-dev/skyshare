@@ -7,7 +7,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { listBluefeedFeeds } from "@/client/openapi/client"
 import type { ListBluefeedFeeds200 } from "@/client/openapi/model"
-import InlinePanel from "@/components/common/section/InlinePanel"
 import PanelIconButton from "@/components/common/section/PanelIconButton"
 import { renderSlots } from "@/components/i18n/renderSlots"
 import { useT } from "@/components/i18n/useTranslation"
@@ -16,6 +15,7 @@ import feedWhiteIcon from "@/images/feed-white.svg"
 import type { Feed } from "@/lib/bluefeed/client"
 import { BLUEFEED_URL } from "@/lib/bluefeed/service"
 import ui from "@/styles/ui.module.css"
+import ToolPanel from "../ToolPanel"
 import styles from "./index.module.css"
 
 type ButtonProps = {
@@ -143,20 +143,22 @@ const FeedPanel = ({ value, disabled, onChange, onClose }: Props) => {
     ...(feeds ?? []).map(feed => ({ key: feed.rkey, label: feed.name, feed })),
   ]
   return (
-    <InlinePanel
-      reveal
-      ariaLabel={t("bluefeed.picker.title")}
-      className={styles.panel}
+    <ToolPanel
+      title={t("bluefeed.picker.title")}
+      onClose={onClose}
+      headerAction={<span className={styles.note}>bluefeed</span>}
+      inlineHead={
+        <div className={styles.head}>
+          <strong>{t("bluefeed.picker.title")}</strong>
+          <span className={styles.note}>bluefeed</span>
+          <PanelIconButton
+            kind="close"
+            ariaLabel={t("common.close")}
+            onClick={onClose}
+          />
+        </div>
+      }
     >
-      <div className={styles.head}>
-        <strong>{t("bluefeed.picker.title")}</strong>
-        <span className={styles.note}>bluefeed</span>
-        <PanelIconButton
-          kind="close"
-          ariaLabel={t("common.close")}
-          onClick={onClose}
-        />
-      </div>
       {message && (
         <p className={styles.message} role="status">
           {message}
@@ -200,7 +202,7 @@ const FeedPanel = ({ value, disabled, onChange, onClose }: Props) => {
           ))}
         </div>
       )}
-    </InlinePanel>
+    </ToolPanel>
   )
 }
 
