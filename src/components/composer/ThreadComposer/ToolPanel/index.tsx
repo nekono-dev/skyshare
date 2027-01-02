@@ -1,9 +1,7 @@
 /**
  * 投稿フォームの道具（特殊文字・予約日時・フィード）の欄。スマホでは下から出る画面に、広い画面ではその場で開く。
- *
- * - スマホでは、開くときにキーボードを閉じる。出たままだと、下から出る画面が隠れるため。
  */
-import { useEffect, type ReactNode } from "react"
+import type { ReactNode } from "react"
 import SettingsDialog from "@/components/common/dialog/SettingsDialog"
 import InlinePanel from "@/components/common/section/InlinePanel"
 import styles from "./index.module.css"
@@ -33,10 +31,6 @@ const ToolPanel = ({
   children,
 }: Props) => {
   const mobile = useMobileLayout()
-  useEffect(() => {
-    if (mobile && document.activeElement instanceof HTMLElement)
-      document.activeElement.blur()
-  }, [mobile])
   if (mobile)
     return (
       <SettingsDialog

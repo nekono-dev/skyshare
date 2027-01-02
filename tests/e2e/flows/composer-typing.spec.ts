@@ -75,7 +75,7 @@ test("キーボードが出ている間だけ共有先を隠す。返信でき�
         settings.getByRole("button", { name: "誰でも反応可能" }),
     ).toBeVisible()
     await expect(
-        settings.getByRole("combobox", { name: "投稿言語" }),
+        settings.getByRole("button", { name: /^投稿言語/ }),
     ).toBeVisible()
     await expect(
         dialog.getByRole("button", { name: "写真・動画を追加" }),
@@ -301,4 +301,91 @@ test("画像を選ぶ画面が出ている間は、キーボードが閉じて�
     await chooser.setFiles("public/materials/sample-photo.png")
     await expect(page.getByTestId("media-count")).toHaveText("1")
     await expect(targets).toBeVisible()
+})
+
+test("入力中に開いた画面の間はフォームを下げず、閉じたら選択したまま入力に戻る", async ({
+    page,
+}) => {
+    await page.addInitScript(() => localStorage.setItem("creatorMode", "true"))
+    const { dialog, editor, bottomOf } = await openSheet(page)
+    await page.keyboard.type("Hello world")
+    for (let i = 0; i < 5; i++) await page.keyboard.press("Shift+ArrowLeft")
+    await setVisibleHeight(page, KEYBOARD_HEIGHT)
+    const before = await bottomOf()
+
+    const openers = {
+        特殊文字: dialog.getByRole("button", { name: "特殊文字", exact: true }),
+        投稿の設定: dialog.getByRole("button", { name: "誰でも反応可能" }),
+        投稿言語: dialog.getByRole("button", { name: /^投稿言語/ }),
+        下書き: dialog.getByRole("button", { name: "下書き", exact: true }),
+    }
+    for (const [name, opener] of Object.entries(openers)) {
+        await opener.tap()
+        const sheet = page.getByRole("dialog", { name, exact: true })
+        await expect(sheet, name).toBeVisible()
+        // 入力欄から離れ、キーボードが閉じる
+        await expect(editor).not.toBeFocused()
+        await setVisibleHeight(page, 844)
+        await page.waitForTimeout(1200)
+        expect(await bottomOf(), `${name}を開いている間`).toBe(before)
+
+        await sheet.getByRole("button", { name: "閉じる" }).tap()
+        await expect(sheet).toHaveCount(0)
+        await expect(editor, name).toBeFocused()
+        expect(await bottomOf(), `${name}を閉じた直後`).toBe(before)
+        await setVisibleHeight(page, KEYBOARD_HEIGHT)
+        expect(await bottomOf()).toBe(before)
+        expect(await page.evaluate(() => String(getSelection()))).toBe("world")
+    }
+
+    // 入力していないときは、閉じてもキーボードを出さない
+    await editor.evaluate((element: HTMLElement) => element.blur())
+    await setVisibleHeight(page, 844)
+    await page.waitForTimeout(1200)
+    await openers.投稿の設定.tap()
+    await page
+        .getByRole("dialog", { name: "投稿の設定" })
+        .getByRole("button", { name: "閉じる" })
+        .tap()
+    await expect(editor).not.toBeFocused()
+})
+
+test("言語は下から出る画面で選び、選んだら入力に戻る", async ({ page }) => {
+    const { dialog, editor } = await openSheet(page)
+    await dialog.getByRole("button", { name: "投稿言語: 日本語" }).tap()
+    const sheet = page.getByRole("dialog", { name: "投稿言語" })
+    await expect(sheet.getByRole("option", { name: "日本語" })).toBeInViewport()
+    const search = sheet.getByRole("searchbox")
+    // iOS は、16px より小さい字の入力欄にフォーカスすると画面を拡大する
+    expect(
+        await search.evaluate(el => parseFloat(getComputedStyle(el).fontSize)),
+    ).toBeGreaterThanOrEqual(16)
+    await search.fill("English")
+    await sheet.getByRole("option", { name: "English" }).tap()
+    await expect(sheet).toHaveCount(0)
+    await expect(
+        dialog.getByRole("button", { name: "投稿言語: English" }),
+    ).toBeVisible()
+    await expect(editor).toBeFocused()
+})
+
+test("スレッドに追加・削除しても、そのまま入力を続けられる", async ({
+    page,
+}) => {
+    const { dialog } = await openSheet(page)
+    const shown = dialog
+        .locator("[data-post-body-editor]")
+        .filter({ visible: true })
+    await page.keyboard.type("1 つ目")
+    await dialog
+        .getByRole("button", { name: "スレッドに追加" })
+        .filter({ visible: true })
+        .tap()
+    await expect(shown).toBeFocused()
+    await page.keyboard.type("2 つ目")
+    await expect(shown).toHaveText("2 つ目")
+    await dialog.getByRole("button", { name: "この投稿を削除" }).tap()
+    await expect(shown).toBeFocused()
+    await page.keyboard.type("の続き")
+    await expect(shown).toHaveText("1 つ目の続き")
 })

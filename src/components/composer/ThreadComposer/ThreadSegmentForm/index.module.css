@@ -297,6 +297,13 @@
 
 /* 狭い画面でも「誰でも反応可能」と言語が省略されず、「下書き・予約」と並ぶ大きさ */
 @media (max-width: 639px) {
+  /* 言語の名前は切らさず、「誰でも反応可能」のほうを短くする */
+  .settings-language {
+    flex: none;
+    min-width: 0;
+    max-width: 7rem;
+  }
+
   .settings-row,
   .settings-language {
     --font-size-sm: 0.875rem;

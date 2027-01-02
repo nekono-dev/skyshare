@@ -45,6 +45,8 @@ import {
 
 /** 下書きを 1 回に取得する件数 */
 const DRAFT_PAGE_SIZE = 20
+/** 一覧の取得を打ち切るまでの長さ（ミリ秒） */
+const LIST_TIMEOUT_MS = 20_000
 
 // 読み込んだ下書きの元の内容。保存のときに更新するか、新規に作るかを決める
 export type LoadedDraft = {
@@ -157,7 +159,11 @@ export const useDraftFlow = ({
         try {
             const res = await (guestMode
                 ? getGuestDrafts()
-                : getDrafts({ limit: DRAFT_PAGE_SIZE, cursor }))
+                : getDrafts(
+                      { limit: DRAFT_PAGE_SIZE, cursor },
+                      // 応答が返らないまま、読み込み中で止まらないようにする
+                      { signal: AbortSignal.timeout(LIST_TIMEOUT_MS) },
+                  ))
             if (res.status !== 200) {
                 setDraftListError("post.composer.draftListLoadFailed")
                 return
@@ -430,6 +436,7 @@ export const useDraftFlow = ({
         setIsSavingDraft,
         resetInputFields,
         openDraftPicker,
+        reloadDrafts: () => void loadDrafts(),
         applyDraftToForm,
         deleteDraftSilently,
         hasUnsavedDraftChanges,

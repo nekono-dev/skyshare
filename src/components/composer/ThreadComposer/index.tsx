@@ -7,7 +7,7 @@
 import { useLocale, useT } from "@/components/i18n/useTranslation"
 import { uploadGuestVideo } from "@/lib/guest"
 import { type DeferredMessage } from "@/lib/i18n/translate"
-import { createPortal } from "react-dom"
+import { createPortal, flushSync } from "react-dom"
 import {
   forwardRef,
   useEffect,
@@ -17,6 +17,10 @@ import {
   useState,
 } from "react"
 import Loading from "@/components/common/Loading"
+import {
+  focusEditor,
+  shownEditorIn,
+} from "@/components/common/dialog/Overlay/rules/keepTyping"
 import { MAX_THREAD_POST_COUNT } from "@/lib/atproto/post"
 import {
   readPostGateDefaultSetting,
@@ -266,6 +270,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
       draftListLoading,
       hasMoreDrafts,
       loadMoreDrafts,
+      reloadDrafts,
       draftListError,
       loadedDraft,
       setLoadedDraft,
@@ -357,14 +362,25 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
       },
     }))
 
+    /** 編集する投稿を変え、そのまま入力を続けられるようにする。操作の中で同期的に移し、キーボードを閉じさせない */
+    const focusAfter = (change: () => void) => {
+      flushSync(change)
+      const editor = shownEditorIn(entryFormRef.current)
+      if (!editor) return
+      focusEditor(editor)
+      editor.scrollIntoView({ block: "nearest" })
+    }
+
     /**
      * 「スレッドに追加」導線。末尾に空のセグメントを追加し、それを編集対象にする。
      */
     const handleAddSegment = () => {
       if (segments.length >= MAX_THREAD_POST_COUNT) return
       const nextIndex = segments.length
-      setSegments(prev => addSegment(prev, languageCode))
-      setActiveIndex(nextIndex)
+      focusAfter(() => {
+        setSegments(prev => addSegment(prev, languageCode))
+        setActiveIndex(nextIndex)
+      })
     }
 
     /**
@@ -378,12 +394,18 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
      */
     const handleRemoveSegment = (index: number) => {
       if (!canRemoveSegment(index)) return
-      setSegments(prev => removeSegment(prev, index))
-      setActiveIndex(prevActive => {
-        if (index < prevActive) return prevActive - 1
-        if (index === prevActive) return Math.max(0, index - 1)
-        return prevActive
-      })
+      const change = () => {
+        setSegments(prev => removeSegment(prev, index))
+        setActiveIndex(prevActive => {
+          if (index < prevActive) return prevActive - 1
+          if (index === prevActive) return Math.max(0, index - 1)
+          return prevActive
+        })
+      }
+      // 入力していなければ、キーボードを出さない
+      if (document.activeElement?.matches("[data-post-body-editor]"))
+        focusAfter(change)
+      else change()
     }
 
     // いずれかのセグメントがバックエンドの投稿条件を満たさない間は投稿ボタンを無効化する
@@ -570,6 +592,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
           draftListLoading={draftListLoading}
           hasMoreDrafts={hasMoreDrafts}
           loadMoreDrafts={loadMoreDrafts}
+          reloadDrafts={reloadDrafts}
           draftModalOpen={draftModalOpen}
           setDraftModalOpen={setDraftModalOpen}
           setDraftItems={setDraftItems}
@@ -590,6 +613,15 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
         />
         <div
           className={`${ui["base-card"]} ${ui["dialog-card"]} ${ui["base-padding"]} ${variant === "dialog" ? styles.fill : styles.inline}`}
+          // 入力中にボタンを押しても、本文からフォーカスを外さない（キーボードが閉じて画面が動くため）
+          onMouseDown={event => {
+            if (
+              event.target instanceof Element &&
+              event.target.closest("button") &&
+              document.activeElement?.matches("[data-post-body-editor]")
+            )
+              event.preventDefault()
+          }}
         >
           {isSubmitting && (
             <Loading
@@ -623,7 +655,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
                 variant={variant}
                 hashtagSuggestEnabled={hashtagSuggestEnabled}
                 mentionSuggestEnabled={mentionSuggestEnabled}
-                onActivate={() => setActiveIndex(index)}
+                onActivate={() => focusAfter(() => setActiveIndex(index))}
                 canAddSegment={segments.length < MAX_THREAD_POST_COUNT}
                 onThumbnailPendingChange={pending =>
                   setPendingMaskSegmentIds(prev =>

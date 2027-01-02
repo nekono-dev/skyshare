@@ -1,0 +1,51 @@
+.button {
+  max-width: 100%;
+  /* 隣の「誰でも反応可能」のボタンの余白が、そのまま間隔になる */
+  margin-inline: 0;
+  padding-inline: 0;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 一覧を送っても、検索欄は上に残す */
+.search {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-bottom: var(--space-1);
+  background: var(--color-card-bg);
+}
+
+.empty {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.option[aria-selected="true"] {
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+
+.option[aria-selected="true"]::after {
+  content: "✓" / "";
+  margin-left: auto;
+}

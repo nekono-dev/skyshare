@@ -5,8 +5,9 @@
  * - Esc は最前面のインスタンスだけが処理し、スクロール位置は共有ロックで復元する。
  * - ブラウザでは `document.body` に portal 描画する。
  */
-import React, { useEffect, useRef } from "react"
+import React, { useEffect, useLayoutEffect, useRef } from "react"
 import { createPortal } from "react-dom"
+import { keepTyping } from "./rules/keepTyping"
 import { acquireScrollLock, releaseScrollLock } from "./rules/scrollLock"
 import { attachSheetDrag } from "./rules/sheetDrag"
 import { attachVisibleArea } from "./rules/visibleArea"
@@ -108,6 +109,12 @@ const Overlay: React.FC<Props> = ({
       if (idx !== -1) openOverlayStack.splice(idx, 1)
     }
   }, [open])
+
+  // 投稿フォームに重ねて開いたとき、閉じたら入力の続きへ戻す
+  useLayoutEffect(() => {
+    if (open && mobile && window.matchMedia(MOBILE_QUERY).matches)
+      return keepTyping()
+  }, [open, mobile])
 
   useEffect(() => {
     const content = contentRef.current

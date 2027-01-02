@@ -2,6 +2,7 @@
  * 画面の上端の余白と、背景の無いボタンの余白・反応を確かめる。
  */
 import { expect, test } from "@playwright/test"
+import { loginWithAppPassword } from "./support"
 
 for (const [name, width, top] of [
     ["スマホ幅", 360, 16],
@@ -101,6 +102,37 @@ test("狭い幅でも、付けたラベルの名前が見える", async ({ page 
     expect(
         await shown.evaluate(el => el.scrollWidth - el.clientWidth),
     ).toBeLessThanOrEqual(0)
+})
+
+test("「下書き・予約」と並んでも、言語の名前が切れない", async ({ page }) => {
+    await loginWithAppPassword(page)
+    await page.evaluate(() => {
+        localStorage.setItem("creatorMode", "true")
+        localStorage.setItem("scheduleEnabled", "true")
+    })
+    for (const width of [320, 375]) {
+        await page.setViewportSize({ width, height: 800 })
+        await page.goto("/post/")
+        await page.waitForLoadState("networkidle")
+        // 押せる範囲は文字より広く、端がカードに隠れるため、文字の位置で確かめる
+        const end = await page
+            .getByRole("button", { name: "下書き・予約" })
+            .evaluate(el => {
+                const range = document.createRange()
+                range.selectNodeContents(el)
+                return range.getBoundingClientRect().right
+            })
+        const submit = (await page
+            .getByTestId("composer-submit")
+            .boundingBox())!
+        expect(end).toBeLessThanOrEqual(submit.x + submit.width + 1)
+        const name = page
+            .getByRole("button", { name: /^投稿言語/ })
+            .getByText("日本語")
+        expect(
+            await name.evaluate(el => el.scrollWidth - el.clientWidth),
+        ).toBeLessThanOrEqual(0)
+    }
 })
 
 test("共有先は、どの幅でも右端が切れない", async ({ page }) => {

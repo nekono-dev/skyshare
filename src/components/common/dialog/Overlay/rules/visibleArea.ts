@@ -47,6 +47,19 @@ const rememberHeight = (height: number): void => {
     }
 }
 
+/** 大きさを合わせている要素ごとの、今の高さで止める関数 */
+const holders = new Set<() => () => void>()
+
+/**
+ * キーボードが閉じても下がらないよう、今の高さで止める。入力中に、別の画面を重ねて開くときに使う。
+ *
+ * Output: 止めるのをやめる関数
+ */
+export const holdVisibleArea = (): (() => void) => {
+    const releases = [...holders].map(hold => hold())
+    return () => releases.forEach(release => release())
+}
+
 /**
  * Input: `element` は大きさを合わせる要素。`--visible-top`・`--visible-height` と、キーボードが出ている間だけ
  *   `data-keyboard-open` を受け取る
@@ -63,7 +76,7 @@ export const attachVisibleArea = (element: HTMLElement): (() => void) => {
     /** キーボードが閉じる途中か。途中で合わせると 2 段に動くため、閉じきるまで今のまま待つ */
     let closing = false
     /**
-     * ファイルを選ぶ画面を開いている間、保ち続ける高さ。開いていなければ null。
+     * ファイルを選ぶ画面や、重ねた画面を開いている間、保ち続ける高さ。開いていなければ null。
      * iOS の選択肢は押した位置に出るため、キーボードが閉じても要素を下げず、ボタンと離れないようにする
      */
     let heldHeight: number | null = null
@@ -110,13 +123,15 @@ export const attachVisibleArea = (element: HTMLElement): (() => void) => {
         // ボタンなどへ移ったときは、キーボードが閉じきるまで動かさない（押そうとした位置からずれるため）
         if (!isEditable(event.target)) return
         closing = false
+        // 止めていた高さがあれば、キーボードが出た後も同じ高さになる
+        const held = heldHeight
         heldHeight = null
-        const height = readRememberedHeight()
+        const height = held ?? readRememberedHeight()
         if (
             height !== null &&
             height < viewport.height &&
             viewport.scale <= 1.01 &&
-            window.matchMedia("(pointer: coarse)").matches
+            (held !== null || window.matchMedia("(pointer: coarse)").matches)
         ) {
             expecting = true
             apply(viewport.offsetTop, height, true)
@@ -155,28 +170,35 @@ export const attachVisibleArea = (element: HTMLElement): (() => void) => {
             release()
             return
         }
-        if (!element.hasAttribute("data-keyboard-open")) return
-        heldHeight = parseFloat(
-            element.style.getPropertyValue("--visible-height"),
-        )
+        hold()
+    }
+    const hold = (): (() => void) => {
+        if (element.hasAttribute("data-keyboard-open"))
+            heldHeight = parseFloat(
+                element.style.getPropertyValue("--visible-height"),
+            )
+        return release
     }
 
+    holders.add(hold)
     updateUntilSettled()
     viewport.addEventListener("resize", update)
     viewport.addEventListener("scroll", update)
     element.addEventListener("focusin", handleFocusIn)
     element.addEventListener("focusout", handleFocusOut)
-    element.addEventListener("click", handleClick)
+    // 押した操作が高さを止めることがあるため、それより先に、前の固定を解く
+    element.addEventListener("click", handleClick, true)
     element.addEventListener("change", release)
     element.addEventListener("cancel", release)
     return () => {
+        holders.delete(hold)
         timers.forEach(clearTimeout)
         clearTimeout(expectTimer)
         viewport.removeEventListener("resize", update)
         viewport.removeEventListener("scroll", update)
         element.removeEventListener("focusin", handleFocusIn)
         element.removeEventListener("focusout", handleFocusOut)
-        element.removeEventListener("click", handleClick)
+        element.removeEventListener("click", handleClick, true)
         element.removeEventListener("change", release)
         element.removeEventListener("cancel", release)
         element.style.removeProperty("--visible-top")

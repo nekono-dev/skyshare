@@ -60,6 +60,8 @@ export const Component = ({
     try {
       const res = await listSchedules(
         legacyOnly ? { source: "legacy" } : undefined,
+        // 応答が返らないまま、読み込み中で止まらないようにする
+        { signal: AbortSignal.timeout(20_000) },
       )
       if (res.status !== 200) {
         setLoadFailed(true)

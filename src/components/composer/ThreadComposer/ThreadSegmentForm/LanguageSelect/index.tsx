@@ -9,6 +9,8 @@ import React from "react"
 import Dropdown, {
   type DropdownOption,
 } from "@/components/common/select/Dropdown"
+import { useMobileLayout } from "@/components/composer/ThreadComposer/ToolPanel/useMobileLayout"
+import LanguageSheet from "./LanguageSheet"
 import { languageCodeToFlagEmoji } from "@/lib/atproto/languageFlag"
 import styles from "./index.module.css"
 
@@ -296,6 +298,17 @@ export const Component: React.FC<Props> = ({
   plain = false,
 }) => {
   const { t } = useT()
+  const mobile = useMobileLayout()
+  // 字の小さい入力欄にフォーカスすると iOS が画面を拡大するため、スマホでは下から出る画面で選ぶ
+  if (plain && mobile)
+    return (
+      <LanguageSheet
+        value={value}
+        options={PLAIN_OPTIONS}
+        onChange={onChange}
+        disabled={disabled}
+      />
+    )
   // Intl を使わない: ラベルはすでに自称（autonym）になっているのでそのまま表示する
   return (
     <Dropdown

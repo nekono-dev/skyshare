@@ -41,6 +41,6 @@
 /* 固定した見出しと道具の行の下に隠れない位置まで送る。高さは、固定する側が渡す */
 .panel {
   scroll-margin-top: var(--fixed-header-height, 0px);
-  /* 開く動きで 8px 下がる分も空ける */
-  scroll-margin-bottom: calc(var(--fixed-footer-height, 0px) + 8px);
+  /* 開く動きで 8px 下がる分も空ける。残りは、道具の行とくっつかないための余白 */
+  scroll-margin-bottom: calc(var(--fixed-footer-height, 0px) + 16px);
 }
