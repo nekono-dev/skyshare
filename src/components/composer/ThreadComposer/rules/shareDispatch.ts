@@ -78,7 +78,6 @@ export type ShareDispatchParams = {
 export type ShareDispatchResult = {
     /** 表示するステータス文言。言語は描画時に決まるため、文字列ではなく組み立て関数で返す。 */
     status: MessageFormatter
-    statusColor: string
     /**
      * true なら呼び出し側で投稿先選択ダイアログ（本文・skyshare URL・リンクカードURLを保持）を開く。
      * 投稿フォームの入力欄は結果に関わらず呼び出し側で常にクリアする。
@@ -228,7 +227,6 @@ export const runShareDispatch = async (
                     tr.t("post.share.chooseTarget", {
                         result: tr.t(resultKey),
                     }),
-                statusColor: "green",
                 openShareDialog: true,
                 forcedPopupIntentInsteadOfWebshareOn: false,
                 forcedAutoPopupTarget: null,
@@ -260,7 +258,6 @@ export const runShareDispatch = async (
                         result: tr.t(resultKey),
                         service: tr.t(serviceKey),
                     }),
-                statusColor: "green",
                 openShareDialog: false,
                 forcedPopupIntentInsteadOfWebshareOn: false,
                 forcedAutoPopupTarget: null,
@@ -273,7 +270,6 @@ export const runShareDispatch = async (
                     result: tr.t(resultKey),
                     service: tr.t(serviceKey),
                 }),
-            statusColor: "green",
             // ポップアップがブロックされたため、ユーザー操作（ダイアログ内のクリック）で
             // 再試行できるよう投稿先選択ダイアログを開き、以後も同じ失敗を繰り返さないよう
             // 自動ポップアップ先を「投稿時に選択する」へ変更する。
@@ -294,8 +290,6 @@ export const runShareDispatch = async (
         manualImageAttach,
     })
 
-    let webShareUnavailableReason: "unsupported" | "failed" | null = null
-
     if (browser.canShareWithWebApi(webShareData)) {
         const shareResult = await browser.shareWithWebApi(webShareData)
         if (shareResult.ok) {
@@ -304,7 +298,6 @@ export const runShareDispatch = async (
                     tr.t("post.share.webShareDone", {
                         result: tr.t(resultKey),
                     }),
-                statusColor: "green",
                 openShareDialog: false,
                 forcedPopupIntentInsteadOfWebshareOn: false,
                 forcedAutoPopupTarget: null,
@@ -316,15 +309,11 @@ export const runShareDispatch = async (
                     tr.t("post.share.webShareCancelled", {
                         result: tr.t(resultKey),
                     }),
-                statusColor: "green",
                 openShareDialog: false,
                 forcedPopupIntentInsteadOfWebshareOn: false,
                 forcedAutoPopupTarget: null,
             }
         }
-        webShareUnavailableReason = "failed"
-    } else {
-        webShareUnavailableReason = "unsupported"
     }
 
     // WebShareAPIが非対応、または対応環境で実際に試行したが失敗した場合の
@@ -332,10 +321,6 @@ export const runShareDispatch = async (
     // 「うまくいかなかった」ケースのため、ポップアップの開閉の成否に関わらず以後は
     // WebShareAPIを試さずポップアップ経由にするよう PopupIntentInsteadOfWebshare を
     // ONへフォールバックする。
-    const unavailableReasonKey =
-        webShareUnavailableReason === "unsupported"
-            ? "post.share.reason.unsupported"
-            : "post.share.reason.failed"
 
     // URL が組み立てられなければ開かない（X は必ず URL になる）
     const xIntentUrl = buildIntentUrl("x", buildTextFor("x"))
@@ -347,9 +332,7 @@ export const runShareDispatch = async (
             status: tr =>
                 tr.t("post.share.fallbackOpened", {
                     result: tr.t(resultKey),
-                    reason: tr.t(unavailableReasonKey),
                 }),
-            statusColor: "green",
             openShareDialog: false,
             forcedPopupIntentInsteadOfWebshareOn: true,
             forcedAutoPopupTarget: "x",
@@ -359,7 +342,6 @@ export const runShareDispatch = async (
     return {
         status: tr =>
             tr.t("post.share.fallbackBlocked", { result: tr.t(resultKey) }),
-        statusColor: "green",
         openShareDialog: true,
         forcedPopupIntentInsteadOfWebshareOn: true,
         forcedAutoPopupTarget: "ask",

@@ -2,15 +2,14 @@
 import { env } from "cloudflare:test"
 import type { D1Database } from "@/lib/platform/cfTypes"
 import { beforeEach, describe, expect, it } from "vitest"
-import { executeSchedule, MAX_ATTEMPTS } from "@/lib/schedule/executor"
+import { executeSchedule, MAX_ATTEMPTS } from "@/lib/schedule/legacy/executor"
 import {
     claimDueSchedules,
-    getCredentialStatus,
-    insertSchedule,
+    loadCredential,
     saveCredential,
-} from "@/lib/schedule/store"
+} from "@/lib/schedule/legacy/store"
 import { TEST_KEY_BASE64 } from "../../fixtures/identities"
-import { createBudget } from "@/lib/schedule/xrpcClient"
+import { createBudget } from "@/lib/schedule/legacy/xrpcClient"
 import { TEST_DID } from "../../fixtures/identities"
 import {
     callsTo,
@@ -22,6 +21,7 @@ import {
     seedCredential,
     seedRunningSchedule,
     resetScheduleTables,
+    insertSchedule,
 } from "./support"
 
 const stageImage = async (key: string) =>
@@ -141,9 +141,9 @@ describe("executeSchedule: failure classification", () => {
         expect((await scheduleState("s-expired"))?.last_error).toBe(
             "CredentialExpired",
         )
-        expect(await getCredentialStatus(env.DB, TEST_DID)).toEqual({
-            registered: false,
-        })
+        expect(
+            await loadCredential(env.DB, TEST_KEY_BASE64, TEST_DID),
+        ).toBeNull()
     })
 
     it("fails another pending schedule with CredentialMissing after the credential is deleted", async () => {
@@ -264,17 +264,6 @@ describe("executeSchedule: credential storage", () => {
             .first<{ token_enc: string }>()
         expect(stored?.token_enc).toBeTruthy()
         expect(stored?.token_enc).not.toContain("refresh-rotated-fixture")
-    })
-
-    it("returns registration and credential timestamps without a re-authorization state", async () => {
-        await resetScheduleTables()
-        await seedCredential()
-        await expect(getCredentialStatus(env.DB, TEST_DID)).resolves.toEqual({
-            registered: true,
-            updatedAt: NOW,
-            authorizedAt: NOW,
-            latestRunAt: null,
-        })
     })
 })
 

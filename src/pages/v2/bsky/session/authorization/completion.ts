@@ -5,7 +5,6 @@
  * - 成否によらず、途中の状態の cookie を消す（同じ戻りを使い回させないため）。
  * - 全応答に `Cache-Control: no-store` を付け、トークン・認可コード・鍵をログにも応答にも出さない。
  */
-import { makeScheduleHintClearCookie } from "@/lib/schedule/availabilityHint"
 import type { APIRoute } from "astro"
 
 import { errorResponseFromStatus, jsonResponse } from "@/util/http"
@@ -82,8 +81,6 @@ export const POST: APIRoute = async ({ request }) => {
         for (const cookie of makeAccountsSetCookies(pool)) {
             headers.append("set-cookie", cookie)
         }
-        // アクティブなアカウントが変わるため、予約投稿の登録状態のヒント cookie を失効させる
-        headers.append("set-cookie", makeScheduleHintClearCookie())
         return respond(200, { result: "ok" })
     } catch {
         console.error("session authorization completion POST: unexpected error")

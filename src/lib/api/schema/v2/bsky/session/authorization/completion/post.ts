@@ -30,6 +30,7 @@ export const ResponseBody200Schema = z
             "IssuerMismatch",
             "TokenFailed",
             "AccountUnverified",
+            "AccountMismatch",
             "NotConfigured",
         ]),
     })

@@ -2,8 +2,10 @@
  * 公開 AppView から、メンションとハッシュタグの候補を取得する。
  *
  * - 失敗時は例外を投げず空配列を返す。`AbortError` だけは例外のまま投げ直す。
- * - ハッシュタグの候補は `getTrendingTopics` の結果で、クエリを持たずトレンドの上位だけを返す。プレフィックスでは絞り込めない。
+ * - ハッシュタグの候補は、投稿の検索で見つかった投稿のタグから集める。トレンド（`getTrendingTopics`）は、
+ *   タグではなく見出しの文を返すため使わない。
  */
+import { AppBskyFeedPost, AppBskyRichtextFacet } from "@atproto/api"
 import { publicAtpAgent } from "./publicAgent"
 
 export type MentionSuggestion = {
@@ -60,66 +62,75 @@ export const searchMentionSuggestions = async (
     }
 }
 
-export type TrendingTagSuggestion = { tag: string }
+export type TagSuggestion = { tag: string }
 
-const TRENDING_CACHE_TTL_MS = 5 * 60 * 1000
-let trendingCache: { tags: TrendingTagSuggestion[]; fetchedAt: number } | null =
-    null
+const TAG_SEARCH_POST_LIMIT = 50
 
 /**
- * `topic` 文字列が単一のハッシュタグとして妥当かを判定する。
+ * 投稿の検索（`app.bsky.feed.searchPosts`）で、入力中のタグが付いた投稿に使われているタグを集める。
  *
- * - 先頭の `#`・`＃` を除いたあとが、空でなく、空白を含まず、長さが 64 以下のとき妥当とする。ここは UTF-16 長で判定する。`@atproto/api` の検出は、UTF-16 長が 64 を超えたときだけ grapheme（書記素）数で判定する。
- *
- * Input:
- * - `raw`: `topic` 文字列（先頭に "#"/"＃" を含む場合がある）
- *
- * Output:
- * - ハッシュタグとして妥当なら `true`
- */
-const isHashtagLikeToken = (raw: string): boolean => {
-    const stripped = raw.replace(/^[#＃]/, "").trim()
-    return stripped.length > 0 && stripped.length <= 64 && !/\s/.test(stripped)
-}
-
-/**
- * `app.bsky.unspecced.getTrendingTopics` の結果を、ハッシュタグとして使える文字列だけに絞って返す。
- *
- * - 結果は 5 分（`TRENDING_CACHE_TTL_MS`）の間モジュールのキャッシュで再利用し、期限内は通信しない。
- * - 取得に失敗したときは、期限切れでも直前のキャッシュを返す。キャッシュも無ければ空配列を返す。
+ * - Bluesky にはタグを前方一致で探す API が無いため、投稿に付いたタグのうち前方が一致するものを使う。
+ *   言葉の途中までの入力では、その文字どおりのタグが付いた投稿しか見つからず、候補は少なくなる。
+ * - 大文字と小文字だけが違うタグは 1 つにまとめ、最も多く使われている書き方を残す。
  *
  * Input:
+ * - `prefix`: 入力中のタグ（"#"は含まない）。空文字なら通信せず空配列を返す
  * - `opts.signal`: 呼び出し元の中断信号。5 秒（`SUGGEST_TIMEOUT_MS`）のタイムアウトも常に適用する
  *
  * Output:
- * - ハッシュタグ候補（"#"を含まず、重複を除いた）の配列。`topics` と `suggested` の両方から集める
+ * - 前方が一致するタグ。入力と同じタグを先頭に置き、残りは多く使われている順。失敗時は空配列
+ *
+ * 例:
+ * - 入力: `("猫")`
+ * - 出力: `[{ tag: "猫" }, { tag: "猫のいる暮らし" }]`
  */
-export const getTrendingTagSuggestions = async (opts?: {
-    signal?: AbortSignal
-}): Promise<TrendingTagSuggestion[]> => {
-    if (
-        trendingCache &&
-        Date.now() - trendingCache.fetchedAt < TRENDING_CACHE_TTL_MS
-    ) {
-        return trendingCache.tags
-    }
+export const searchTagSuggestions = async (
+    prefix: string,
+    opts?: { signal?: AbortSignal },
+): Promise<TagSuggestion[]> => {
+    if (!prefix) return []
 
     try {
-        const res = await publicAtpAgent.app.bsky.unspecced.getTrendingTopics(
-            { limit: 25 },
+        const res = await publicAtpAgent.app.bsky.feed.searchPosts(
+            { q: `#${prefix}`, limit: TAG_SEARCH_POST_LIMIT },
             { signal: withTimeout(opts?.signal) },
         )
-        const tags = [...res.data.topics, ...res.data.suggested]
-            .map(t => t.topic.replace(/^[#＃]/, "").trim())
-            .filter(isHashtagLikeToken)
-            .filter((tag, i, arr) => arr.indexOf(tag) === i)
-            .map(tag => ({ tag }))
+        const lowerPrefix = prefix.toLowerCase()
+        const counts = new Map<string, number>()
+        for (const post of res.data.posts)
+            for (const tag of extractPostTags(post.record))
+                if (tag.toLowerCase().startsWith(lowerPrefix))
+                    counts.set(tag, (counts.get(tag) ?? 0) + 1)
 
-        trendingCache = { tags, fetchedAt: Date.now() }
-        return tags
+        const seen = new Set<string>()
+        const tags = [...counts]
+            .sort(([, a], [, b]) => b - a)
+            .map(([tag]) => tag)
+            .filter(tag => {
+                const key = tag.toLowerCase()
+                if (seen.has(key)) return false
+                seen.add(key)
+                return true
+            })
+        const isExact = (tag: string) => tag.toLowerCase() === lowerPrefix
+        return [
+            ...tags.filter(isExact),
+            ...tags.filter(tag => !isExact(tag)),
+        ].map(tag => ({ tag }))
     } catch (err) {
         if ((err as Error)?.name === "AbortError") throw err
-        console.warn("suggest.ts: failed to fetch trending topics", err)
-        return trendingCache?.tags ?? []
+        console.warn("suggest.ts: failed to search tag suggestions", err)
+        return []
     }
+}
+
+/** 投稿 1 件に付いたタグ（本文中のタグと、本文の外のタグ）を重複なく取り出す。投稿として読めなければ空配列。 */
+const extractPostTags = (record: unknown): string[] => {
+    if (!AppBskyFeedPost.isRecord(record)) return []
+    const { facets, tags } = record as AppBskyFeedPost.Record
+    const inText = (facets ?? [])
+        .flatMap(facet => facet.features)
+        .filter(feature => AppBskyRichtextFacet.isTag(feature))
+        .map(feature => (feature as AppBskyRichtextFacet.Tag).tag)
+    return [...new Set([...inText, ...(tags ?? [])])]
 }

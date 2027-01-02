@@ -13,9 +13,6 @@ import React from "react"
 import type { CreateEntryBodySelfLabels } from "@/client/openapi/model/createEntryBodySelfLabels"
 import { CreateEntryBodySelfLabels as SelfLabelValues } from "@/client/openapi/model/createEntryBodySelfLabels"
 import Dropdown from "@/components/common/select/Dropdown"
-import styles from "./index.module.css"
-import ui from "@/styles/ui.module.css"
-import pic from "@/images/warn.svg"
 
 /**
  * 選択肢の表示ラベルと値の対応。
@@ -45,8 +42,6 @@ type Props = {
   className?: string
   id?: string
   ariaLabel?: string
-  /** true の場合、選択中のラベル名に合わせて横幅を可変にする（既定は固定幅） */
-  autoWidth?: boolean
 }
 
 /**
@@ -57,7 +52,6 @@ type Props = {
  * - `onChange`: 選択変更時のコールバック
  * - `disabled`: 入力可否
  * - `className`/`id`/`ariaLabel`: 表示・属性制御
- * - `autoWidth`: 選択内容に応じて横幅を可変にするか
  *
  * Output:
  * - ラベル候補を持つ `Dropdown`（「ラベルなし」を含む）
@@ -73,7 +67,6 @@ export const Component: React.FC<Props> = ({
   className,
   id = "self-label",
   ariaLabel,
-  autoWidth = false,
 }) => {
   const { t } = useT()
   const options = [
@@ -83,7 +76,6 @@ export const Component: React.FC<Props> = ({
       label: t(option.labelKey),
     })),
   ]
-  const widthClassName = autoWidth ? styles["select-auto"] : styles.select
 
   /**
    * Dropdown の onChange ハンドラ。
@@ -100,26 +92,22 @@ export const Component: React.FC<Props> = ({
   }
 
   return (
-    <span className={`${ui["block-wrapper"]}`}>
-      <svg
-        className={`${styles.icon} ${value !== undefined ? styles["icon-active"] : styles["icon-inactive"]}`}
-      >
-        <use xlinkHref={pic.src + "#warn"} height="100%" width="100%" />
-      </svg>
-      <Dropdown
-        id={id}
-        value={value ?? ""}
-        options={options}
-        onChange={handleChange}
-        disabled={disabled}
-        autoWidth={autoWidth}
-        ariaLabel={ariaLabel ?? t("post.selfLabel.aria")}
-        className={
-          className ? `${widthClassName} ${className}` : widthClassName
-        }
-      />
-    </span>
+    <Dropdown
+      id={id}
+      value={value ?? ""}
+      options={options}
+      onChange={handleChange}
+      disabled={disabled}
+      ariaLabel={ariaLabel ?? t("post.selfLabel.aria")}
+      className={className}
+    />
   )
 }
 
 export default Component
+
+/** ラベルの表示名。付けていなければ null */
+export const selfLabelNameKey = (
+  value: CreateEntryBodySelfLabels | undefined,
+): PlainMessageKey | null =>
+  SELF_LABEL_OPTIONS.find(option => option.value === value)?.labelKey ?? null

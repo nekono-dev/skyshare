@@ -14,6 +14,7 @@ vi.mock("@/client/openapi/client", () => {
   )
 })
 
+import { getToasts } from "@/lib/platform/toast"
 import ThreadComposer from "@/components/composer/ThreadComposer"
 
 const ADD_LABEL = "Add to thread"
@@ -55,7 +56,7 @@ describe("ThreadComposer rendering and interactions", () => {
     fireEvent.submit(container.querySelector("form") as HTMLFormElement)
 
     await waitFor(() =>
-      expect(screen.getByRole("status").textContent).not.toBe(""),
+      expect(getToasts().map(toast => toast.kind)).toEqual(["error"]),
     )
     expect(bodies(container)[0].textContent).toBe("本文")
   })

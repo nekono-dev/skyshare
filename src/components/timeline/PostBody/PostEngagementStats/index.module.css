@@ -17,7 +17,7 @@
 
 /* 件数が 1 以上のリアクションはアイコン・文字列とも規定の青色にする */
 .active {
-  color: var(--color-bluesky);
+  color: var(--color-accent-text);
 }
 
 /* SVG は mask として描画し、currentColor で着色する（余白付き viewBox のため見切れない） */

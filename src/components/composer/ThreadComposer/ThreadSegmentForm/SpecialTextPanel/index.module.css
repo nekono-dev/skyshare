@@ -1,0 +1,95 @@
+/* カードの中は一律ではみ出しを隠すため、ボタンの広げた押せる範囲が切れて横にずれないよう戻す */
+.head,
+.actions {
+  overflow: visible;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-left: auto;
+}
+
+.reset {
+  padding: var(--space-1) 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: 400;
+}
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--space-1) 6px;
+  border: 0;
+  border-radius: var(--radius-md);
+  /* 欄の中では、入力欄と同じく地と違う色になる */
+  background: var(--color-field-bg);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.choice:disabled,
+.reset:disabled {
+  color: var(--color-text-disabled);
+  cursor: not-allowed;
+}
+
+.choice:focus-visible,
+.reset:focus-visible {
+  outline: 2px solid var(--color-bluesky);
+  outline-offset: 2px;
+}
+
+.sample {
+  min-width: 0;
+  overflow: hidden;
+  /* 斜体の最後の文字の、右へ傾いた部分が切れないようにする */
+  padding-right: 3px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name {
+  flex: none;
+  /* 4 文字の名前と短い見本が、スマホの幅でも並ぶ大きさ */
+  font-size: 10px;
+}
+
+.list[data-names="hidden"] .name {
+  display: none;
+}
+
+.list[data-names="hidden"] .choice {
+  justify-content: center;
+}

@@ -6,28 +6,8 @@
  * - ブラウザの読み取りを行うため、この部品の内側に置く。純粋な判定は `./userAgent` にある。
  */
 import type { ClientEnvironment } from "@/types/clientEnvironment"
+import { isStandaloneApp } from "@/lib/platform/standaloneApp"
 import { parseUserAgent } from "./userAgent"
-
-/**
- * ホーム画面に追加したアプリ（PWA）として起動しているかを判定する。
- *
- * Input:
- * - `win`: 判定に使う `window`（`matchMedia` と `navigator` を読む）
- *
- * Output:
- * - `display-mode` が standalone・fullscreen・minimal-ui のいずれかか、
- *   iOS の `navigator.standalone` が true なら true
- */
-export const detectStandalone = (win: Window): boolean => {
-    const modes = ["standalone", "fullscreen", "minimal-ui"]
-    const byMedia = modes.some(
-        mode =>
-            typeof win.matchMedia === "function" &&
-            win.matchMedia(`(display-mode: ${mode})`).matches,
-    )
-    const nav = win.navigator as Navigator & { standalone?: boolean }
-    return byMedia || nav.standalone === true
-}
 
 /** `navigator.userAgentData` の、この処理が使う部分の形 */
 type UserAgentData = {
@@ -103,5 +83,5 @@ export const collectClientEnvironment = async (
     const refined = nav.userAgentData
         ? await refineWithUserAgentData(nav.userAgentData, base)
         : base
-    return { ...refined, userAgent, standalone: detectStandalone(win) }
+    return { ...refined, userAgent, standalone: isStandaloneApp(win) }
 }

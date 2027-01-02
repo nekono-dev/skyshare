@@ -2,6 +2,16 @@
  * Defines fake Bluesky responses shared by E2E and route tests.
  * Authorization state and written records live in the request store.
  */
+import {
+    createFakeChronosky,
+    replyChronosky,
+    type FakeChronosky,
+} from "../fakeChronosky"
+import {
+    createFakeBluefeed,
+    replyBluefeed,
+    type FakeBluefeed,
+} from "../fakeBluefeed"
 import type { FakeBlueskyFixtures } from "./types"
 
 export type FakeReply = {
@@ -20,10 +30,15 @@ export type FakeRecord = { readonly cid: string; readonly value: unknown }
 export type FakeStore = {
     readonly par: Map<string, Record<string, string>>
     readonly records: Map<string, FakeRecord>
+    /** PDS が転送する先の Chronosky の状態 */
+    readonly chronosky: FakeChronosky
+    readonly bluefeed: FakeBluefeed
 }
 export const createFakeStore = (): FakeStore => ({
     par: new Map(),
     records: new Map(),
+    chronosky: createFakeChronosky(),
+    bluefeed: createFakeBluefeed(),
 })
 
 export type FakeRequest = {
@@ -32,6 +47,7 @@ export type FakeRequest = {
     readonly fixtures: FakeBlueskyFixtures
     readonly body: string
     readonly store: FakeStore
+    readonly authorization: string
 }
 
 /** Route definitions include only endpoints used by the E2E flows. */
@@ -51,6 +67,7 @@ const json = (status: number, body: unknown): FakeReply => ({
     body,
     headers: { "content-type": "application/json" },
 })
+const CHRONOSKY_PATH = "/xrpc/app.chronosky."
 const pathIs = (path: string) => (url: URL) => url.pathname === path
 const formOf = (body: string): URLSearchParams => new URLSearchParams(body)
 const newRequestUri = () =>
@@ -307,6 +324,43 @@ const ROUTES: readonly Route[] = [
                 },
             }),
     },
+    {
+        // 証明の宛先と用途を、bluefeed が確かめられる形で返す
+        method: "GET",
+        match: pathIs("/xrpc/com.atproto.server.getServiceAuth"),
+        handle: ({ url }) =>
+            json(200, {
+                token: `proof ${url.searchParams.get("aud")} ${url.searchParams.get("lxm")}`,
+            }),
+    },
+    ...["GET", "POST"].map((method): Route => ({
+        method,
+        match: url => url.pathname.startsWith("/xrpc/app.bluefeed.feed."),
+        handle: ({ url, body, store, authorization }) => {
+            const reply = replyBluefeed(
+                store.bluefeed,
+                url.pathname.slice("/xrpc/".length),
+                authorization,
+                body,
+                uri => store.records.has(uri),
+            )
+            return json(reply.status, reply.body)
+        },
+    })),
+    // PDS は `app.chronosky.*` を Chronosky へ転送する
+    ...["GET", "POST"].map((method): Route => ({
+        method,
+        match: url => url.pathname.startsWith(CHRONOSKY_PATH),
+        handle: ({ url, body, store }) => {
+            const reply = replyChronosky(
+                store.chronosky,
+                url.pathname.slice(CHRONOSKY_PATH.length),
+                url.searchParams,
+                body,
+            )
+            return json(reply.status, reply.body)
+        },
+    })),
 ]
 
 /** Returns a route response, or `undefined` when the caller should return 404. */
@@ -316,6 +370,7 @@ export const respondTo = (input: {
     readonly fixtures: FakeBlueskyFixtures
     readonly body?: string
     readonly store: FakeStore
+    readonly authorization?: string
 }): FakeReply | undefined => {
     const route = ROUTES.find(
         r => r.method === input.method && r.match(input.url),
@@ -325,5 +380,6 @@ export const respondTo = (input: {
         fixtures: input.fixtures,
         body: input.body ?? "",
         store: input.store,
+        authorization: input.authorization ?? "",
     } as FakeRequest)
 }

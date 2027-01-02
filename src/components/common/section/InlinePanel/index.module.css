@@ -1,0 +1,46 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-gray);
+  /* 欄の面と入力欄の面が同じ色だと入力欄が見えないため、中の入力欄はカードの色にする */
+  --color-field-bg: var(--color-card-bg);
+  animation: inline-panel-in 0.22s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+.title {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.actions > * {
+  flex: 1 1 0;
+}
+
+@keyframes inline-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    animation: none;
+  }
+}
+
+/* 固定した見出しと道具の行の下に隠れない位置まで送る。高さは、固定する側が渡す */
+.panel {
+  scroll-margin-top: var(--fixed-header-height, 0px);
+  /* 開く動きで 8px 下がる分も空ける。残りは、道具の行とくっつかないための余白 */
+  scroll-margin-bottom: calc(var(--fixed-footer-height, 0px) + 16px);
+}

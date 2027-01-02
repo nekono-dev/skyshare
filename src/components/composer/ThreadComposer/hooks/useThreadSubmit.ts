@@ -2,10 +2,11 @@
  * 投稿・予約の送信状態、結果表示、成功後の後処理を管理する。
  * リクエスト本文の組み立てと共有先の分岐は純粋な判断関数へ委ねる。
  */
+import { showToast } from "@/lib/platform/toast"
 import { type Dispatch, type SetStateAction, useRef, useState } from "react"
 import { RichText } from "@atproto/api"
 import type { CreateScheduleBody } from "@/client/openapi/model"
-import { deferMessage, type DeferredMessage } from "@/lib/i18n/translate"
+import { deferMessage } from "@/lib/i18n/translate"
 import type { IntentShareRequest } from "@/components/share/IntentShareDialog"
 import { detectLinkFacets, extractTagsFromFacets } from "@/lib/atproto/richtext"
 import { addHashtagsToHistory } from "@/lib/settings/hashtagHistorySettings"
@@ -23,6 +24,9 @@ import {
     canShareWithWebApi,
     shareWithWebApi,
 } from "@/components/share/IntentShareDialog/webShare"
+import { markListsStale } from "@/components/common/list/ComponentList/listCache"
+import type { Feed } from "@/lib/bluefeed/client"
+import { addToFeed } from "@/lib/bluefeed/feedAdd"
 import { submitGuestThread } from "@/lib/guest"
 import { submitSchedule } from "@/lib/schedule/submitSchedule"
 import type { submitTarget } from "@/lib/schedule/scheduleMode"
@@ -36,19 +40,21 @@ import type { SegmentState } from "../rules/segments"
 export type UseThreadSubmitParams = {
     segments: SegmentState[]
     rootSegment: SegmentState
-    setStatus: Dispatch<SetStateAction<DeferredMessage | null>>
-    setStatusColor: Dispatch<SetStateAction<string | undefined>>
     target: ReturnType<typeof submitTarget>
     canSubmitNow: boolean
     guestMode: boolean
     accountDid: string | null | undefined
     shareToggles: ReturnType<typeof useShareToggles>
+    /** リンクカードの元に自分で選んだ投稿の ID。自動なら null */
+    cardSegmentId: string | null
+    /** 投稿を加える bluefeed のフィード。加えないなら null */
+    feed: Feed | null
     syncGateDefaultAfterPost: boolean
     loadedDraft: LoadedDraft | null
     setLoadedDraft: Dispatch<SetStateAction<LoadedDraft | null>>
     setScheduleMode: Dispatch<SetStateAction<ScheduleMode>>
     setShareRequest: Dispatch<SetStateAction<IntentShareRequest | null>>
-    onShareRequest?: (request: IntentShareRequest) => void
+    onShareRequest?: (request: IntentShareRequest, postUri: string) => void
     onPosted?: () => void
     resetInputFields: (rootPostGate: SegmentState["postGate"]) => void
     deleteDraftSilently: (draftId: string) => Promise<void>
@@ -59,8 +65,7 @@ export type UseThreadSubmitParams = {
  * 投稿確定後、本文中のハッシュタグをローカル履歴（`hashtagHistorySettings.ts`）へ記録する。
  *
  * 処理の趣旨:
- * - 候補機能（`useSuggest`）のハッシュタグ候補は、Bluesky公開APIのグローバルなトレンドだけでは
- *   賄えないため、このブラウザで過去に自分が使ったタグを補う目的でここに記録する。
+ * - ハッシュタグの候補（`useSuggest`）で、自分が使ったタグを先に出すために記録する。
  * - facet抽出に失敗しても投稿フロー自体は継続させたいため、例外を握りつぶす。
  *
  * Input:
@@ -91,13 +96,13 @@ const recordUsedHashtagsToHistory = (
 export const useThreadSubmit = ({
     segments,
     rootSegment,
-    setStatus,
-    setStatusColor,
     target,
     canSubmitNow,
     guestMode,
     accountDid,
     shareToggles,
+    cardSegmentId,
+    feed,
     syncGateDefaultAfterPost,
     loadedDraft,
     setLoadedDraft,
@@ -130,16 +135,14 @@ export const useThreadSubmit = ({
         scheduleTarget: Exclude<typeof target, { kind: "post" }>,
     ) => {
         setIsSubmitting(true)
-        setStatus(deferMessage("schedule.sending"))
-        setStatusColor(undefined)
         try {
             const built = await buildThreadRequestBody({
                 segments,
-                manualImageAttach: shareToggles.manualImageAttach,
+                // 予約では entry を作らない（投稿された後に、タイムラインから作る）
+                manualImageAttach: true,
             })
             if (!built.ok) {
-                setStatus(deferMessage(built.messageKey))
-                setStatusColor("#b00")
+                showToast("error", deferMessage(built.messageKey))
                 return
             }
             const result = await submitSchedule(
@@ -153,8 +156,14 @@ export const useThreadSubmit = ({
                 ) {
                     setScheduleMode({ kind: "detached" })
                 }
-                setStatus(deferMessage(result.messageKey))
-                setStatusColor("#b00")
+                // 元の予約はもう無いため、次の送信では新しい予約として作る
+                if (result.messageKey === "schedule.error.notRecreated") {
+                    setScheduleMode({
+                        kind: "new",
+                        runAt: scheduleTarget.runAt,
+                    })
+                }
+                showToast("error", deferMessage(result.messageKey))
                 return
             }
             segments.forEach(segment =>
@@ -169,18 +178,17 @@ export const useThreadSubmit = ({
                 nextRootPostGate = readPostGateDefaultSetting()
             }
             resetInputFields(nextRootPostGate)
-            setStatus(
+            showToast(
+                "success",
                 deferMessage(
                     scheduleTarget.kind === "create"
                         ? "schedule.created"
                         : "schedule.updated",
                 ),
             )
-            setStatusColor("green")
         } catch (err) {
             console.error(err)
-            setStatus(deferMessage("error.network"))
-            setStatusColor("#b00")
+            showToast("error", deferMessage("error.network"))
         } finally {
             setIsSubmitting(false)
         }
@@ -229,14 +237,6 @@ export const useThreadSubmit = ({
         const popupWindow = willAutoPopup ? preOpenPopupWindow() : null
 
         setIsSubmitting(true)
-        setStatus(
-            deferMessage(
-                guestMode
-                    ? "post.composer.guestProcessing"
-                    : "post.composer.sending",
-            ),
-        )
-        setStatusColor(undefined)
 
         try {
             // 「投稿後にデフォルト値を更新する」がONなら今回使った（先頭セグメントの）設定を
@@ -251,17 +251,19 @@ export const useThreadSubmit = ({
                 {
                     segments,
                     manualImageAttach: shareToggles.manualImageAttach,
+                    cardSegmentId,
                 },
             )
 
             if (!result.ok) {
                 popupWindow?.close()
-                setStatusColor("#b00")
-                setStatus(deferMessage(result.messageKey))
+                showToast("error", deferMessage(result.messageKey))
                 return
             }
 
-            const { skyshareUri } = result
+            const { skyshareUri, postUri } = result
+            // 共有先を開くと画面が切り替わることがあるため、待たずに先に始める。スレッドは最初の投稿だけを加える
+            if (feed && !guestMode && postUri) void addToFeed(feed, postUri)
 
             if (syncGateDefaultAfterPost && !guestMode) {
                 writePostGateDefaultSetting(rootSegment.postGate)
@@ -314,6 +316,8 @@ export const useThreadSubmit = ({
                 guestMode,
             })
 
+            // いま開いていない一覧にも、次に開いたときに新しい投稿を加える
+            markListsStale()
             onPosted?.()
 
             if (dispatch.forcedPopupIntentInsteadOfWebshareOn) {
@@ -333,19 +337,17 @@ export const useThreadSubmit = ({
                     linkCardUrl: shareBody.linkCardUrl,
                 }
                 if (onShareRequest) {
-                    onShareRequest(request)
+                    onShareRequest(request, postUri)
                 } else {
                     setShareRequest(request)
                 }
             }
             resetInputFields(nextRootPostGate)
-            setStatus({ format: dispatch.status })
-            setStatusColor(dispatch.statusColor)
+            showToast("success", { format: dispatch.status })
         } catch (err) {
             popupWindow?.close()
             console.error(err)
-            setStatusColor("#b00")
-            setStatus(deferMessage("error.network"))
+            showToast("error", deferMessage("error.network"))
         } finally {
             setIsSubmitting(false)
         }

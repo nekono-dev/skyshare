@@ -2,17 +2,14 @@
  * 下書き一覧表示パネル。
  *
  * 責務と処理概要:
- * - 親から渡された `items`（取得済みの下書き配列）を `ComponentList` と `NavigationBar` で
- *   5 件単位に区切って表示する、完全にローカルなページングを行う。
+ * - 親から渡された `items` を並べ、末尾まで送ると続きの取得を親へ頼む。
  * - 読み込み中は予約の一覧と同じローディング表示（スピナー）を出す。
  * - 1件選択時は親へ選択イベントを委譲する。
  */
 import { useFormat, useT } from "@/components/i18n/useTranslation"
-import { useEffect, useState } from "react"
 import Loading from "@/components/common/Loading"
 import ComponentList from "@/components/common/list/ComponentList"
-import type { CursorPaginationViewModel } from "@/components/common/list/ComponentList"
-import NavigationBar from "@/components/common/list/NavigationBar"
+import InfiniteScrollSentinel from "@/components/common/list/InfiniteScrollSentinel"
 import { SELF_LABEL_OPTIONS } from "@/components/composer/ThreadComposer/SelfLabelsSelect"
 import type { DraftListItem } from "@/lib/timeline/draftList"
 import ui from "@/styles/ui.module.css"
@@ -22,11 +19,13 @@ export type DraftListPanelProps = {
   items: DraftListItem[]
   loading?: boolean
   error?: string
-  emptyText?: string
+  /** 続きがあるか。末尾まで送ると `onLoadMore` を呼ぶ */
+  hasMore: boolean
+  onLoadMore: () => void
+  /** 最初の取得に失敗したとき、先頭から取り直す */
+  onReload: () => void
   onSelectDraft: (draft: DraftListItem) => void | Promise<void>
 }
-
-const PAGE_SIZE = 5
 
 /** 自己ラベル値 → 表示文言のキー（表示時に現在の表示言語で翻訳する） */
 const LABEL_KEY_BY_VALUE = new Map(
@@ -93,57 +92,49 @@ const DraftListRow = ({
 
 const DraftListPanel = ({
   items,
-  loading,
+  loading = false,
   error,
-  emptyText,
+  hasMore,
+  onLoadMore,
+  onReload,
   onSelectDraft,
 }: DraftListPanelProps) => {
   const { t } = useT()
-  const [page, setPage] = useState(0)
-
-  useEffect(() => {
-    setPage(0)
-  }, [items])
-
-  const pageStart = page * PAGE_SIZE
-  const pageItems = items.slice(pageStart, pageStart + PAGE_SIZE)
-  const hasPrevPage = page > 0
-  const hasNextPage = pageStart + PAGE_SIZE < items.length
-
-  const pagination: CursorPaginationViewModel = {
-    hasPrevPage,
-    hasNextPage,
-    currentPage: page + 1,
-    loading: false,
-    onPrev: () => setPage(prev => Math.max(0, prev - 1)),
-    onNext: () => setPage(prev => (hasNextPage ? prev + 1 : prev)),
+  if (items.length === 0) {
+    if (loading) return <Loading message={t("post.composer.loadingDrafts")} />
+    if (!error)
+      return <p className={styles["empty-state"]}>{t("entry.draft.empty")}</p>
+    return (
+      <div role="alert">
+        <p className={styles["error-state"]}>{error}</p>
+        <button
+          type="button"
+          className={`${ui["base-button"]} ${ui["text-button"]} ${ui["gray-button"]}`}
+          onClick={onReload}
+        >
+          {t("common.listRetry")}
+        </button>
+      </div>
+    )
   }
 
-  const empty = items.length === 0
-
   return (
-    <div>
-      {loading ? (
-        <Loading message={t("post.composer.loadingDrafts")} />
-      ) : error || empty ? (
-        <p className={error ? styles["error-state"] : styles["empty-state"]}>
-          {error ?? emptyText ?? t("entry.draft.empty")}
-        </p>
-      ) : (
-        <ComponentList
-          itemComponent={DraftListRow}
-          getItemProps={item => ({ onUse: () => void onSelectDraft(item) })}
-          getItemKey={item => item.id}
-          className={styles.list}
-          items={pageItems}
-        />
-      )}
-
-      <NavigationBar
-        pagination={pagination}
-        ariaLabel={t("entry.draft.paginationAria")}
+    <>
+      <ComponentList
+        itemComponent={DraftListRow}
+        getItemProps={item => ({ onUse: () => void onSelectDraft(item) })}
+        getItemKey={item => item.id}
+        className={styles.list}
+        items={items}
       />
-    </div>
+      <InfiniteScrollSentinel
+        hasMore={hasMore}
+        loadingMore={loading}
+        onLoadMore={onLoadMore}
+        error={error}
+        onRetry={onLoadMore}
+      />
+    </>
   )
 }
 

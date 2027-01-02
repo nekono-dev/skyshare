@@ -2,7 +2,7 @@
  * アンケート表示ゲートの画面効果と送信・辞退の振る舞いを扱う。
  *
  * - React に依存せず、効果は `GateRuntime` 経由で受け取る。
- * - ダイアログ状態は `state.ts` の `gateReducer` だけが変更する。
+ * - 回答の欄状態は `state.ts` の `gateReducer` だけが変更する。
  * - 辞退は `handleDecline` から `applyDecline` へ進み、送信も回答済み記録もしない。
  */
 import type { SubmitResult } from "@/lib/survey/client"
@@ -25,7 +25,7 @@ export type SubmitAnswers = (
 /**
  * 画面の効果の集まり。React の配線はこれを組み立てて関数に渡すだけにする。
  *
- * - `dispatch`: ダイアログの状態を変える（`gateReducer` に渡す）
+ * - `dispatch`: 回答の欄の状態を変える（`gateReducer` に渡す）
  * - `remember`: 回答済みとして端末に記録する（送信が保存・重複だったときだけ）
  * - `markDeclinedInTab`: このタブで辞退した印を残す
  * - `beginJudgement`: 新しい判定を始め、その世代を返す。古い世代の結果は捨てられる
@@ -45,8 +45,8 @@ export type GateRuntime = {
 export type DeclineRuntime = Pick<GateRuntime, "dispatch" | "markDeclinedInTab">
 
 /**
- * 画面の位置が変わったときの処理。除外ページはダイアログを閉じて判定済みを消し、
- * 新しい画面は判定済みにしてから判定し、「聞く」ならダイアログを設定する。
+ * 画面の位置が変わったときの処理。除外ページは回答の欄を閉じて判定済みを消し、
+ * 新しい画面は判定済みにしてから判定し、「聞く」なら回答の欄を設定する。
  *
  * Input:
  * - `input`: 新しい画面の位置と、判定済みの鍵
@@ -70,7 +70,7 @@ export const enterPage = async (
     })
     if (plan.kind === "same") return
     if (plan.kind === "reset") {
-        // 進行中の判定の結果は捨て、表示中のダイアログを閉じる（通信しない）
+        // 進行中の判定の結果は捨て、表示中の回答の欄を閉じる（通信しない）
         rt.beginJudgement()
         rt.dispatch({ type: "reset" })
         return
@@ -100,7 +100,7 @@ export const enterPage = async (
  * Input: 送信の分類、送信先のアンケートとアカウント、画面の効果
  * Output: なし（効果を呼ぶ）
  *
- * 例: `applySubmitResult("gone", target, rt)` は `dispatch({ type: "close" })` だけを呼ぶ。
+ * 例: `applySubmitResult("gone", target, rt)` は `dispatch({ type: "hide", answered: false })` だけを呼ぶ。
  */
 export const applySubmitResult = (
     result: SubmitResult,
@@ -113,7 +113,7 @@ export const applySubmitResult = (
         return
     }
     if (outcome.remember) rt.remember(target.surveyId, target.did)
-    rt.dispatch({ type: "hide" })
+    rt.dispatch({ type: "hide", answered: outcome.remember })
 }
 
 /**
@@ -132,7 +132,7 @@ export const applyDecline = (surveyId: string, rt: DeclineRuntime): void => {
 /**
  * 「回答しない」の操作。表示中のアンケートが無ければ何もしない。
  *
- * Input: 現在のダイアログの状態と辞退の効果（`remember` は受け取らない）
+ * Input: 現在の回答の欄の状態と辞退の効果（`remember` は受け取らない）
  * Output: なし（表示中なら `applyDecline` を呼ぶ）
  */
 export const handleDecline = (state: GateState, rt: DeclineRuntime): void => {
@@ -143,7 +143,7 @@ export const handleDecline = (state: GateState, rt: DeclineRuntime): void => {
 /**
  * 送信の操作。表示中で送信中でなければ、送信中にしてから送り、結果を振り分ける。
  *
- * Input: 現在のダイアログの状態、回答、画面の効果、送信の呼び出し口
+ * Input: 現在の回答の欄の状態、回答、画面の効果、送信の呼び出し口
  * Output: 送信の結果を振り分けたあと解決する Promise
  *
  * 例: 送信中の状態で呼んでも送信しない（二重に送らない）。
@@ -184,7 +184,7 @@ export const createLiveRuntime = (host: {
 })
 
 /**
- * ダイアログの 2 つの操作（送信・辞退）を、現在の状態と画面の効果に結び付けて作る。
+ * 回答の欄の 2 つの操作（送信・辞退）を、現在の状態と画面の効果に結び付けて作る。
  *
  * Input:
  * - `getState`: 操作の時点の最新の状態

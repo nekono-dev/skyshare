@@ -1,87 +1,75 @@
 /**
- * OGP の取得状態と画像プレビューを表示する。
+ * 本文の URL から取得したリンクカードと、取得の状況を表示する。
  *
- * - 取得ボタンと分離し、フォーム側でレイアウトを組み替えられる。
+ * - 取得のボタン（`OgpFetchButton`）とは分ける。カードが出ている間は、取得できた旨の文は出さない。
  */
-
-import { useT } from "@/components/i18n/useTranslation"
-import React from "react"
+import LinkCard from "@/components/common/media/LinkCard"
 import type { UseOgpFetchResult } from "@/components/composer/ThreadComposer/OgpFetchButton"
-import MediaThumb from "@/components/common/media/MediaThumb"
+import { useT } from "@/components/i18n/useTranslation"
 import ui from "@/styles/ui.module.css"
 import styles from "./index.module.css"
 
-/**
- * OGP 取得ステータスと画像プレビューを描画するコンポーネント。
- *
- * 責務と処理概要:
- * - `useOgpFetch`（`@/components/composer/ThreadComposer/OgpFetchButton`）が返す状態を受け取り表示する。
- * - レイアウトの自由度を確保するため、ボタン（`OgpFetchButton`）とは別コンポーネントに分離している。
- */
-
 type Props = {
+  /** `useOgpFetch` の戻り値 */
   ogpFetch: UseOgpFetchResult
-  /** リンクカードを投稿から外す。省略時は取り外しボタンを出さない */
-  onRemove?: () => void
+  /** リンクカードを投稿から外す */
+  onRemove: () => void
   disabled?: boolean
 }
 
-/**
- * OGP 取得ステータスと画像プレビューを描画する。
- *
- * Input:
- * - `ogpFetch`: `useOgpFetch` の戻り値
- * - `onRemove`: 取り外しボタン押下時の処理（画像・動画と同じ「×」ボタン）
- * - `disabled`: 取り外しボタンの無効化
- *
- * Output:
- * - 取得状況・プレビュー UI。表示すべき内容が無ければ `null`
- */
-export const Component: React.FC<Props> = ({
-  ogpFetch,
-  onRemove,
-  disabled,
-}) => {
+/** URL のホスト名。読めなければ URL をそのまま返す */
+const hostOf = (url: string): string => {
+  try {
+    return new URL(url).hostname
+  } catch {
+    return url
+  }
+}
+
+const OgpPreview = ({ ogpFetch, onRemove, disabled }: Props) => {
   const translator = useT()
   const { t } = translator
-  const { isOgpLoading, ogpStatus, previewUrl, title } = ogpFetch
-  if (!isOgpLoading && !ogpStatus && !previewUrl) return null
+  const { isOgpLoading, ogpStatus, previewUrl, sourceUrl, title } = ogpFetch
+  const message = isOgpLoading
+    ? t("image.ogp.loading")
+    : previewUrl
+      ? null
+      : ogpStatus?.format(translator)
+  if (!message && !previewUrl) return null
 
   return (
-    <div className={ui["base-card"]}>
-      {isOgpLoading && <div className={ui.label}>{t("image.ogp.loading")}</div>}
-      {!isOgpLoading && ogpStatus && (
-        <div className={ui.label}>{ogpStatus.format(translator)}</div>
+    <div className={styles.root}>
+      {previewUrl && sourceUrl && (
+        <LinkCard
+          testId="ogp-preview"
+          title={t("image.ogp.cardTitle", { host: hostOf(sourceUrl) })}
+          note={t("image.ogp.cardNote")}
+          action={
+            <button
+              type="button"
+              className={`${ui["base-button"]} ${ui["text-button"]} ${ui["compact-button"]} ${ui["ghost-button"]}`}
+              aria-label={t("image.ogp.remove")}
+              disabled={disabled}
+              onClick={onRemove}
+            >
+              {t("image.ogp.removeShort")}
+            </button>
+          }
+        >
+          <img
+            src={previewUrl}
+            alt={title || t("image.ogp.imageAlt")}
+            className={styles.image}
+          />
+        </LinkCard>
       )}
-
-      {previewUrl &&
-        (onRemove ? (
-          <MediaThumb
-            className={styles["thumb"]}
-            removeAriaLabel={t("image.ogp.remove")}
-            onRemove={onRemove}
-            disabled={disabled}
-            testId="ogp-preview"
-          >
-            <img
-              src={previewUrl}
-              alt={title || t("image.ogp.imageAlt")}
-              className={styles["image"]}
-              loading="lazy"
-            />
-          </MediaThumb>
-        ) : (
-          <div className={ui.center}>
-            <img
-              src={previewUrl}
-              alt={title || t("image.ogp.imageAlt")}
-              className={ui.preview}
-              loading="lazy"
-            />
-          </div>
-        ))}
+      {message && (
+        <p role="status" className={styles.message}>
+          {message}
+        </p>
+      )}
     </div>
   )
 }
 
-export default Component
+export default OgpPreview

@@ -6,7 +6,7 @@ export const settings = {
     "settings.feedbackLink": "Report a bug or request a feature.",
     "settings.display.title": "Display",
     "settings.theme.label": "Theme",
-    "settings.theme.system": "Follow system settings",
+    "settings.theme.system": "System",
     "settings.theme.light": "Light",
     "settings.theme.dark": "Dark",
     "settings.locale.label": "Language",
@@ -15,13 +15,19 @@ export const settings = {
     "settings.timelineHidden.description":
         "When on, only the post form is shown and the timeline is not loaded.",
     "settings.post.title": "Post",
+    "settings.creator.title": "Creator mode",
+    "settings.creator.label": "Use creator mode",
+    "settings.creator.description":
+        "Choose from every link card effect, including frosted glass and bokeh. In a thread, also pick the post used for the card. Special text and connected services are available too.",
+    "settings.creator.help": "Unlocks every card effect and special text.",
+    "settings.creator.services": "Connected services",
+    "settings.creator.button.label": "Show the switch in the composer",
+    "settings.creator.button.description":
+        "Turn creator mode and connected services on or off from the composer.",
     "settings.crossPost.title": "Cross-post",
     "settings.pinnedFormDisabled.label": "Don't pin the post form",
     "settings.pinnedFormDisabled.description":
         "When on, the post form is no longer pinned to the top of the screen. Open it with the sidebar or the floating new post button.",
-    "settings.popupIntent.label": "Open a popup instead of {share}",
-    "settings.popupIntent.description":
-        "Opens {popup} (a popup) instead of {share} (the share menu). Turn this on if you use X and other SNS in a browser rather than their apps.",
     "settings.manualImageAttach.label": "Attach images manually",
     "settings.manualImageAttach.description":
         "When on, no Skyshare URL is issued. When using a post intent ({popup}popup), set the images in the target SNS's post form.",
@@ -44,8 +50,8 @@ export const settings = {
     "settings.syncGate.label": "Remember reply and quote options",
     "settings.syncGate.description":
         "When on, the reply and quote settings you choose when posting become the defaults from next time. When off, they return to the saved defaults after posting.",
-    "settings.autoPopupTarget.description":
-        'Choose which social network\'s post screen opens automatically after posting. With "Choose when posting", a dialog to pick the destination is shown after posting.',
+    "settings.shareTarget.description":
+        "Choose what opens right after you post. If you use X and other services in a browser rather than their apps, pick something other than the share menu.",
     "settings.mastodon.instance.label": "Mastodon{mastodon} instance",
     "settings.mastodon.instance.description":
         "The instance domain used when sharing to Mastodon. If not set, mastodon.social is used.",

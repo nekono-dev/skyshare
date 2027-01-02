@@ -1,18 +1,20 @@
 /**
- * 設定ページ本体。設定を「表示」「投稿」「クロスポスト」の3グループに分けて `SettingList` で並べる。
+ * 設定ページ本体。設定を「表示」「投稿」「クロスポスト」「クリエイターモード」の4グループに分けて `SettingList` で並べる。
  *
  * - 共有系の値の state・永続化・連動は `./useShareToggles` と `lib/settings/shareSettings` が持つ。
  *   ページ固有のレイアウト（Baselayout・Sidebar 等）には依存しない。
  * - マウント時と `astro:page-load` のたびに localStorage から読み直す。View Transitions の遷移で
  *   React のインスタンスが再マウントされず使い回されても、PostForm 等で変えた最新の値を反映するため。
- * - 未ログインならログインページへ移す（`?guest` のゲスト表示を除く）。期限切れは `ScheduleSetting` が検知する。
+ * - 未ログインならログインページへ移す（`?guest` のゲスト表示を除く）。ログインの期限切れも確かめる。
  */
 import { useEffect, useRef, useState } from "react"
-import { getSession } from "@/client/openapi/client"
+import { getSession, listSchedules } from "@/client/openapi/client"
 import InlineIcon from "@/components/common/InlineIcon"
 import LocaleSelect from "@/components/common/select/LocaleSelect"
 import ThemeModeSelect from "@/components/common/select/ThemeModeSelect"
-import PostGateDialog from "@/components/composer/PostGateDialog"
+import SettingsDialog from "@/components/common/dialog/SettingsDialog"
+import PostGateFields from "@/components/composer/PostGateFields"
+import BluefeedSetting from "@/components/bluefeed/BluefeedSetting"
 import ScheduleSetting from "@/components/schedule/ScheduleSetting"
 import SettingList, {
   type SettingListItem,
@@ -49,7 +51,8 @@ import {
 } from "@/lib/settings/themeSettings"
 import type { MessageKey } from "@/lib/i18n/translate"
 import { useShareToggles } from "./useShareToggles"
-import AutoPopupTargetSelect from "@/components/common/select/AutoPopupTargetSelect"
+import { useCreatorSetting } from "./useCreatorSetting"
+import ShareTargetSelect from "@/components/common/select/ShareTargetSelect"
 import { isValidInstanceDomain } from "@/lib/share/intent"
 import ui from "@/styles/ui.module.css"
 import styles from "./index.module.css"
@@ -58,14 +61,17 @@ import styles from "./index.module.css"
  * 設定ページを描画する。
  *
  * Output:
- * - 「表示」「投稿」「クロスポスト」の3グループに分けた設定一覧
+ * - 「表示」「投稿」「クロスポスト」「クリエイターモード」の4グループに分けた設定一覧
  *
  * 例:
- * - 出力: 表示4件・投稿4件（+予約投稿）・クロスポスト5〜6件の設定一覧
+ * - 出力: 表示4件・投稿4件・クロスポスト5〜6件の設定一覧
  */
 export const Settings = () => {
   const { t, raw } = useT()
   const shareToggles = useShareToggles()
+  const [creatorMode, setCreatorMode] = useCreatorSetting("creatorMode")
+  const [creatorModeButton, setCreatorModeButton] =
+    useCreatorSetting("creatorModeButton")
   // 各設定の初期 state はサーバー描画と同じ固定の既定値とし、保存値はマウント後の
   // reload（下の useEffect）で反映する。初期化関数で localStorage を読むと、クライアントの
   // 初回描画（ハイドレーション）がサーバー描画と食い違い、React はスイッチの checked 等の
@@ -196,6 +202,10 @@ export const Settings = () => {
             : undefined
         if (activeAccount) {
           setAccountDid(activeAccount.did)
+          // アカウントの一覧は期限が切れていても返るため、ログインが要る軽い API で確かめる
+          const check = await listSchedules({ source: "legacy" })
+          if (!cancelled && check.status === 401)
+            window.location.href = "/login/"
         } else if (!isGuestModeRequested()) {
           window.location.href = "/login/"
         }
@@ -225,9 +235,8 @@ export const Settings = () => {
     {
       key: "themeMode",
       label: t("settings.theme.label"),
-      renderControl: ({ id, ariaLabel, disabled }) => (
+      renderControl: ({ ariaLabel, disabled }) => (
         <ThemeModeSelect
-          id={id}
           value={themeMode}
           disabled={disabled}
           ariaLabel={ariaLabel}
@@ -261,7 +270,7 @@ export const Settings = () => {
     },
   ]
 
-  // 投稿: 本文の入力補助 → 返信・引用の既定値の順（予約投稿はこの後ろに別部品で置く）。
+  // 投稿: 本文の入力補助 → 返信・引用の既定値の順。
   const postItems: SettingListItem[] = [
     {
       key: "hashtagSuggestEnabled",
@@ -309,39 +318,18 @@ export const Settings = () => {
   // リンクカード優先・長文省略は「画像を自分で添付する」がONの間は操作不能になるため、その後ろに置く。
   const crossPostItems: SettingListItem[] = [
     {
-      key: "popupIntentInsteadOfWebshare",
-      label: rich("settings.popupIntent.label"),
-      description: rich("settings.popupIntent.description"),
-      checked: shareToggles.popupIntentInsteadOfWebshare,
-      onCheckedChange: shareToggles.onPopupIntentInsteadOfWebshareChange,
+      key: "shareTarget",
+      label: t("post.shareTarget.label"),
+      description: t("settings.shareTarget.description"),
+      controlBelow: true,
+      renderControl: ({ disabled }) => (
+        <ShareTargetSelect
+          value={shareToggles.shareTarget}
+          disabled={disabled}
+          onChange={shareToggles.onShareTargetChange}
+        />
+      ),
     },
-    // 「WebShareの代わりにポップアップを開く」がONのときだけ、自動ポップアップ先を選べる。
-    ...(shareToggles.popupIntentInsteadOfWebshare
-      ? [
-          {
-            key: "autoPopupTarget",
-            label: t("post.autoPopupTarget.label"),
-            description: t("settings.autoPopupTarget.description"),
-            renderControl: ({
-              id,
-              ariaLabel,
-              disabled,
-            }: {
-              id: string
-              ariaLabel?: string
-              disabled?: boolean
-            }) => (
-              <AutoPopupTargetSelect
-                id={id}
-                value={shareToggles.autoPopupTarget}
-                disabled={disabled}
-                ariaLabel={ariaLabel}
-                onChange={shareToggles.onAutoPopupTargetChange}
-              />
-            ),
-          },
-        ]
-      : []),
     {
       key: "manualImageAttach",
       label: t("settings.manualImageAttach.label"),
@@ -393,6 +381,23 @@ export const Settings = () => {
     },
   ]
 
+  const creatorItems: SettingListItem[] = [
+    {
+      key: "creatorMode",
+      label: t("settings.creator.label"),
+      description: t("settings.creator.description"),
+      checked: creatorMode,
+      onCheckedChange: setCreatorMode,
+    },
+    {
+      key: "creatorModeButton",
+      label: t("settings.creator.button.label"),
+      description: t("settings.creator.button.description"),
+      checked: creatorModeButton,
+      onCheckedChange: setCreatorModeButton,
+    },
+  ]
+
   return (
     <div className={`${styles.groups}`}>
       <section className={`${ui["base-card"]} ${ui["base-padding"]}`}>
@@ -403,8 +408,6 @@ export const Settings = () => {
       <section className={`${ui["base-card"]} ${ui["base-padding"]}`}>
         <h2 className={ui.subject}>{t("settings.post.title")}</h2>
         <SettingList items={postItems} />
-        {/* 予約投稿の有効化はサーバーの登録状態に従うため、端末の設定とは別の部品が扱う */}
-        <ScheduleSetting />
       </section>
 
       <section className={`${ui["base-card"]} ${ui["base-padding"]}`}>
@@ -412,17 +415,34 @@ export const Settings = () => {
         <SettingList items={crossPostItems} />
       </section>
 
-      <PostGateDialog
+      <section className={`${ui["base-card"]} ${ui["base-padding"]}`}>
+        <h2 className={ui.subject}>{t("settings.creator.title")}</h2>
+        <SettingList items={creatorItems} />
+        {creatorMode && (
+          <>
+            <h3 className={styles.subtitle}>
+              {t("settings.creator.services")}
+            </h3>
+            <ScheduleSetting />
+            <BluefeedSetting />
+          </>
+        )}
+      </section>
+
+      <SettingsDialog
         open={gateDialogOpen}
+        title={t("settings.gate.label")}
         onClose={() => setGateDialogOpen(false)}
-        value={defaultGate}
-        accountDid={accountDid}
-        onChange={next => {
-          setDefaultGate(next)
-          writePostGateDefaultSetting(next)
-          setGateDialogOpen(false)
-        }}
-      />
+      >
+        <PostGateFields
+          value={defaultGate}
+          accountDid={accountDid}
+          onChange={next => {
+            setDefaultGate(next)
+            writePostGateDefaultSetting(next)
+          }}
+        />
+      </SettingsDialog>
     </div>
   )
 }

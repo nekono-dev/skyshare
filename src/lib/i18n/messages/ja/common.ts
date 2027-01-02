@@ -4,6 +4,7 @@
  */
 export const common = {
     "common.beta": "beta",
+    "common.about": "「{name}」の説明",
     "common.cancel": "キャンセル",
     "common.close": "閉じる",
     "common.apply": "適用",
@@ -16,13 +17,12 @@ export const common = {
     "common.processing": "処理中...",
     "common.loading": "読み込み中...",
     "common.listLoadFailed": "一覧の取得に失敗しました。",
+    "common.refreshing": "更新しています",
     "common.listRetry": "再読み込み",
     "common.listEmpty": "表示できる項目がありません。",
     "common.listEnd": "最初の投稿に到達しました",
-    "common.listPaginationAria": "一覧のページ送り",
     "common.allItemsLoadedAria": "すべて読み込み済み",
     "common.loadingMoreAria": "続きを読み込み中",
-    "common.pageStatus": "ページ {page}",
     "common.dropdown.searchPlaceholder": "入力して検索",
     "common.dropdown.searchPrompt": "入力して検索してください",
     "common.dropdown.empty": "該当する項目がありません",

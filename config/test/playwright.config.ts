@@ -8,6 +8,8 @@ import { defineConfig, devices } from "@playwright/test"
 export default defineConfig({
     // Run the six guest user flows; live account checks use a separate configuration.
     testDir: "../../tests/e2e/flows",
+    // 開発サーバーの最初の変換を、テストの時間に含めない
+    globalSetup: "./playwright.warmup.ts",
     // 失敗時の出力（スクリーンショット・トレース）は生成物のキャッシュへ書く
     outputDir: "../../.cache/test-results",
     // Astro dev サーバー(Vite)はオンデマンドコンパイルのため、並列ワーカーから
@@ -18,7 +20,9 @@ export default defineConfig({
     // 実行環境のネットワーク変動（net::ERR_NETWORK_CHANGED・chrome-error）による一過性の失敗を吸収する
     retries: 2,
     reporter: "list",
-    timeout: 30_000,
+    // 開発サーバーは、まれに 20〜30 秒ほど応答が遅くなる（約 300 回の表示に 1 回）。その間に当たっても
+    // 落ちない長さにする。本番の配信には使わないサーバーのため、遅さそのものは確かめる対象にしない
+    timeout: 60_000,
     expect: { timeout: 10_000 },
     use: {
         baseURL: "https://localhost:4321",

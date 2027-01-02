@@ -88,8 +88,8 @@ const CandidateOptionRow: React.FC<CandidateOptionRowProps> = ({
             <InlineIcon name="hashtag" alt="" />
             {candidate.item.tag}
           </span>
-          {candidate.item.source === "trending" && (
-            <span className={styles.handle}>{t("post.suggest.trending")}</span>
+          {candidate.item.source === "search" && (
+            <span className={styles.handle}>{t("post.suggest.search")}</span>
           )}
         </span>
       )}

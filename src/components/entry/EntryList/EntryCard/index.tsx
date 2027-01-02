@@ -1,7 +1,7 @@
 /**
  * Skyshare Entry 1件を表示し、編集・削除操作を提供する。
  *
- * - visual は OGP 比率を保って全体を表示し、クロップや拡大をしない。
+ * - 編集と削除の確認は、行の中で開く。開いている間は、操作のボタンをその欄に入れ替える。
  * - 関連投稿が削除済みの場合は区別して示し、その投稿への削除操作を出さない。
  */
 import { useFormat, useT } from "@/components/i18n/useTranslation"
@@ -13,8 +13,7 @@ import type { TimelineSkyshareEntry } from "@/lib/timeline/posts"
 import { deleteEntry } from "@/client/openapi/client"
 import { skyshareEntryPath } from "@/lib/entry/url"
 import { parseAtUri } from "@/lib/atproto/atUri"
-import ChoiceDialog from "@/components/common/dialog/ChoiceDialog"
-import EntryDeleteConfirmDialog from "@/components/entry/EntryDeleteConfirmDialog"
+import EntryDeletePanel from "@/components/entry/EntryDeletePanel"
 import {
   resolveEntryDeleteScope,
   type EntryDeleteScope,
@@ -26,14 +25,15 @@ import {
 } from "@/lib/guest"
 import Loading from "@/components/common/Loading"
 import EntryEditForm from "@/components/entry/EntryList/EntryCard/EntryEditForm"
-import ImageGallery from "@/components/image/ImageGallery"
 import PostRichText from "@/components/timeline/PostRichText"
-import type { SourceImage } from "@/lib/entry/entry"
-import { TARGET_WIDTH, TARGET_HEIGHT } from "@/lib/image/postImageProcessing"
+import editIcon from "@/images/edit.svg"
+import openIcon from "@/images/open-muted.svg"
+import trashIcon from "@/images/trash-muted.svg"
 
 type Props = {
   item: TimelineSkyshareEntry
-  onDeleted?: () => void
+  /** `postDeleted` は、元の Bluesky 投稿も削除したか */
+  onDeleted?: (postDeleted: boolean) => void
   onSaved?: (next: { heading: string; caption: string }) => void
   /**
    * ログイン不要のゲスト表示。編集は無効化する。削除は有効だが、削除範囲の判定・削除の
@@ -62,8 +62,8 @@ const Component = ({ item, onDeleted, onSaved, guestMode = false }: Props) => {
   const { t } = translator
   const { formatDateTime } = useFormat()
   const isOrphaned = item.orphaned === true
-  const [isDialogOpen, setIsDialogOpen] = useState(false)
-  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
+  // 行の中で開いている欄
+  const [openPanel, setOpenPanel] = useState<"edit" | "delete" | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
   const [isResolvingDeleteScope, setIsResolvingDeleteScope] = useState(false)
   const [deleteScope, setDeleteScope] = useState<EntryDeleteScope>({
@@ -121,7 +121,7 @@ const Component = ({ item, onDeleted, onSaved, guestMode = false }: Props) => {
         )
         if (res.status === 409) {
           setDeleteError("post.entry.deleteBlocked")
-          setIsDialogOpen(false)
+          setOpenPanel(null)
           return
         }
         if (res.status !== 200) {
@@ -129,8 +129,8 @@ const Component = ({ item, onDeleted, onSaved, guestMode = false }: Props) => {
           return
         }
       }
-      setIsDialogOpen(false)
-      onDeleted?.()
+      setOpenPanel(null)
+      onDeleted?.(deleteBskyPost === true)
     } catch (err) {
       console.error("EntryCard: failed to delete entry", err)
       setDeleteError("post.entry.deleteFailed")
@@ -141,21 +141,21 @@ const Component = ({ item, onDeleted, onSaved, guestMode = false }: Props) => {
   }
 
   /**
-   * 削除確認ダイアログを開く。
+   * 削除の確認を開く。
    *
    * 処理の趣旨:
    * - orphaned entry（元投稿が既に無い）は削除範囲の判定自体が無意味なため、
-   *   即座にダイアログを開く。
+   *   すぐに開く。
    * - 非orphanedの場合のみ`resolveEntryDeleteScope`でsourceの削除範囲を判定してから
-   *   ダイアログを開く（判定中は削除ボタンを無効化し、ローディング表示する）。
+   *   開く（判定中は削除ボタンを無効化し、ローディング表示する）。
    *   ゲスト表示では通信せず`resolveGuestDeleteScope`で判定する。
    *
    * Output:
-   * - なし（判定完了後、`isDialogOpen`をtrueにする）
+   * - なし（判定完了後、確認の欄が開く）
    */
-  const openDeleteDialog = async () => {
+  const openDeletePanel = async () => {
     if (isOrphaned) {
-      setIsDialogOpen(true)
+      setOpenPanel("delete")
       return
     }
 
@@ -165,81 +165,111 @@ const Component = ({ item, onDeleted, onSaved, guestMode = false }: Props) => {
       : resolveEntryDeleteScope(item.sourceUri))
     setIsResolvingDeleteScope(false)
     setDeleteScope(scope)
-    setIsDialogOpen(true)
+    setOpenPanel("delete")
   }
 
-  // visual は OGP 仕様（1200x630）で生成されるため、その比率を指定して全体を表示する。
-  const visualImages: SourceImage[] = item.visualUrl
-    ? [
-        {
-          url: item.visualUrl,
-          alt: "",
-          cid: item.visualUrl,
-          aspectRatio: { width: TARGET_WIDTH, height: TARGET_HEIGHT },
-        },
-      ]
-    : []
+  const actionClass = `${ui["base-button"]} ${ui["text-button"]} ${ui["compact-button"]} ${ui["ghost-button"]} ${styles.action}`
 
   return (
     <article
       className={`${ui["base-card"]} ${styles.card} ${isOrphaned ? ui["card-muted"] : ""}`}
     >
-      <div className={styles["main-column"]}>
-        <div className={styles["header-row"]}>
-          <p className={styles["created-at"]}>{createdAtText}</p>
-          {isOrphaned ? (
-            <span className={styles["deleted-badge"]}>
-              {t("entry.card.sourceDeleted")}
-            </span>
-          ) : null}
-        </div>
-        {item.caption ? (
-          <p className={styles.caption}>
-            <PostRichText text={item.caption} />
+      <div className={styles.summary}>
+        {item.visualUrl ? (
+          <img
+            className={styles.visual}
+            src={item.visualUrl}
+            alt=""
+            loading="lazy"
+            decoding="async"
+          />
+        ) : null}
+        <div className={styles.text}>
+          {item.caption ? (
+            <p className={styles.caption}>
+              <PostRichText text={item.caption} />
+            </p>
+          ) : (
+            <p className={`${styles.caption} ${styles.empty}`}>
+              {t("entry.card.noCaption")}
+            </p>
+          )}
+          <p className={styles.meta}>
+            {createdAtText}
+            {isOrphaned ? (
+              <span className={styles.badge}>
+                {t("entry.card.sourceDeleted")}
+              </span>
+            ) : null}
           </p>
-        ) : (
-          <p className={styles["empty-caption"]}>{t("entry.card.noCaption")}</p>
-        )}
+        </div>
+      </div>
 
-        <ImageGallery images={visualImages} interactive={false} />
-
-        <div
-          className={`${styles.footer} ${ui.toolbar} ${ui["toolbar-align"]}`}
-        >
+      {openPanel === "edit" ? (
+        <EntryEditForm
+          uri={item.uri}
+          initialHeading={item.heading}
+          initialCaption={item.caption}
+          onClose={() => setOpenPanel(null)}
+          onSaved={next => {
+            onSaved?.(next)
+            setOpenPanel(null)
+          }}
+        />
+      ) : openPanel === "delete" ? (
+        <EntryDeletePanel
+          deleteScope={isOrphaned ? null : deleteScope}
+          isDeleting={isDeleting}
+          showSinglePost
+          onDeleteLink={() =>
+            void confirmDelete(isOrphaned ? undefined : false)
+          }
+          onDeletePost={() => void confirmDelete(true)}
+          onCancel={() => setOpenPanel(null)}
+        />
+      ) : (
+        <div className={styles.actions}>
           <button
             type="button"
-            className={`${ui["base-button"]} ${ui["text-button"]} ${ui["white-button"]}`}
+            className={`${actionClass} ${ui["ghost-accent"]} ${ui["flush-start"]}`}
             disabled={guestMode}
-            onClick={() => setIsEditDialogOpen(true)}
+            title={guestMode ? t("post.guestUnavailable") : undefined}
+            onClick={() => setOpenPanel("edit")}
           >
+            <img src={editIcon.src} width={18} height={18} alt="" />
             {t("common.edit")}
           </button>
           <button
             type="button"
-            className={`${ui["base-button"]} ${ui["text-button"]}  ${ui["red-button"]}`}
+            className={actionClass}
             disabled={isResolvingDeleteScope}
             onClick={() => {
-              void openDeleteDialog()
+              void openDeletePanel()
             }}
           >
+            <img src={trashIcon.src} width={18} height={18} alt="" />
             {t("common.delete")}
           </button>
           {entryPath ? (
             <a
-              className={styles["entry-link"]}
+              className={`${actionClass} ${ui["flush-end"]} ${styles.open}`}
               href={entryPath}
               target="_blank"
               rel="noopener noreferrer"
+              aria-label={t("post.card.openEntry")}
             >
-              {t("post.card.openEntry")}
+              <img src={openIcon.src} width={18} height={18} alt="" />
+              {t("entry.card.open")}
             </a>
           ) : null}
         </div>
+      )}
 
-        {deleteError ? (
-          <p className={styles["error-text"]}>{t(deleteError)}</p>
-        ) : null}
-      </div>
+      {deleteError ? (
+        <p role="alert" className={styles.error}>
+          {t(deleteError)}
+        </p>
+      ) : null}
 
       {isDeleting ? (
         <Loading overlay message={t("post.card.deletingEntry")} />
@@ -247,54 +277,6 @@ const Component = ({ item, onDeleted, onSaved, guestMode = false }: Props) => {
       {isResolvingDeleteScope ? (
         <Loading overlay message={t("post.card.checkingDeletion")} />
       ) : null}
-
-      {isOrphaned ? (
-        <ChoiceDialog
-          open={isDialogOpen}
-          onClose={() => setIsDialogOpen(false)}
-          ariaLabel={t("entry.card.deleteConfirmAria")}
-          loading={isDeleting ? { message: t("common.deleting") } : undefined}
-          buttons={[
-            {
-              key: "delete",
-              label: t("common.delete"),
-              variant: "red",
-              onClick: () => {
-                void confirmDelete()
-              },
-              disabled: isDeleting,
-            },
-            {
-              key: "cancel",
-              label: t("common.cancel"),
-              variant: "gray",
-              onClick: () => setIsDialogOpen(false),
-              disabled: isDeleting,
-            },
-          ]}
-        />
-      ) : (
-        <EntryDeleteConfirmDialog
-          open={isDialogOpen}
-          isDeleting={isDeleting}
-          deleteScope={deleteScope}
-          onDeleteLink={() => confirmDelete(false)}
-          onDeletePost={() => confirmDelete(true)}
-          onCancel={() => setIsDialogOpen(false)}
-        />
-      )}
-
-      <EntryEditForm
-        open={isEditDialogOpen}
-        uri={item.uri}
-        initialHeading={item.heading}
-        initialCaption={item.caption}
-        onClose={() => setIsEditDialogOpen(false)}
-        onSaved={next => {
-          onSaved?.(next)
-          setIsEditDialogOpen(false)
-        }}
-      />
     </article>
   )
 }

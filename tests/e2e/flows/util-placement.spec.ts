@@ -115,8 +115,8 @@ test.describe("moved component behaviors", () => {
         expect(await bodyStyle()).toEqual({ position: "", width: "" })
 
         // The drafts and scheduled button opens a dialog inside the overlay.
-        await page.getByRole("button", { name: "下書き・予約" }).click()
-        const dialog = page.getByRole("dialog", { name: "下書き・予約" })
+        await page.getByRole("button", { name: "下書き", exact: true }).click()
+        const dialog = page.getByRole("dialog", { name: "下書き", exact: true })
         await expect(dialog).toBeVisible()
         // While open, scroll locking fixes the body and sets its width to 100%.
         expect(await bodyStyle()).toEqual({ position: "fixed", width: "100%" })

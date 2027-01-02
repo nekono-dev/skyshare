@@ -2,6 +2,7 @@
  * Timeline のスレッドグループを折りたたみ・展開して表示する。
  * Entry 操作はルート投稿に集約し、削除後はページング単位であるスレッド全体を一覧から除く。
  */
+import type { IntentShareRequest } from "@/components/share/IntentShareDialog"
 import { useT } from "@/components/i18n/useTranslation"
 import { useEffect, useState } from "react"
 import PostCard from "@/components/timeline/Timeline/ThreadCard/PostCard"
@@ -22,6 +23,9 @@ type Props = {
   /** true になったとき、一致した返信が見えるようスレッドを開く */
   expandForMatch?: boolean
   onEntryChange?: (postUri: string, entry: TimelineSkyshareEntry | null) => void
+  /** 投稿した直後の共有内容。渡すと、起点の投稿で共有先を開く */
+  shareRequest?: IntentShareRequest
+  onShareClosed?: () => void
 }
 
 /**
@@ -45,6 +49,8 @@ const Component = ({
   highlightWords,
   expandForMatch = false,
   onEntryChange,
+  shareRequest,
+  onShareClosed,
 }: Props) => {
   const { tn, t } = useT()
   const [expanded, setExpanded] = useState(expandForMatch)
@@ -63,6 +69,8 @@ const Component = ({
     return (
       <PostCard
         item={group.rootPost}
+        shareRequest={shareRequest}
+        onShareClosed={onShareClosed}
         onPostDeleted={removeThisGroup}
         guestMode={guestMode}
         highlightWords={highlightWords}
@@ -75,6 +83,8 @@ const Component = ({
     <div className={styles["thread-card"]}>
       <PostCard
         item={group.rootPost}
+        shareRequest={shareRequest}
+        onShareClosed={onShareClosed}
         onPostDeleted={removeThisGroup}
         guestMode={guestMode}
         highlightWords={highlightWords}

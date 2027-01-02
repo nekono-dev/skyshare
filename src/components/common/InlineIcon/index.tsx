@@ -7,6 +7,7 @@
  * - 表示可能なアイコンの画像アセットは本コンポーネントが一元管理し、呼び出し側は
  *   `InlineIconName` で選択するのみとする（呼び出し側で画像をimportする必要がない）。
  */
+import chooseIcon from "@/images/choose.svg"
 import crosspostIcon from "@/images/crosspost.svg"
 import hashtagIcon from "@/images/hashtag.svg"
 import imageIcon from "@/images/image.svg"
@@ -20,6 +21,7 @@ import styles from "./index.module.css"
 
 /** InlineIconで表示できるアイコンの種類 */
 export type InlineIconName =
+  | "choose"
   | "share"
   | "popup"
   | "x"
@@ -31,6 +33,7 @@ export type InlineIconName =
   | "video"
 
 const icons: Record<InlineIconName, ImageMetadata> = {
+  choose: chooseIcon,
   share: shareIcon,
   popup: crosspostIcon,
   x: xIcon,

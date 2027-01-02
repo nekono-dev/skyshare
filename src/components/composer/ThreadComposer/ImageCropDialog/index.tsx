@@ -1,29 +1,36 @@
 /**
- * 複数画像のクロップ調整をまとめて確定するダイアログ。
+ * リンクカードの見え方（位置・拡大率・加工）をまとめて調整する画面。
  *
- * - 合成サムネイルの調整画面では画像ごとのラベルを表示しない。
- * - 全スロットのクロップ完了後に画像処理を行い、処理中は閉じ操作を抑止する。
+ * - スマホは縦に並べ、広い画面は左にカード、右に操作を置く。操作はたため、たたむとカードが広がる。
+ * - 変えた内容は OK を押すまでこの画面だけで持ち、閉じる操作では捨てる（開く前の状態に戻る）。
+ * - 全スロットの切り抜きが決まってから画像を処理し、処理中は閉じる操作を抑止する。
  */
-import { useT } from "@/components/i18n/useTranslation"
-import { useEffect, useState } from "react"
-import CropSlot, {
-  type SlotCropState,
-} from "@/components/composer/ThreadComposer/ImageCropDialog/CropSlot"
-import Overlay from "@/components/common/dialog/Overlay"
+import { useState } from "react"
+import SettingsDialog from "@/components/common/dialog/SettingsDialog"
 import Slider from "@/components/common/input/Slider"
 import Loading from "@/components/common/Loading"
+import LinkCard from "@/components/common/media/LinkCard"
+import CardGrid from "@/components/common/media/LinkCard/CardGrid"
+import CropSlot, {
+  MAX_ZOOM,
+  type SlotCropState,
+} from "@/components/composer/ThreadComposer/ImageCropDialog/CropSlot"
+import MaskPicker from "@/components/composer/ThreadComposer/ImageCropDialog/MaskPicker"
+import { useT } from "@/components/i18n/useTranslation"
+import panelIcon from "@/images/panel.svg"
+import { VISUAL_IMAGE_COUNT } from "@/lib/image/postImageLimits"
 import {
   createCroppedThumbnail,
   createProcessedImages,
   getSlotDefs,
   type CompositeOverlay,
 } from "@/lib/image/postImageProcessing"
-import { VISUAL_IMAGE_COUNT } from "@/lib/image/postImageLimits"
 import type { ThumbnailMask } from "@/lib/image/thumbnailMask"
-import styles from "./index.module.css"
 import ui from "@/styles/ui.module.css"
+import styles from "./index.module.css"
 
 type Props = {
+  /** 対象の画像。先頭の 4 枚だけを扱う */
   imageUrls: string[]
   initialCropStates?: (SlotCropState | null)[]
   /**
@@ -31,46 +38,31 @@ type Props = {
    * （動画の poster のように原本を投稿しない場合）。`onConfirm` の `originalBlobs` は空配列になる。
    */
   overlay?: CompositeOverlay
-  /** セルフラベル付きのときのサムネ加工（確定時のサムネに反映する） */
-  mask?: ThumbnailMask | null
+  /** 開いた時点の加工 */
+  mask: ThumbnailMask
+  /** OK が押され、画像の処理が終わったとき。`mask` は選び直した加工 */
   onConfirm: (
     originalBlobs: Blob[],
     thumbnailBlob: Blob,
     cropStates: SlotCropState[],
+    mask: ThumbnailMask,
   ) => void
   onCancel: () => void
 }
 
-/**
- * 画像クロップダイアログを描画する。
- *
- * Input:
- * - `imageUrls`: クロップ対象画像 URL 配列
- * - `initialCropStates`: 初期クロップ状態配列
- * - `overlay`: 指定時は visual のみ生成し、確定時にこのオーバーレイを重ねる
- * - `onConfirm`: 画像処理完了時コールバック
- * - `onCancel`: キャンセル時コールバック
- *
- * Output:
- * - オーバーレイ上のクロップ調整 UI
- *
- * 例:
- * - 入力: 2枚の画像 URL
- * - 出力: 2 スロットのクロップダイアログ
- */
-export const Component: React.FC<Props> = ({
+export const Component = ({
   imageUrls,
   initialCropStates = [],
   overlay,
-  mask,
+  mask: initialMask,
   onConfirm,
   onCancel,
-}) => {
+}: Props) => {
   const { t } = useT()
-  const count = Math.min(VISUAL_IMAGE_COUNT, Math.max(1, imageUrls.length))
-  const slotDefs = getSlotDefs(count)
+  const urls = imageUrls.slice(0, VISUAL_IMAGE_COUNT)
+  const slotDefs = getSlotDefs(urls.length)
   const [cropStates, setCropStates] = useState<SlotCropState[]>(() =>
-    Array.from({ length: count }).map(
+    urls.map(
       (_, i) =>
         initialCropStates[i] ?? {
           crop: { x: 0, y: 0 },
@@ -79,116 +71,43 @@ export const Component: React.FC<Props> = ({
         },
     ),
   )
-  const [minZooms, setMinZooms] = useState<number[]>(() =>
-    Array.from({ length: count }).map(() => 1),
-  )
+  const [minZooms, setMinZooms] = useState<number[]>(() => urls.map(() => 1))
+  const [mask, setMask] = useState(initialMask)
+  // 拡大率のスライダーで動かす画像
+  const [selected, setSelected] = useState(0)
+  const [folded, setFolded] = useState(false)
   const [isProcessing, setIsProcessing] = useState(false)
 
-  useEffect(() => {
-    setCropStates(
-      Array.from({ length: count }).map(
-        (_, i) =>
-          initialCropStates[i] ?? {
-            crop: { x: 0, y: 0 },
-            zoom: 1,
-            cropPixels: null,
-          },
-      ),
+  const updateSlot = (index: number, change: Partial<SlotCropState>) =>
+    setCropStates(prev =>
+      prev.map((state, i) => (i === index ? { ...state, ...change } : state)),
     )
-    setMinZooms(Array.from({ length: count }).map(() => 1))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [imageUrls.length])
 
-  /**
-   * 指定インデックスのクロップ状態を更新する。
-   *
-   * Input:
-   * - `idx`: 対象スロット index
-   * - `state`: 新しい切り抜き位置（ズーム値は `handleZoomChange` だけが更新する）
-   *
-   * Output:
-   * - 返り値なし（`cropStates` を更新）
-   */
-  const handleSlotChange = (
-    idx: number,
-    state: Omit<SlotCropState, "zoom">,
-  ) => {
-    setCropStates(prev => {
-      const next = prev.slice()
-      next[idx] = { ...next[idx], ...state }
-      return next
-    })
-  }
+  const canConfirm = cropStates.every(state => state.cropPixels !== null)
+  const minZoom = minZooms[selected] ?? 1
+  const zoom = cropStates[selected]?.zoom ?? 1
 
-  /**
-   * 指定インデックスの最小ズームを更新する（ズームスライダーの `min` 値に使う）。
-   *
-   * Input:
-   * - `idx`: 対象スロット index
-   * - `value`: 算出された最小ズーム
-   *
-   * Output:
-   * - 返り値なし（`minZooms` を更新）
-   */
-  const handleMinZoomChange = (idx: number, value: number) => {
-    setMinZooms(prev => {
-      const next = prev.slice()
-      next[idx] = value
-      return next
-    })
-  }
-
-  /**
-   * ズーム値の変更（スライダー・画像上の操作）を該当スロットのクロップ状態へ反映する。
-   *
-   * Input:
-   * - `idx`: 対象スロット index
-   * - `zoom`: 新しいズーム値
-   *
-   * Output:
-   * - 返り値なし（`cropStates[idx].zoom` を更新。`CropSlot` はこの値で表示する）
-   */
-  const handleZoomChange = (idx: number, zoom: number) => {
-    setCropStates(prev => {
-      const next = prev.slice()
-      next[idx] = { ...next[idx], zoom }
-      return next
-    })
-  }
-
-  const canConfirm =
-    cropStates.length === slotDefs.length &&
-    cropStates.every(s => s.cropPixels !== null)
-
-  /**
-   * 全スロットの切り抜き状態を使って画像処理を実行し、親へ結果を返す。
-   *
-   * 失敗時の方針:
-   * - 例外はログ出力し、処理中状態だけ解除してユーザーが再試行できるようにする。
-   *
-   * Output:
-   * - 返り値なし（`onConfirm` を呼び出し）
-   */
+  /** 画像を処理して親へ渡す。失敗したら処理中だけを解き、もう一度押せるようにする */
   const handleConfirm = async () => {
     if (!canConfirm || isProcessing) return
     setIsProcessing(true)
     try {
       if (overlay) {
         const thumbnailBlob = await createCroppedThumbnail(
-          imageUrls,
+          urls,
           cropStates,
           overlay,
           mask,
         )
-        onConfirm([], thumbnailBlob, cropStates)
+        onConfirm([], thumbnailBlob, cropStates, mask)
         return
       }
       const { originalBlobs, thumbnailBlob } = await createProcessedImages(
-        imageUrls,
+        urls,
         cropStates,
         mask,
       )
-      onConfirm(originalBlobs, thumbnailBlob, cropStates)
+      onConfirm(originalBlobs, thumbnailBlob, cropStates, mask)
     } catch (err) {
       console.error(err)
       setIsProcessing(false)
@@ -196,56 +115,111 @@ export const Component: React.FC<Props> = ({
   }
 
   return (
-    <Overlay
+    <SettingsDialog
       open
+      width="xl"
+      title={t("image.crop.title")}
       onClose={isProcessing ? () => {} : onCancel}
-      contentClassName={ui["width-xl"]}
+      headerAction={
+        <button
+          type="button"
+          className={`${ui["base-button"]} ${ui["text-button"]} ${ui["compact-button"]} ${ui["ghost-button"]} ${ui["ghost-accent"]} ${styles.fold}`}
+          aria-expanded={!folded}
+          aria-controls="link-card-controls"
+          onClick={() => setFolded(prev => !prev)}
+        >
+          <img src={panelIcon.src} width={18} height={18} alt="" />
+          {t(folded ? "image.crop.unfold" : "image.crop.fold")}
+        </button>
+      }
     >
       {isProcessing && <Loading overlay message={t("image.crop.processing")} />}
-      <div className={`${ui["base-card"]} ${ui["dialog-card"]}`}>
-        <h3 className={styles.title}>{t("image.crop.title")}</h3>
-        <p className={styles.caption}>{t("image.crop.caption")}</p>
+      <div className={`${styles.body} ${folded ? styles.folded : ""}`}>
+        <p className={styles.caption}>
+          {t("image.crop.caption")}
+          <span className={styles["for-touch"]}>
+            {t("image.crop.howToTouch")}
+          </span>
+          <span className={styles["for-mouse"]}>
+            {t("image.crop.howToMouse")}
+          </span>
+        </p>
 
-        <div
-          className={`${styles["composite-area"]} ${styles[`layout${count}`]}`}
-        >
-          {slotDefs.map((def, i) => (
-            <div
-              key={i}
-              style={{ gridArea: `slot${i}` }}
-              className={styles["slot-container"]}
-            >
-              <CropSlot
-                imageUrl={imageUrls[i]}
-                aspect={def.w / def.h}
-                initialCropPixels={cropStates[i]?.cropPixels ?? null}
-                zoom={cropStates[i]?.zoom ?? 1}
-                onZoomChange={zoom => handleZoomChange(i, zoom)}
-                onChange={s => handleSlotChange(i, s)}
-                onMinZoomChange={value => handleMinZoomChange(i, value)}
-              />
-            </div>
-          ))}
+        <div className={styles.card} data-no-sheet-drag>
+          <LinkCard title={t("image.card.title")} note="1200 x 630" inlineNote>
+            <CardGrid count={urls.length}>
+              {slotDefs.map((def, i) => (
+                <div
+                  key={i}
+                  style={{ gridArea: `slot${i}` }}
+                  className={styles.slot}
+                  data-selected={
+                    (urls.length > 1 && i === selected) || undefined
+                  }
+                  onPointerDown={() => setSelected(i)}
+                  onWheel={() => setSelected(i)}
+                >
+                  <CropSlot
+                    imageUrl={urls[i]}
+                    aspect={def.w / def.h}
+                    initialCropPixels={cropStates[i].cropPixels}
+                    zoom={cropStates[i].zoom}
+                    mask={mask}
+                    onZoomChange={value => updateSlot(i, { zoom: value })}
+                    onChange={state => updateSlot(i, state)}
+                    onMinZoomChange={value =>
+                      setMinZooms(prev =>
+                        prev.map((old, j) => (j === i ? value : old)),
+                      )
+                    }
+                  />
+                </div>
+              ))}
+            </CardGrid>
+          </LinkCard>
         </div>
 
-        <div className={styles["zoom-controls"]}>
-          {slotDefs.map((_, i) => (
+        <div id="link-card-controls" className={styles.controls}>
+          {urls.length > 1 && (
+            <div className={styles.images}>
+              {urls.map((url, i) => (
+                <button
+                  key={url}
+                  type="button"
+                  className={styles.image}
+                  aria-label={t("image.crop.selectImage", { index: i + 1 })}
+                  aria-pressed={i === selected}
+                  onClick={() => setSelected(i)}
+                >
+                  <img src={url} alt="" />
+                </button>
+              ))}
+            </div>
+          )}
+          <div className={styles.zoom}>
+            <span aria-hidden>{t("image.crop.zoom")}</span>
             <Slider
-              key={i}
-              className={styles["zoom-slider"]}
-              min={minZooms[i] ?? 1}
-              max={8}
+              min={minZoom}
+              max={MAX_ZOOM}
               step={0.01}
-              value={cropStates[i]?.zoom ?? 1}
-              onChange={zoom => handleZoomChange(i, zoom)}
+              value={zoom}
+              aria-label={t("image.crop.zoom")}
+              onChange={value => updateSlot(selected, { zoom: value })}
             />
-          ))}
+            <output className={styles.value} aria-hidden>
+              {t("image.crop.zoomValue", {
+                value: (zoom / minZoom).toFixed(1),
+              })}
+            </output>
+          </div>
+          <hr className={styles.line} />
+          <MaskPicker mask={mask} onChange={setMask} sampleUrl={urls[0]} />
         </div>
 
         <div className={styles.actions}>
           <button
             type="button"
-            className={`${ui["base-button"]} ${ui["text-button"]} ${ui["white-button"]}`}
+            className={`${ui["base-button"]} ${ui["text-button"]} ${ui["gray-button"]}`}
             onClick={onCancel}
             disabled={isProcessing}
           >
@@ -261,7 +235,7 @@ export const Component: React.FC<Props> = ({
           </button>
         </div>
       </div>
-    </Overlay>
+    </SettingsDialog>
   )
 }
 

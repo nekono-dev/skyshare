@@ -1,0 +1,22 @@
+.icon {
+  width: var(--size-icon-button);
+  height: var(--size-icon-button);
+}
+
+/* 行が高さを持っているため、欄の上下の余白はほとんど要らない */
+.sections {
+  margin-block: calc(-1 * var(--space-2));
+  overflow: visible;
+}
+
+.section + .section {
+  border-top: 1px solid var(--color-border);
+}
+
+.confirm {
+  background: var(--color-card-bg);
+}
+
+.message {
+  margin: 0;
+}

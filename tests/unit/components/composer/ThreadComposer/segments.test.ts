@@ -6,8 +6,10 @@ import { MAX_THREAD_POST_COUNT } from "@/lib/atproto/post"
 import {
     addSegment,
     areAllSegmentsPostable,
+    hasOverlongPost,
     canRemoveSegment,
     createEmptySegment,
+    findCardSegmentIndex,
     removeSegment,
     type SegmentState,
 } from "@/components/composer/ThreadComposer/rules/segments"
@@ -68,5 +70,40 @@ describe("postability across all segments", () => {
         expect(areAllSegmentsPostable([withText("a"), withText("")])).toBe(
             false,
         )
+    })
+})
+
+describe("hasOverlongPost", () => {
+    it("300 文字ちょうどは送れ、1 文字でも超えた投稿があれば止める", () => {
+        // 複数の符号からなる絵文字も 1 文字と数える
+        const exact = withText("👨‍👩‍👧".repeat(300))
+        expect(hasOverlongPost([exact, withText("a")])).toBe(false)
+        expect(
+            hasOverlongPost([withText("a"), withText("あ".repeat(301))]),
+        ).toBe(true)
+    })
+})
+
+describe("the post used for the link card", () => {
+    const media = {} as NonNullable<SegmentState["imageEntry"]>
+    const withImage = (text: string) => ({
+        ...withText(text),
+        imageEntry: media,
+    })
+
+    it("is the topmost post with media, and moves on when it is removed", () => {
+        const segments = [
+            withText("text"),
+            withImage("a"),
+            withText("b"),
+            withImage("c"),
+        ]
+        expect(findCardSegmentIndex(segments)).toBe(1)
+        expect(findCardSegmentIndex(removeSegment(segments, 1))).toBe(2)
+        expect(findCardSegmentIndex([withText("a")])).toBe(-1)
+        // 自分で選んだ投稿を優先し、画像のない投稿や外した投稿を選んでいれば自動に戻す
+        expect(findCardSegmentIndex(segments, segments[3].id)).toBe(3)
+        expect(findCardSegmentIndex(segments, segments[0].id)).toBe(1)
+        expect(findCardSegmentIndex(segments, "removed")).toBe(1)
     })
 })

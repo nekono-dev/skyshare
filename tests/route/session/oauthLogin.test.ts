@@ -416,6 +416,70 @@ describe("startOAuthLogin (login hint)", () => {
     })
 })
 
+describe("asking for the Chronosky permission", () => {
+    const start = async (chronoskyDid?: string) => {
+        let parBody = ""
+        const result = await startOAuthLogin(
+            { origin: "http://localhost:8080", chronoskyDid, now: NOW },
+            routedFetch({
+                "https://bsky.social/.well-known/oauth-authorization-server":
+                    () => json(200, AS_METADATA),
+                "https://bsky.social/oauth/par": init => {
+                    parBody = String(init?.body ?? "")
+                    return json(201, {
+                        request_uri: "urn:ietf:params:oauth:request_uri:x",
+                        expires_in: 300,
+                    })
+                },
+            }) as unknown as typeof fetch,
+        )
+        if (!result.ok) throw new Error("expected success")
+        return { pending: result.pending, par: new URLSearchParams(parBody) }
+    }
+
+    it("adds the permission to the login scope and remembers the account", async () => {
+        const { pending, par } = await start(TEST_DID)
+        expect(par.get("scope")).toBe(
+            "atproto transition:generic include:app.chronosky.authClient?aud=did:web:api.chronosky.app%23scheduler_api blob:image/*",
+        )
+        expect(par.get("login_hint")).toBe(TEST_DID)
+        expect(pending.expectedDid).toBe(TEST_DID)
+    })
+
+    it("does not ask for the permission in an ordinary login", async () => {
+        const { pending, par } = await start()
+        expect(par.get("scope")).toBe("atproto transition:generic")
+        expect(pending.expectedDid).toBeUndefined()
+    })
+
+    it("fails with AccountMismatch when another account gave the permission", async () => {
+        const result = await completeOAuthLogin(
+            {
+                pending: {
+                    ...(await pendingFor()),
+                    expectedDid: "did:plc:expected",
+                },
+                query: {
+                    code: "c",
+                    state: "state-fixture",
+                    iss: "https://bsky.social",
+                },
+                now: NOW,
+            },
+            (async () =>
+                json(200, {
+                    token_type: "DPoP",
+                    access_token: "a",
+                    refresh_token: "r",
+                    sub: TEST_DID,
+                    scope: "atproto",
+                    expires_in: 300,
+                })) as unknown as typeof fetch,
+        )
+        expect(result).toEqual({ ok: false, code: "AccountMismatch" })
+    })
+})
+
 describe("pending login cookie", () => {
     it("reads back the pending login it wrote", async () => {
         const { pendingCookie, readPendingCookie } =

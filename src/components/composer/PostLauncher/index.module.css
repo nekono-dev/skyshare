@@ -1,0 +1,130 @@
+/* position: relative なカードのフッター(toolbar)は z-index: auto の
+   positioned要素としてこのボタンと同じスタッキング層で競合し、DOM順序次第では
+   スクロール中のカードのフッターがこのボタンより上に乗ってタップを奪ってしまう。
+   FooterNav(z-index: 50)より上、モーダル系オーバーレイ(60〜70)より下に固定する。 */
+.launcher-delta {
+  position: fixed;
+  right: var(--space-4);
+  bottom: calc(var(--nav-bar-height) + var(--space-4));
+  box-shadow: var(--shadow-floating);
+  z-index: 55;
+  transition:
+    opacity 0.15s ease,
+    visibility 0.15s,
+    background-color 0.15s ease,
+    transform 0.12s ease;
+}
+
+/* デスクトップ(サイドバーレイアウト)専用ボタン。Sidebar の #sidebar-action へ
+   Portal で描画され、サイドバーの flex column にナビ項目と同列で自然に並ぶため、
+   位置指定は不要(サイズ調整のみ)。 */
+.sidebar-action {
+  display: none;
+}
+
+.sidebar-action-icon {
+  display: none;
+}
+
+/* 固定表示のフォームと重なる間。visibility で、押すことも読み上げることもできなくする */
+.launcher-covered {
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* スマホでは、中の投稿フォームを、開いた画面の高さに合わせて伸ばす。.body の中の 2 つは、フォームの置き場所と入れ物
+   （MovableSlot） */
+@media (max-width: 639px) {
+  .dialog,
+  .body,
+  .body > div,
+  .body > div > div {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+  }
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-1) var(--space-1) 0 var(--space-3);
+}
+
+.slot {
+  margin-left: auto;
+}
+
+/* スマホでは中身を送っても見出しを残す */
+@media (max-width: 639px) {
+  .header {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    background: var(--color-card-bg);
+  }
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-lg);
+}
+
+/* アイコンのみサイドバー段階(Sidebar側の640px境界と対応):
+   フローティングボタンを隠し、代わりにフローティングボタンと同じペンアイコンを
+   丸ボタンでサイドバー内に表示する。ラベルを表示する余白は無い。 */
+@media (min-width: 640px) {
+  .launcher-delta {
+    display: none;
+  }
+
+  .sidebar-action {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--size-button-md);
+    height: var(--size-button-md);
+    margin: var(--space-2) auto 0;
+    padding: 0;
+    border-radius: var(--radius-button-max);
+  }
+
+  .sidebar-action-icon {
+    display: block;
+  }
+
+  .sidebar-action-label {
+    display: none;
+  }
+}
+
+/* フルサイドバー段階(Sidebar側の848px境界と対応。根拠は tokens.css 参照):
+   サイドバーがフルラベル表示に戻るのに合わせ、他のnav項目(.item)と同様に
+   ペンアイコン+テキストラベルを横並びで表示する */
+@media (min-width: 848px) {
+  .sidebar-action {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    width: 100%;
+    height: auto;
+    min-height: 50px;
+    margin-top: var(--space-2);
+    box-sizing: border-box;
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--font-size-md);
+    border-radius: var(--radius-pill);
+  }
+
+  .sidebar-action-icon {
+    display: block;
+    width: var(--size-icon-sm);
+    height: var(--size-icon-sm);
+  }
+
+  .sidebar-action-label {
+    display: inline;
+  }
+}

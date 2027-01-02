@@ -36,7 +36,7 @@ export const loginWithAppPassword = async (
     handle = "alice.test",
 ): Promise<void> => {
     await page.goto("/login/")
-    await page.getByText("従来形式でのログイン").click()
+    await page.getByText("従来形式でログイン").click()
     await page.locator("#username").fill(handle)
     await page.locator("#password").fill("app-password-fixture")
     await page.getByRole("button", { name: "ログイン", exact: true }).click()

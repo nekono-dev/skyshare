@@ -9,7 +9,11 @@ export const entry = {
     "entry.edit.aria": "Edit Entry",
     "entry.edit.heading": "Heading",
     "entry.edit.caption": "Caption",
+    "entry.edit.remaining": "Left",
     "entry.edit.updateFailed": "Failed to update the Entry.",
+    "entry.card.open": "Open",
+    "entry.deleteConfirm.title": "Choose what to delete",
+    "entry.deleteConfirm.orphanTitle": "Delete this Entry?",
     "entry.deleteConfirm.legacy":
         "This Entry was created with an older format and can't be deleted together with its Bluesky post. Delete only the Skyshare link, or delete the post directly on Bluesky.",
     "entry.deleteConfirm.unknown":
@@ -30,12 +34,11 @@ export const entry = {
     "entry.draft.thread_one": "Thread ({count} post)",
     "entry.draft.thread_other": "Thread ({count} posts)",
     "entry.draft.empty": "No drafts.",
-    "entry.draft.saveConfirmAria": "Confirm saving draft",
+    "entry.draft.saveConfirm": "Save this post as a draft?",
     "entry.draft.saving": "Saving draft...",
     "entry.draft.save": "Save draft",
     "entry.draft.discard": "Discard",
     "entry.draft.keepEditing": "Keep editing",
-    "entry.draft.paginationAria": "Draft list pagination",
     "entry.list.loadFailed": "Failed to load Entries.",
     "entry.list.empty": "No Entries to show.",
     "entry.list.end": "You've reached the first Entry",
@@ -50,6 +53,7 @@ export const entry = {
         "Demo posts are only available while the tab they were posted from stays open. Closing or reloading that tab removes them.",
     "entry.detail.guestNotice":
         "This is a demo. People who open your share link see a page like this.",
+    "entry.detail.threadRest": "More in this thread",
     "entry.detail.cardLabel": "Link card preview",
     "entry.detail.postedAt": "Posted: {date}",
     "entry.detail.noDate": "no data",

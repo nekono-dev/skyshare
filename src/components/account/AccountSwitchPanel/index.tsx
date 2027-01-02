@@ -8,6 +8,7 @@ import { useState } from "react"
 import AccountSwitcher, {
   type AccountItem,
 } from "@/components/account/AccountSwitchPanel/AccountSwitcher"
+import QuickLauncher from "@/components/composer/QuickLauncher"
 import LoginForm from "@/components/account/LoginForm"
 import ui from "@/styles/ui.module.css"
 
@@ -19,8 +20,8 @@ import ui from "@/styles/ui.module.css"
  *
  * 例:
  * - 切り替え成功: `LoginForm` を経由せずページ遷移
- * - 切り替え先が失効: 見出しが「@handle に再ログイン」に変わり、`LoginForm` の
- *   handle 欄に対象アカウントの handle が事前入力される
+ * - 切り替え先が失効: 見出しが「@handle に再ログイン」に変わり、そのまま Bluesky のログインの
+ *   ページへ移る。移れなければ、対象の handle を入力済みにした `LoginForm` から選び直せる
  */
 export const Component = () => {
   const { t } = useT()
@@ -28,6 +29,7 @@ export const Component = () => {
 
   return (
     <>
+      <QuickLauncher />
       <AccountSwitcher onReauthRequired={setReauthTarget} />
 
       <h2 className={ui.subject} style={{ marginTop: "2rem" }}>
@@ -50,6 +52,7 @@ export const Component = () => {
       <LoginForm
         key={reauthTarget?.did ?? "add-account"}
         initialHandle={reauthTarget?.handle}
+        autoStart={reauthTarget !== null}
       />
     </>
   )

@@ -3,6 +3,7 @@ import type { MessageEntries } from "../../messageEntries"
 
 export const common = {
     "common.beta": "beta",
+    "common.about": "About {name}",
     "common.cancel": "Cancel",
     "common.close": "Close",
     "common.apply": "Apply",
@@ -15,13 +16,12 @@ export const common = {
     "common.processing": "Processing...",
     "common.loading": "Loading...",
     "common.listLoadFailed": "Failed to load the list.",
+    "common.refreshing": "Refreshing",
     "common.listRetry": "Retry",
     "common.listEmpty": "No items to show.",
     "common.listEnd": "You've reached the first post",
-    "common.listPaginationAria": "List pagination",
     "common.allItemsLoadedAria": "All items loaded",
     "common.loadingMoreAria": "Loading more items",
-    "common.pageStatus": "Page {page}",
     "common.dropdown.searchPlaceholder": "Type to search",
     "common.dropdown.searchPrompt": "Type to search",
     "common.dropdown.empty": "No matching items",

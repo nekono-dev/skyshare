@@ -63,12 +63,18 @@ export const normalizePathname = (pathname: string): string =>
  *   `currentPathname` は呼び出し側で必ず `normalizePathname` 済み(末尾スラッシュなし)
  *   のため、比較前に `href` 側も正規化しないと "/settings" === "/settings/" が
  *   常に不一致になり、自ページのナビ項目がアクティブ判定されない。
+ * - ゲスト表示では `href` に `?guest=1` が付く（`syncGuestModeQuery.ts`）ため、クエリは比べない。
+ *
+ * 例:
+ * - `("/settings/", "/settings")` → true
+ * - `("/?guest=1", "/")` → true
+ * - `("/", "/settings")` → false
  */
 export const isActiveHref = (
     href: string,
     currentPathname: string,
 ): boolean => {
-    const normalizedHref = normalizePathname(href)
+    const normalizedHref = normalizePathname(href.split("?")[0])
     return normalizedHref === "/"
         ? currentPathname === "/"
         : currentPathname === normalizedHref ||

@@ -5,13 +5,13 @@
  * - フォームは `base-card` 自身であり、入れ子にすると Proton Pass が入力欄を検出できない。
  * - 入力欄には autocomplete と対応する label を設定する。
  */
-import React, { useEffect, useState } from "react"
+import React, { useEffect, useRef, useState } from "react"
+import { flushSync } from "react-dom"
 import {
   completeSessionAuthorization,
   createSession,
   startSessionAuthorization,
 } from "@/client/openapi/client"
-import Collapsible from "@/components/common/section/Collapsible"
 import type { CreateSessionBody } from "@/client/openapi/model/createSessionBody"
 import { clearKnownUnauthenticated } from "@/lib/session/activeAccountSession"
 import { errorMessageKeyFromStatus } from "@/lib/i18n/errorMessage"
@@ -20,6 +20,7 @@ import { renderSlots } from "@/components/i18n/renderSlots"
 import type { PlainMessageKey } from "@/lib/i18n/translate"
 import { readAuthorizationFragment } from "@/lib/oauth/callbackFragment"
 import { publicAuthServer } from "@/env"
+import blueskyIcon from "@/images/bluesky-white.svg"
 import styles from "./index.module.css"
 import ui from "@/styles/ui.module.css"
 
@@ -67,6 +68,10 @@ type Props = {
    * アプリパスワードのフォームのハンドル欄と、OAuth の開始の入力済みの指定（`loginHint`）に使う。
    */
   initialHandle?: string
+  /** 表示したらすぐに OAuth のログインを始めるか。始められなければ、このフォームから選び直せる */
+  autoStart?: boolean
+  /** お試し表示の場所。渡すと、ログインのボタンのすぐ下に入口を出す */
+  guestHref?: string
 }
 
 /**
@@ -74,15 +79,20 @@ type Props = {
  *
  * Input:
  * - `initialHandle`: ハンドルの初期値（省略時は空欄・入力済みの指定なし）
+ * - `autoStart`: 表示と同時に OAuth のログインを始めるか
  *
  * Output:
- * - OAuth のボタン、アプリパスワードのフォームを包む折りたたみ、状態メッセージ表示を含む JSX
+ * - OAuth のボタン、それと入れ替わるアプリパスワードのフォーム、状態メッセージ表示を含む JSX
  *   （OAuth の戻りの進行と結果も同じ状態メッセージに出す）
  *
  * 例:
- * - 出力: 「Bluesky でログイン」のボタン。折りたたみを開くとハンドル入力・パスワード入力・ログインボタン
+ * - 出力: 「Bluesky でログイン」のボタン。「従来形式でログイン」を押すと、同じ場所がハンドル・パスワードの入力とログインボタンに替わる
  */
-export const Component = ({ initialHandle }: Props = {}) => {
+export const Component = ({
+  initialHandle,
+  autoStart = false,
+  guestHref,
+}: Props = {}) => {
   const { t, raw } = useT()
   const [handle, setHandle] = useState(initialHandle ?? "")
   const [password, setPassword] = useState("")
@@ -90,6 +100,21 @@ export const Component = ({ initialHandle }: Props = {}) => {
   const [messageKey, setMessageKey] = useState<PlainMessageKey | "">("")
   const [color, setColor] = useState("")
   const [oauthStarting, setOauthStarting] = useState(false)
+  // アプリパスワードの入力欄に入れ替えているか
+  const [passwordMode, setPasswordMode] = useState(false)
+  const usernameRef = useRef<HTMLInputElement>(null)
+  const toggleRef = useRef<HTMLButtonElement>(null)
+
+  /** ログインの方法を入れ替える。押したボタンが消えるため、フォーカスを次に使う所へ移す */
+  const switchMethod = (toPassword: boolean) => {
+    // iOS は押した処理の中でフォーカスしないとキーボードを出さないため、先に描画する
+    flushSync(() => {
+      setPasswordMode(toPassword)
+      setMessageKey("")
+    })
+    const next = toPassword ? usernameRef.current : toggleRef.current
+    next?.focus({ preventScroll: true })
+  }
 
   /**
    * 認可の画面からの戻りなら、住所から項目を消してログインの完了を依頼し、進行と結果を表示する。
@@ -175,6 +200,25 @@ export const Component = ({ initialHandle }: Props = {}) => {
     setOauthStarting(false)
   }
 
+  const autoStartedRef = useRef(false)
+  useEffect(() => {
+    if (!autoStart || autoStartedRef.current) return
+    autoStartedRef.current = true
+    void startOAuth()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart])
+
+  useEffect(() => {
+    // 認可の画面からブラウザの「戻る」で戻ると、移動中の表示のまま復元されるため、押せるように戻す
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return
+      setOauthStarting(false)
+      setMessageKey("")
+    }
+    window.addEventListener("pageshow", handlePageShow)
+    return () => window.removeEventListener("pageshow", handlePageShow)
+  }, [])
+
   /**
    * フォーム送信時にセッション作成 API を呼び出す。
    *
@@ -238,18 +282,7 @@ export const Component = ({ initialHandle }: Props = {}) => {
     >
       <div className={styles.content}>
         <div className={styles["controls"]}>
-          <button
-            type="button"
-            className={`${ui["base-button"]} ${ui["text-button"]} ${ui["blue-button"]}`}
-            disabled={oauthStarting}
-            onClick={() => {
-              void startOAuth()
-            }}
-          >
-            {t("account.login.oauthSubmit")}
-          </button>
-
-          <Collapsible label={t("account.login.passwordToggle")}>
+          {passwordMode ? (
             <div className={styles.password}>
               <div>
                 <label htmlFor="username">
@@ -257,6 +290,7 @@ export const Component = ({ initialHandle }: Props = {}) => {
                 </label>
                 <div className={ui["base-input-box"]}>
                   <input
+                    ref={usernameRef}
                     className={ui["base-input-field"]}
                     id="username"
                     name="username"
@@ -294,20 +328,62 @@ export const Component = ({ initialHandle }: Props = {}) => {
                 </div>
               </div>
 
-              <button
-                type="submit"
-                className={`${ui["base-button"]} ${ui["text-button"]} ${ui["blue-button"]}`}
-              >
-                {t("account.login.submit")}
-              </button>
+              {/* 見た目では「戻る」が左。入力欄から Tab で進むと、先に「ログイン」へ移る */}
+              <div className={styles["submit-row"]}>
+                <button
+                  type="submit"
+                  className={`${ui["base-button"]} ${ui["text-button"]} ${ui["blue-button"]} ${styles.main}`}
+                >
+                  {t("account.login.submit")}
+                </button>
+                <button
+                  type="button"
+                  className={`${ui["base-button"]} ${ui["text-button"]} ${ui["gray-button"]} ${styles.main}`}
+                  onClick={() => switchMethod(false)}
+                >
+                  <span aria-hidden>←</span>
+                  {t("account.login.back")}
+                </button>
+              </div>
             </div>
-          </Collapsible>
+          ) : (
+            <>
+              <button
+                type="button"
+                className={`${ui["base-button"]} ${ui["text-button"]} ${ui["blue-button"]} ${styles.main}`}
+                disabled={oauthStarting}
+                onClick={() => {
+                  void startOAuth()
+                }}
+              >
+                <img src={blueskyIcon.src} width={20} height={20} alt="" />
+                {t("account.login.oauthSubmit")}
+              </button>
+              {guestHref ? (
+                <a
+                  className={`${ui["base-button"]} ${ui["text-button"]} ${ui["soft-button"]} ${styles.main}`}
+                  href={guestHref}
+                >
+                  {t("page.guest.try")}
+                </a>
+              ) : null}
+              <button
+                ref={toggleRef}
+                type="button"
+                className={`${ui["base-button"]} ${ui["text-button"]} ${ui["ghost-button"]} ${ui["ghost-accent"]}`}
+                onClick={() => switchMethod(true)}
+              >
+                {t("account.login.passwordToggle")}
+              </button>
+            </>
+          )}
         </div>
 
         <div
           id="message"
           aria-live="polite"
-          style={{ marginTop: "1rem", color }}
+          className={messageKey ? styles.message : undefined}
+          style={{ color }}
         >
           {messageKey ? (
             t(messageKey)

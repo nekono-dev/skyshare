@@ -5,6 +5,7 @@
  */
 import { useT } from "@/components/i18n/useTranslation"
 import React, { useRef, useState } from "react"
+import OverlayTitle from "@/components/common/media/OverlayTitle"
 import ImageLightbox from "@/components/image/ImageGallery/ImageLightbox"
 import type { SourceImage } from "@/lib/entry/entry"
 import { resolveGalleryLayout } from "@/lib/image/galleryLayout"
@@ -14,6 +15,8 @@ import styles from "./index.module.css"
 type Props = {
   images: SourceImage[]
   interactive?: boolean
+  /** 画像の左下に重ねる題名。X などのリンクカードの見え方に合わせる */
+  overlayTitle?: string
 }
 
 /**
@@ -22,11 +25,16 @@ type Props = {
  * Input:
  * - `images`: 最大 `MAX_POST_IMAGES` 枚（超過分は描画しない）
  * - `interactive`: 既定 `true`
+ * - `overlayTitle`: 左下に重ねる題名（空なら出さない）
  *
  * Output:
  * - 画像が0枚の場合 `null`
  */
-const ImageGallery = ({ images: allImages, interactive = true }: Props) => {
+const ImageGallery = ({
+  images: allImages,
+  interactive = true,
+  overlayTitle,
+}: Props) => {
   const { t } = useT()
   const images = allImages.slice(0, MAX_POST_IMAGES)
   const layout = resolveGalleryLayout(images)
@@ -107,6 +115,7 @@ const ImageGallery = ({ images: allImages, interactive = true }: Props) => {
             </button>
           )
         })}
+        {overlayTitle ? <OverlayTitle text={overlayTitle} /> : null}
       </div>
       {interactive && openIndex !== null && (
         <ImageLightbox

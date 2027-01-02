@@ -5,19 +5,16 @@
 import { type Dispatch, type SetStateAction } from "react"
 import { useT } from "@/components/i18n/useTranslation"
 import Loading from "@/components/common/Loading"
-import Overlay from "@/components/common/dialog/Overlay"
+import SettingsDialog from "@/components/common/dialog/SettingsDialog"
 import TabButtons, {
   panelId,
   tabId,
 } from "@/components/common/section/TabButtons"
-import ChoiceDialog from "@/components/common/dialog/ChoiceDialog"
-import DraftSaveConfirmDialog from "@/components/composer/ThreadComposer/DraftSaveConfirmDialog"
 import DraftListPanel from "@/components/composer/ThreadComposer/DraftListPanel"
 import ScheduleList from "@/components/composer/ThreadComposer/ScheduleList"
 import IntentShareDialog, {
   type IntentShareRequest,
 } from "@/components/share/IntentShareDialog"
-import ui from "@/styles/ui.module.css"
 import styles from "./index.module.css"
 import type { useDraftFlow } from "../hooks/useDraftFlow"
 import type { useScheduleFlow } from "../hooks/useScheduleFlow"
@@ -28,39 +25,30 @@ type ScheduleFlow = ReturnType<typeof useScheduleFlow>
 type Props = Pick<
   DraftFlow,
   | "applyDraftToForm"
-  | "closeForm"
   | "draftItems"
   | "draftListError"
   | "draftListLoading"
+  | "hasMoreDrafts"
+  | "loadMoreDrafts"
+  | "reloadDrafts"
   | "draftModalOpen"
   | "setDraftModalOpen"
-  | "draftSaveConfirmOpen"
-  | "setDraftSaveConfirmOpen"
-  | "goToPendingNavigation"
-  | "handleSaveDraftAndClose"
-  | "handleDiscardDraftAndClose"
-  | "isSavingDraft"
-  | "setPendingNavigation"
   | "setDraftItems"
   | "requestNavigation"
 > &
-  Pick<
-    ScheduleFlow,
-    | "editChoiceOpen"
-    | "setEditChoiceOpen"
-    | "editChoiceBusy"
-    | "scheduleLoading"
-    | "setupGuideOpen"
-    | "setSetupGuideOpen"
-  > & {
+  Pick<ScheduleFlow, "scheduleLoading"> & {
     entryFormId: string
     draftTab: "drafts" | "schedules"
     setDraftTab: Dispatch<SetStateAction<"drafts" | "schedules">>
-    /** 真なら予約のタブを出さない（予約を使えないお試し表示） */
-    schedulesHidden: boolean
-    scheduleRegistered: boolean | null
+    /** 予約のタブを出すか（予約投稿がオンか、待機中の予約が残っているとき） */
+    schedulesShown: boolean
+    /** 予約の一覧の出し方。切っている間は取り消しだけにし、Chronosky に接続できていなければ設定へ案内する */
+    scheduleList: {
+      legacyOnly: boolean
+      cancelOnly: boolean
+      needsSetup: boolean
+    }
     applyScheduleToForm: (id: string) => Promise<void>
-    handleCancelScheduleAndClose: () => Promise<void>
     shareRequest: IntentShareRequest | null
     setShareRequest: Dispatch<SetStateAction<IntentShareRequest | null>>
   }
@@ -72,203 +60,99 @@ type Props = Pick<
 const ComposerDialogs = (props: Props) => {
   const {
     applyDraftToForm,
-    closeForm,
     draftItems,
     draftListError,
     draftListLoading,
+    hasMoreDrafts,
+    loadMoreDrafts,
+    reloadDrafts,
     draftModalOpen,
     setDraftModalOpen,
-    draftSaveConfirmOpen,
-    setDraftSaveConfirmOpen,
-    goToPendingNavigation,
-    handleSaveDraftAndClose,
-    handleDiscardDraftAndClose,
-    isSavingDraft,
-    setPendingNavigation,
     setDraftItems,
     requestNavigation,
-    editChoiceOpen,
-    setEditChoiceOpen,
-    editChoiceBusy,
     scheduleLoading,
-    setupGuideOpen,
-    setSetupGuideOpen,
     entryFormId,
     draftTab,
     setDraftTab,
-    schedulesHidden,
-    scheduleRegistered,
+    schedulesShown,
+    scheduleList,
     applyScheduleToForm,
-    handleCancelScheduleAndClose,
     shareRequest,
     setShareRequest,
   } = props
   const { t } = useT()
+  const title = t(
+    schedulesShown ? "post.composer.draftListTitle" : "post.composer.draftsTab",
+  )
+  const tab = schedulesShown ? draftTab : "drafts"
   return (
     <>
       {scheduleLoading && (
         <Loading overlay message={t("schedule.loadingEdit")} />
       )}
 
-      <Overlay
+      <SettingsDialog
         open={draftModalOpen}
         onClose={() => setDraftModalOpen(false)}
-        backdropClassName={styles["draft-list-backdrop"]}
-        contentClassName={`${ui["width-lg"]} ${styles["draft-list-overlay"]}`}
+        title={title}
+        width="lg"
       >
-        <div
-          className={`${ui["base-card"]} ${ui["dialog-card"]} ${ui["base-padding"]}`}
-          role="dialog"
-          aria-label={t("post.composer.draftListTitle")}
-          style={{ maxHeight: "80vh", overflow: "hidden" }}
-        >
-          <div
-            className={`${ui["base-component"]} ${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-center"]} ${styles["draft-list-header"]}`}
-          >
-            <button
-              type="button"
-              className={`${ui["base-button"]} ${ui["text-button"]} ${ui["white-button"]} ${ui["toolbar-item-left"]}`}
-              onClick={() => setDraftModalOpen(false)}
-            >
-              {t("common.close")}
-            </button>
-            <div>{t("post.composer.draftListTitle")}</div>
-          </div>
-
+        {schedulesShown && (
           <TabButtons
             idPrefix={`${entryFormId}-drafts`}
-            ariaLabel={t("post.composer.draftListTitle")}
+            ariaLabel={title}
             items={[
               { key: "drafts", label: t("post.composer.draftsTab") },
-              ...(schedulesHidden
-                ? []
-                : [
-                    {
-                      key: "schedules" as const,
-                      label: t("post.composer.schedulesTab"),
-                    },
-                  ]),
+              { key: "schedules", label: t("post.composer.schedulesTab") },
             ]}
-            value={draftTab}
+            value={tab}
             onChange={setDraftTab}
           />
-          <div
-            className={styles["draft-list-body"]}
-            role="tabpanel"
-            id={panelId(`${entryFormId}-drafts`, "drafts")}
-            aria-labelledby={tabId(`${entryFormId}-drafts`, "drafts")}
-            hidden={draftTab !== "drafts"}
-          >
-            <DraftListPanel
-              items={draftItems}
-              loading={draftListLoading}
-              error={draftListError ? t(draftListError) : undefined}
-              onSelectDraft={draft => {
-                setDraftModalOpen(false)
-                applyDraftToForm(draft)
-                setDraftItems(prev => prev.filter(item => item.id !== draft.id))
-              }}
-            />
-          </div>
-          <div
-            className={styles["draft-list-body"]}
-            role="tabpanel"
-            id={panelId(`${entryFormId}-drafts`, "schedules")}
-            aria-labelledby={tabId(`${entryFormId}-drafts`, "schedules")}
-            hidden={draftTab !== "schedules"}
-          >
-            <ScheduleList
-              active={draftModalOpen && draftTab === "schedules"}
-              onSelect={id => void applyScheduleToForm(id)}
-              onOpenSettings={
-                scheduleRegistered === false
-                  ? () => {
-                      setDraftModalOpen(false)
-                      requestNavigation("/settings/")
-                    }
-                  : undefined
-              }
-            />
-          </div>
+        )}
+        <div
+          className={styles["draft-list-body"]}
+          role="tabpanel"
+          id={panelId(`${entryFormId}-drafts`, "drafts")}
+          aria-labelledby={tabId(`${entryFormId}-drafts`, "drafts")}
+          hidden={tab !== "drafts"}
+        >
+          <DraftListPanel
+            items={draftItems}
+            loading={draftListLoading}
+            hasMore={hasMoreDrafts}
+            onLoadMore={loadMoreDrafts}
+            onReload={reloadDrafts}
+            error={draftListError ? t(draftListError) : undefined}
+            onSelectDraft={draft => {
+              setDraftModalOpen(false)
+              applyDraftToForm(draft)
+              setDraftItems(prev => prev.filter(item => item.id !== draft.id))
+            }}
+          />
         </div>
-      </Overlay>
-
-      <ChoiceDialog
-        open={editChoiceOpen}
-        onClose={() => {
-          setEditChoiceOpen(false)
-          setPendingNavigation(null)
-        }}
-        ariaLabel={t("schedule.editCancel.title")}
-        loading={
-          editChoiceBusy ? { message: t("schedule.sending") } : undefined
-        }
-        buttons={[
-          {
-            key: "cancelSchedule",
-            label: t("schedule.editCancel.cancelSchedule"),
-            variant: "red",
-            disabled: editChoiceBusy,
-            onClick: () => handleCancelScheduleAndClose(),
-          },
-          {
-            key: "keep",
-            label: t("schedule.editCancel.keep"),
-            variant: "gray",
-            disabled: editChoiceBusy,
-            onClick: () => {
-              setEditChoiceOpen(false)
-              closeForm()
-              goToPendingNavigation()
-            },
-          },
-          {
-            key: "continue",
-            label: t("schedule.editCancel.continue"),
-            variant: "blue",
-            disabled: editChoiceBusy,
-            onClick: () => {
-              setEditChoiceOpen(false)
-              setPendingNavigation(null)
-            },
-          },
-        ]}
-      />
-
-      <ChoiceDialog
-        open={setupGuideOpen}
-        onClose={() => setSetupGuideOpen(false)}
-        ariaLabel={t("schedule.setupGuide.title")}
-        description={t("schedule.setupGuide.message")}
-        buttons={[
-          {
-            key: "openSettings",
-            label: t("schedule.setupGuide.open"),
-            variant: "blue",
-            onClick: () => {
-              setSetupGuideOpen(false)
-              requestNavigation("/settings/")
-            },
-          },
-          {
-            key: "close",
-            label: t("schedule.setupGuide.close"),
-            variant: "gray",
-            onClick: () => setSetupGuideOpen(false),
-          },
-        ]}
-      />
-
-      <DraftSaveConfirmDialog
-        open={draftSaveConfirmOpen}
-        isSaving={isSavingDraft}
-        onSave={handleSaveDraftAndClose}
-        onDiscard={handleDiscardDraftAndClose}
-        onContinueEditing={() => {
-          setDraftSaveConfirmOpen(false)
-          setPendingNavigation(null)
-        }}
-      />
+        <div
+          className={styles["draft-list-body"]}
+          role="tabpanel"
+          id={panelId(`${entryFormId}-drafts`, "schedules")}
+          aria-labelledby={tabId(`${entryFormId}-drafts`, "schedules")}
+          hidden={tab !== "schedules"}
+        >
+          <ScheduleList
+            active={draftModalOpen && tab === "schedules"}
+            legacyOnly={scheduleList.legacyOnly}
+            cancelOnly={scheduleList.cancelOnly}
+            onSelect={id => void applyScheduleToForm(id)}
+            onOpenSettings={
+              scheduleList.needsSetup
+                ? () => {
+                    setDraftModalOpen(false)
+                    requestNavigation("/settings/")
+                  }
+                : undefined
+            }
+          />
+        </div>
+      </SettingsDialog>
 
       <IntentShareDialog
         request={shareRequest}

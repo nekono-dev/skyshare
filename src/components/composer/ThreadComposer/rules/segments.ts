@@ -2,6 +2,7 @@
  * スレッドのセグメント生成・変換・投稿可否判定を行う純粋関数群。
  * 先頭セグメントはスレッドの起点のため削除できない。
  */
+import { countGraphemes } from "@/lib/share/textCount"
 import type {
     CreateEntryBodySelfLabels,
     ScheduleDetail,
@@ -30,7 +31,7 @@ export type VideoEntry = {
     posterPreview: string
     /** poster（JPEG） */
     posterBlob: Blob
-    /** visual に使う poster の切り抜き状態（「サムネ調整」で更新する） */
+    /** visual に使う poster の切り抜き状態（「リンクカードの調整」で更新する） */
     cropState: SlotCropState
     /** `thumbnailBlob` の object URL（プレビュー・縮小表示用。差し替え・取り外し時に revoke する） */
     thumbnailPreview: string
@@ -257,6 +258,13 @@ export const areAllSegmentsPostable = (segments: SegmentState[]): boolean =>
     segments.length > 0 &&
     segments.every((segment, index) => isSegmentPostable(segment))
 
+/** Bluesky の本文の上限（書記素で数える） */
+export const MAX_POST_GRAPHEMES = 300
+
+/** 本文が上限を超えた投稿が 1 件でもあるか。画面の残り文字数と同じ数え方をする。 */
+export const hasOverlongPost = (segments: SegmentState[]): boolean =>
+    segments.some(({ text }) => countGraphemes(text) > MAX_POST_GRAPHEMES)
+
 /**
  * セグメント配列を下書きAPI（`POST`/`PUT /v2/bsky/drafts`）の`posts`配列へ変換する。
  *
@@ -395,3 +403,25 @@ export const scheduleDetailToSegments = (
 /** 画像を持つ最初の投稿の位置。無ければ -1 */
 const firstImageIndex = (detail: ScheduleDetail): number =>
     detail.posts.findIndex(post => (post.images?.length ?? 0) > 0)
+
+/**
+ * リンクカード（Entry の visual）の元になる投稿の位置を返す。
+ *
+ * - 自分で選んだ投稿に画像か動画があれば、それを使う（クリエイターモード）。
+ * - ふだんは、画像か動画のある、最も上の投稿。1 回の投稿でカードは 1 つだけのため、ほかの投稿の画像はカードにならない。
+ * - 投稿の追加・取り外しや画像の付け外しのたびに求め直す（カードの投稿を抜くと、次に近い投稿へ移る）。
+ *
+ * Input: `segments`（スレッドの各投稿）、`chosenId`（自分で選んだ投稿の ID。自動なら null）
+ * Output: 位置（0 から）。なければ -1
+ */
+export const findCardSegmentIndex = (
+    segments: Pick<SegmentState, "id" | "imageEntry" | "videoEntry">[],
+    chosenId: string | null = null,
+): number => {
+    const hasMedia = (segment: (typeof segments)[number]) =>
+        !!segment.imageEntry || !!segment.videoEntry
+    const chosen = segments.findIndex(
+        segment => segment.id === chosenId && hasMedia(segment),
+    )
+    return chosen === -1 ? segments.findIndex(hasMedia) : chosen
+}

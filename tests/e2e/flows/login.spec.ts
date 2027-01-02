@@ -31,13 +31,51 @@ test.describe("login flow", () => {
         expect(response?.status()).toBe(404)
     })
 
+    test("labels the language dropdown", async ({ page }) => {
+        await page.setViewportSize({ width: 320, height: 820 })
+        await page.goto("/login/")
+        const label = page.getByText("表示言語", { exact: true })
+        await expect(label).toBeInViewport({ ratio: 1 })
+        await expect(
+            page.getByRole("combobox", { name: "表示言語" }),
+        ).toBeInViewport({ ratio: 1 })
+    })
+
+    for (const width of [390, 1005, 1440])
+        test(`swaps the buttons for the password form in place (${width}px)`, async ({
+            page,
+        }) => {
+            await page.setViewportSize({ width, height: 820 })
+            await page.goto("/login/")
+            const oauth = page.getByRole("button", {
+                name: "Bluesky でログイン",
+            })
+            const toggle = page.getByRole("button", {
+                name: "従来形式でログイン",
+            })
+            const topOf = async (selector: string) =>
+                (await page.locator(selector).first().boundingBox())!.y
+            const logo = await topOf('img[src$="longlogo.svg"]')
+            const intro = await topOf("ol")
+            await toggle.click()
+            await expect(page.locator("#username")).toBeFocused()
+            await expect(oauth).toHaveCount(0)
+            expect(await topOf('img[src$="longlogo.svg"]')).toBe(logo)
+            // PC では、下の紹介も動かさない
+            if (width > 848) expect(await topOf("ol")).toBe(intro)
+
+            await page.getByRole("button", { name: "戻る" }).click()
+            await expect(oauth).toBeVisible()
+            await expect(toggle).toBeFocused()
+        })
+
     test("logs in with an app password through the login form", async ({
         page,
         context,
     }) => {
         const before = (await fakeRequestPaths()).length
         await page.goto("/login/")
-        await page.getByText("従来形式でのログイン").click()
+        await page.getByText("従来形式でログイン").click()
         await page.locator("#username").fill("alice.test")
         await page.locator("#password").fill("app-password-fixture")
         await page

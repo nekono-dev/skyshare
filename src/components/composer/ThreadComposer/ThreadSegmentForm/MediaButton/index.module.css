@@ -1,0 +1,45 @@
+.container {
+  position: relative;
+  display: inline-flex;
+}
+
+/* 絵の線が細いぶん、ほかのアイコンより少し大きくして見え方をそろえる */
+.icon {
+  width: calc(var(--size-icon-button) * 1.15);
+  height: calc(var(--size-icon-button) * 1.15);
+}
+
+/* キーボードと読み上げで選べるよう、消さずに見えなくする */
+.input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.input:focus-visible {
+  outline: none;
+}
+
+.container:has(.input:focus-visible) .button {
+  outline: 2px solid var(--color-bluesky);
+  outline-offset: 2px;
+}
+
+/* 付けた枚数。画像が見切れていても、付いていることが分かるようにする */
+.count {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: var(--radius-pill);
+  background: var(--color-bluesky-hover);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}

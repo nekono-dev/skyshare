@@ -8,29 +8,14 @@
  */
 import { useT } from "@/components/i18n/useTranslation"
 import ChoiceDialog from "@/components/common/dialog/ChoiceDialog"
+import type { IntentTarget } from "@/lib/share/intent"
 import {
-  readMastodonInstanceDomainSetting,
-  readMisskeyInstanceDomainSetting,
-  readTruncateIntentTextSetting,
-  resolveMastodonInstanceDomain,
-  resolveMisskeyInstanceDomain,
-} from "@/lib/settings/shareSettings"
-import {
-  buildIntentText,
-  buildIntentUrl,
-  resolveTruncateLimit,
-  type IntentTarget,
-} from "@/lib/share/intent"
-import { openIntentPopup } from "./openIntentPopup"
+  canShareTo,
+  openIntentShare,
+  type IntentShareRequest,
+} from "./openIntentShare"
 
-export type IntentShareRequest = {
-  /** intent テキストの元になる投稿本文 */
-  postText: string
-  /** 発行済み skyshare entry の URL（無ければ `null`） */
-  entryUrl: string | null
-  /** 投稿に添付されたリンクカードの元URL（無ければ空文字） */
-  linkCardUrl: string
-}
+export type { IntentShareRequest }
 
 type Props = {
   /** 表示する共有対象。`null` の場合はダイアログを閉じる */
@@ -59,44 +44,11 @@ type Props = {
  */
 const Component = ({ request, keepOpenOnSelect = false, onClose }: Props) => {
   const { t } = useT()
-  // 保存値が不正な形式の場合のみ null になり、そのSNSの項目を選択できなくする。
-  const mastodonDomain = resolveMastodonInstanceDomain(
-    readMastodonInstanceDomainSetting(""),
-  )
-  const misskeyDomain = resolveMisskeyInstanceDomain(
-    readMisskeyInstanceDomainSetting(""),
-  )
 
-  /**
-   * 選択された投稿先の intent ポップアップを開く。
-   *
-   * 処理の趣旨:
-   * - 省略設定はダイアログ表示後に変更され得るため、クリックの都度読み直す。
-   *
-   * Input:
-   * - `target`: 共有先SNS
-   * - `instanceDomain`: `target` が "mastodon"・"misskey" の場合の投稿先インスタンスドメイン
-   */
-  const share = (target: IntentTarget, instanceDomain?: string) => {
+  const share = (target: IntentTarget) => {
     if (!request) return
-    const text = buildIntentText(
-      request.postText,
-      request.entryUrl ?? "",
-      request.linkCardUrl,
-      {
-        truncateLimit: resolveTruncateLimit(
-          target,
-          readTruncateIntentTextSetting(false),
-        ),
-      },
-    )
-    const url = buildIntentUrl(target, text, { instanceDomain })
-    if (url) {
-      void openIntentPopup(url)
-    }
-    if (!keepOpenOnSelect) {
-      onClose()
-    }
+    openIntentShare(target, request)
+    if (!keepOpenOnSelect) onClose()
   }
 
   return (
@@ -121,23 +73,16 @@ const Component = ({ request, keepOpenOnSelect = false, onClose }: Props) => {
           key: "post-mastodon",
           label: t("post.shareDialog.mastodon"),
           variant: "mastodon",
-          disabled: mastodonDomain === null,
-          onClick: () => {
-            if (mastodonDomain !== null) {
-              share("mastodon", mastodonDomain)
-            }
-          },
+          // 保存したドメインが不正な形式のときだけ、選べなくする
+          disabled: !canShareTo("mastodon"),
+          onClick: () => share("mastodon"),
         },
         {
           key: "post-misskey",
           label: t("post.shareDialog.misskey"),
           variant: "misskey",
-          disabled: misskeyDomain === null,
-          onClick: () => {
-            if (misskeyDomain !== null) {
-              share("misskey", misskeyDomain)
-            }
-          },
+          disabled: !canShareTo("misskey"),
+          onClick: () => share("misskey"),
         },
         {
           key: "close",

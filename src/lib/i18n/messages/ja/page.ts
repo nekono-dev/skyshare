@@ -26,13 +26,13 @@ export const page = {
     "page.jump.hint":
         "しばらく経っても切り替わらない場合は、ポップアップブロックの設定をご確認いただくか、このウィンドウを閉じてください。",
     "page.guest.lead":
-        "Skyshareは、Blueskyへの投稿と同時に共有用のリンクを作り、Xなどにもカード画像つきで広められるWebアプリです。",
+        "Skyshareは、Blueskyと他SNSのクロスポストを補助するWebアプリです。",
     "page.guest.post.title": "いつもどおり投稿する",
     "page.guest.post.body":
         "画像・動画・スレッドをBlueskyに投稿できます。下書きや予約投稿も使えます。",
     "page.guest.link.title": "共有リンクができる",
     "page.guest.link.body":
-        "投稿の画像から、リンクのカード画像を作ります。見せる範囲の切り抜きもできます。作ったデータは、あなたのBlueskyのデータ保管場所（PDS）に保存されます。",
+        "投稿の画像から、リンクのカード画像を作ります。見せる範囲の切り抜きもできます。",
     "page.guest.share.title": "ほかのSNSで共有する",
     "page.guest.share.body":
         "X・タイッツー・Mastodon・Misskeyの投稿画面を、本文とリンクが入った状態で開けます。",

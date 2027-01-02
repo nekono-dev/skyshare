@@ -1,0 +1,89 @@
+.slot {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  overflow: hidden;
+  background: var(--color-muted);
+  cursor: pointer;
+}
+
+/* 選んでいる画像。中の絵より手前に枠を描く */
+.slot[aria-expanded="true"]::after,
+.slot:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--color-bluesky);
+  border-radius: inherit;
+}
+
+.slot:focus-visible {
+  outline: none;
+}
+
+.slot:disabled {
+  cursor: default;
+}
+
+.alt,
+.number {
+  position: absolute;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-xs);
+  background: rgb(0 0 0 / 65%);
+  color: #fff;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.alt {
+  left: var(--space-2);
+  bottom: var(--space-2);
+}
+
+.alt-filled {
+  background: var(--color-bluesky-hover);
+}
+
+.number {
+  top: var(--space-1);
+  left: var(--space-1);
+}
+
+.edit {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: rgb(255 255 255 / 94%);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 25%);
+  /* 白い面の上に置くため、暗い表示でも明るい表示の青を使う */
+  color: #0068c9;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.small {
+  width: 5.5rem;
+  aspect-ratio: 6 / 5;
+  border-radius: var(--radius-sm);
+}
+
+.small .alt {
+  left: var(--space-1);
+  bottom: var(--space-1);
+}
+
+.small .edit {
+  top: var(--space-1);
+  right: var(--space-1);
+  padding: var(--space-1);
+}

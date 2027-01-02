@@ -6,14 +6,11 @@
  */
 import { useEffect, useState } from "react"
 import Loading from "@/components/common/Loading"
-import EntryPostedAt from "@/components/entry/EntryDetailView/EntryPostedAt"
+import EntryPosts from "@/components/entry/EntryPosts"
 import entryStyles from "@/components/entry/EntryDetailView/index.module.css"
 import GuestNotice from "@/components/guest/GuestNotice"
 import { useT } from "@/components/i18n/useTranslation"
-import PostBody from "@/components/timeline/PostBody"
-import PostRichText from "@/components/timeline/PostRichText"
 import { requestGuestSample, type GuestSample } from "@/lib/guest"
-import ui from "@/styles/ui.module.css"
 
 type Props = {
   /** お試しで作った共有リンクのレコードキー */
@@ -40,56 +37,26 @@ const GuestEntryPreview = ({ rkey }: Props) => {
     return <GuestNotice messageKey="entry.detail.guestExpired" />
   }
 
-  const { thread, entry } = sample
+  const { thread } = sample
+  const posts = [thread.rootPost, ...thread.replies]
   return (
     <>
       <GuestNotice messageKey="entry.detail.guestNotice" />
       <article className={entryStyles.container}>
-        <ol className={entryStyles["post-list"]}>
-          {[thread.rootPost, ...thread.replies].map(post => (
-            <li key={post.uri} className={entryStyles["post-item"]}>
-              <div className={`${ui["base-card"]} ${entryStyles["post-card"]}`}>
-                <PostBody
-                  author={post.author}
-                  createdAt={post.indexedAt}
-                  text={post.text}
-                  facets={post.facets}
-                  images={post.images}
-                  video={post.video}
-                  linkCard={post.linkCard}
-                  engagement={{
-                    likeCount: 0,
-                    repostCount: 0,
-                    replyCount:
-                      post === thread.rootPost ? thread.replies.length : 0,
-                    quoteCount: 0,
-                  }}
-                />
-              </div>
-            </li>
-          ))}
-        </ol>
-        <section className={`${ui["base-card"]} ${entryStyles["header-card"]}`}>
-          <div className={entryStyles["entry-meta"]}>
-            <strong className={entryStyles["entry-label"]}>
-              {t("entry.detail.cardLabel")}
-            </strong>
-            <p className={entryStyles["posted-at"]}>
-              <EntryPostedAt createdAt={entry.createdAt} />
-            </p>
-          </div>
-          {entry.caption ? (
-            <p className={entryStyles["body-text"]}>
-              <PostRichText text={entry.caption} />
-            </p>
-          ) : null}
-          <img
-            className={entryStyles.visual}
-            src={entry.visualUrl}
-            alt={entry.heading ?? ""}
-            data-testid="entry-visual"
-          />
-        </section>
+        <EntryPosts
+          posts={posts.map((post, index) => ({
+            ...post,
+            createdAt: post.indexedAt,
+            // お試しの投稿は Bluesky に無いため、元の投稿へのリンクを出さない
+            webUrl: undefined,
+            engagement: {
+              likeCount: 0,
+              repostCount: 0,
+              replyCount: index === 0 ? thread.replies.length : 0,
+              quoteCount: 0,
+            },
+          }))}
+        />
       </article>
     </>
   )

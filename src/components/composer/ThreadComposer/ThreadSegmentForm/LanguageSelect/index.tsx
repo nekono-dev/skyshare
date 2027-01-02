@@ -9,6 +9,8 @@ import React from "react"
 import Dropdown, {
   type DropdownOption,
 } from "@/components/common/select/Dropdown"
+import { useMobileLayout } from "@/components/composer/ThreadComposer/ToolPanel/useMobileLayout"
+import LanguageSheet from "./LanguageSheet"
 import { languageCodeToFlagEmoji } from "@/lib/atproto/languageFlag"
 import styles from "./index.module.css"
 
@@ -254,6 +256,11 @@ const toDropdownOption = (language: LanguageOption): DropdownOption => {
 const LANGUAGE_DROPDOWN_OPTIONS: DropdownOption[] =
   UNIQUE_BLUESKY_POST_LANGUAGES.map(toDropdownOption)
 
+/** 文字だけのトリガーでは、隣のボタンと同じ見た目になるよう国旗を省く */
+const PLAIN_OPTIONS: DropdownOption[] = LANGUAGE_DROPDOWN_OPTIONS.map(
+  option => ({ ...option, inputText: option.label }),
+)
+
 type Props = {
   value: string
   onChange: (code: string) => void
@@ -261,8 +268,8 @@ type Props = {
   className?: string
   id?: string
   ariaLabel?: string
-  /** true の場合、選択中の言語名に合わせて横幅を可変にする（既定は固定幅） */
-  autoWidth?: boolean
+  /** 面の無い、青い文字だけの見た目にするか */
+  plain?: boolean
 }
 
 /**
@@ -273,7 +280,6 @@ type Props = {
  * - `onChange`: 選択変更時に呼ぶコールバック
  * - `disabled`: 入力可否
  * - `className`/`id`/`ariaLabel`: 表示・属性制御
- * - `autoWidth`: 選択内容に応じて横幅を可変にするか
  *
  * Output:
  * - 言語候補を持つ `Dropdown`（絞り込み入力欄つき）
@@ -289,22 +295,32 @@ export const Component: React.FC<Props> = ({
   className,
   id = "post-language",
   ariaLabel,
-  autoWidth = false,
+  plain = false,
 }) => {
   const { t } = useT()
+  const mobile = useMobileLayout()
+  // 字の小さい入力欄にフォーカスすると iOS が画面を拡大するため、スマホでは下から出る画面で選ぶ
+  if (plain && mobile)
+    return (
+      <LanguageSheet
+        value={value}
+        options={PLAIN_OPTIONS}
+        onChange={onChange}
+        disabled={disabled}
+      />
+    )
   // Intl を使わない: ラベルはすでに自称（autonym）になっているのでそのまま表示する
-  const widthClassName = autoWidth ? styles["select-auto"] : styles.select
   return (
     <Dropdown
       id={id}
       value={value}
-      options={LANGUAGE_DROPDOWN_OPTIONS}
+      options={plain ? PLAIN_OPTIONS : LANGUAGE_DROPDOWN_OPTIONS}
+      plain={plain}
       onChange={onChange}
       disabled={disabled}
       searchable
-      autoWidth={autoWidth}
       ariaLabel={ariaLabel ?? t("common.postLanguage")}
-      className={className ? `${widthClassName} ${className}` : widthClassName}
+      className={className}
     />
   )
 }

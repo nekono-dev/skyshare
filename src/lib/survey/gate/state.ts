@@ -1,10 +1,10 @@
 /**
  * 入口（SurveyGate）の状態遷移の純粋な部分。送信の結果の型・送信の結果の振り分け・
- * 画面の位置に応じた計画・ダイアログの状態遷移を持つ。
+ * 画面の位置に応じた計画・回答の欄の状態遷移を持つ。
  *
  * 入出力・通信・端末の記録に依存しない。除外ページかどうかの判定もここでは行わず、
  * 呼び出し側が `excluded` として渡す。
- * ダイアログの状態（表示中のアンケート・送信中・失敗・判定済みの鍵）は `gateReducer` だけが変える。
+ * 回答の欄の状態（表示中のアンケート・送信中・失敗・判定済みの鍵）は `gateReducer` だけが変える。
  */
 import type { Survey } from "@/lib/survey/definition"
 import type { SubmitResult } from "@/lib/survey/client"
@@ -40,7 +40,7 @@ export const resolveSubmitOutcome = (result: SubmitResult): SubmitOutcome => {
 /**
  * 画面の位置が変わったとき（初回・ページ遷移）の計画。通信も判定も行わない。
  *
- * - `reset`: 除外ページ。表示中のダイアログを閉じ、判定済みを消す（次の画面で判定し直す）
+ * - `reset`: 除外ページ。表示中の回答の欄を閉じ、判定済みを消す（次の画面で判定し直す）
  * - `same`: 判定済みの同じ画面。何もしない
  * - `judge`: 新しい画面。`key` を判定済みにして判定する
  */
@@ -76,7 +76,7 @@ export const planGateEntry = (input: {
     return { kind: "judge", key }
 }
 
-/** ダイアログの状態。表示中のアンケートと、送信・失敗・判定済みの鍵を持つ */
+/** 回答の欄の状態。表示中のアンケートと、送信・失敗・判定済みの鍵を持つ */
 export type GateState = {
     /** 未回答のアンケートとアカウント。無ければ null */
     pending: { survey: Survey; did: string } | null
@@ -86,6 +86,8 @@ export type GateState = {
     busy: boolean
     /** 直近の送信が失敗したか */
     failed: boolean
+    /** この画面で回答を送り終えたか。入口の代わりにお礼を示す */
+    answered: boolean
     /** 判定済みの画面の鍵（パスと検索の組）。同じ画面の間は再判定しない */
     judgedKey: string | null
 }
@@ -95,10 +97,11 @@ export const initialGateState: GateState = {
     open: false,
     busy: false,
     failed: false,
+    answered: false,
     judgedKey: null,
 }
 
-/** ダイアログの状態を変える動作。`gateReducer` だけが解釈する */
+/** 回答の欄の状態を変える動作。`gateReducer` だけが解釈する */
 export type GateAction =
     /** 除外ページ: 表示・送信中・失敗・判定済みをすべて消す */
     | { type: "reset" }
@@ -112,13 +115,13 @@ export type GateAction =
     | { type: "submitFailed" }
     /** 辞退時は画面だけ閉じ、入口を残す */
     | { type: "close" }
-    /** 保存・重複による回答済み、または終了・未認証で入口を消す */
-    | { type: "hide" }
+    /** 入口を消す。保存・重複による回答済みなら、お礼に替える */
+    | { type: "hide"; answered: boolean }
     /** 画面を判定済みにする */
     | { type: "judged"; key: string }
 
 /**
- * ダイアログの状態を、動作に応じて次の状態にする（純粋関数）。
+ * 回答の欄の状態を、動作に応じて次の状態にする（純粋関数）。
  *
  * Input: 現在の状態と動作
  * Output: 新しい状態（入力は書き換えない）
@@ -136,6 +139,7 @@ export const gateReducer = (
                 open: false,
                 busy: false,
                 failed: false,
+                answered: false,
                 judgedKey: null,
             }
         case "ask":
@@ -144,6 +148,7 @@ export const gateReducer = (
                 open: false,
                 busy: false,
                 failed: false,
+                answered: false,
                 judgedKey: action.key,
             }
         case "open":
@@ -161,6 +166,7 @@ export const gateReducer = (
                 open: false,
                 busy: false,
                 failed: false,
+                answered: action.answered,
             }
         case "judged":
             return { ...state, judgedKey: action.key }

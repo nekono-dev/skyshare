@@ -9,6 +9,10 @@ import {
     extractEmbedVideo,
     extractUnsupportedEmbedVideo,
 } from "@/lib/entry/entry"
+import {
+    extractPostEmbedView,
+    type PostLinkCard,
+} from "@/lib/entry/postEmbedView"
 import { bskyPostUrlgen, skyshareEntryUrlgen } from "@/lib/entry/url"
 import { parseAtUri } from "@/lib/atproto/atUri"
 import type { SourceImage, SourceVideo } from "@/lib/entry/entry"
@@ -52,6 +56,8 @@ export type TimelinePost = {
     video?: SourceVideo
     /** 利用不可の動画（`recordWithMedia` 内の動画）。再生・entry化の対象外 */
     unsupportedVideo?: SourceVideo
+    /** 外部リンクのカード（`app.bsky.embed.external`）。画像・動画とは排他 */
+    linkCard?: PostLinkCard
     /** 投稿に付いた自己ラベル（`com.atproto.label.defs#selfLabels` の値。例: `porn`）。entry のサムネ加工に使う */
     selfLabels?: string[]
     skyshareEntry?: TimelineSkyshareEntry
@@ -256,6 +262,7 @@ export const normalizeTimelinePost = (
         ? extractUnsupportedEmbedVideo(postRecord.embed, post.author.did)
         : undefined
 
+    const { linkCard } = extractPostEmbedView(post.embed)
     const selfLabels = extractSelfLabels(postRecord?.labels)
 
     return {
@@ -280,6 +287,7 @@ export const normalizeTimelinePost = (
         images,
         ...(video ? { video } : {}),
         ...(unsupportedVideo ? { unsupportedVideo } : {}),
+        ...(linkCard ? { linkCard } : {}),
         ...(selfLabels.length > 0 ? { selfLabels } : {}),
         skyshareEntry,
     }

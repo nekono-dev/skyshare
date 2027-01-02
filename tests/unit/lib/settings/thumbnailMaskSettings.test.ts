@@ -1,5 +1,5 @@
 /**
- * Stores the thumbnail censor settings per self label and falls back to the default.
+ * Stores the thumbnail blur settings per self label (or unlabeled) and falls back to the default.
  */
 import { afterEach, describe, expect, it, vi } from "vitest"
 import {
@@ -46,7 +46,20 @@ describe("thumbnail mask settings", () => {
             strength: 5,
         })
         expect(readThumbnailMaskSetting("nudity")).toEqual(
-            defaultThumbnailMask(),
+            defaultThumbnailMask("porn"),
+        )
+    })
+
+    it("starts without blur when unlabeled and carries over the last choice", () => {
+        vi.stubGlobal("window", { localStorage: createFakeStorage() })
+        expect(isMaskActive(readThumbnailMaskSetting(undefined))).toBe(false)
+        writeThumbnailMaskSetting(undefined, { mode: "bokeh", strength: 50 })
+        expect(readThumbnailMaskSetting(undefined)).toEqual({
+            mode: "bokeh",
+            strength: 50,
+        })
+        expect(readThumbnailMaskSetting("porn")).toEqual(
+            defaultThumbnailMask("porn"),
         )
     })
 
@@ -59,7 +72,9 @@ describe("thumbnail mask settings", () => {
         vi.stubGlobal("window", {
             localStorage: createFakeStorage({ "thumbnailMask:porn": raw }),
         })
-        expect(readThumbnailMaskSetting("porn")).toEqual(defaultThumbnailMask())
+        expect(readThumbnailMaskSetting("porn")).toEqual(
+            defaultThumbnailMask("porn"),
+        )
     })
 
     it("falls back to the default when storage throws", () => {
@@ -73,9 +88,11 @@ describe("thumbnail mask settings", () => {
                 },
             },
         })
-        expect(readThumbnailMaskSetting("porn")).toEqual(defaultThumbnailMask())
+        expect(readThumbnailMaskSetting("porn")).toEqual(
+            defaultThumbnailMask("porn"),
+        )
         expect(() =>
-            writeThumbnailMaskSetting("porn", defaultThumbnailMask()),
+            writeThumbnailMaskSetting("porn", defaultThumbnailMask("porn")),
         ).not.toThrow()
     })
 })

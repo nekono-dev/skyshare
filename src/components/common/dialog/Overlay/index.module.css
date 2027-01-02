@@ -46,3 +46,93 @@
     max-width: 640px;
   }
 }
+
+/* スマホ幅での置き方。sheet は画面の下側、tall-sheet はその変種で、キーボードの上に収まり、半分ほどの高さから上へ広がる。上端の短い線は、下に引ける
+   ことの目印。幅と余白は、共通UI（ui.width-* など）より優先させる。 */
+@media (max-width: 639px) {
+  .sheet {
+    align-items: flex-end;
+  }
+
+  /* 見えている範囲（キーボードを除く）の下端にそろえる。範囲は rules/visibleArea.ts が渡す */
+  .tall-sheet {
+    --sheet-max-height: calc(
+      var(--visible-height, 100dvh) - var(--page-top) - env(safe-area-inset-top)
+    );
+    display: grid;
+    /* 中身の幅に合わせて伸び縮みさせない */
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: calc(
+      var(--visible-top, 0px) + var(--visible-height, 100dvh)
+    );
+    align-items: end;
+    justify-items: center;
+  }
+
+  .sheet .content,
+  .tall-sheet .content {
+    width: 100%;
+    max-width: none;
+    max-height: calc(100dvh - 48px);
+    padding: 0 var(--space-1) calc(var(--space-2) + env(safe-area-inset-bottom));
+    border: none;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    animation: sheet-in 0.28s cubic-bezier(0.2, 0.9, 0.25, 1);
+  }
+
+  /* 画面の半分ほどで開き、中身が増えると上へ広がる */
+  .tall-sheet .content {
+    display: flex;
+    /* 下端の余白は、画面の下に固定する中身の側で取る */
+    padding-bottom: 0;
+    flex-direction: column;
+    box-sizing: border-box;
+    min-height: min(50dvh, var(--sheet-max-height));
+    max-height: var(--sheet-max-height);
+    /* 開きながらキーボードが出ると、iOS では動かしている途中の大きさで中身が切れることがある */
+    animation: none;
+    /* キーボードの上に、後ろの一覧が見えないよう、下へ同じ色を伸ばす */
+    box-shadow: 0 60vh 0 60vh var(--color-card-bg);
+    clip-path: inset(0 0 -120vh 0 round var(--radius-lg) var(--radius-lg) 0 0);
+  }
+
+  /* 画像や動画を付けた投稿は、上端まで使う。時計などの帯には、同じ色を伸ばして敷く */
+  .tall-sheet:has([data-sheet-full]) {
+    --sheet-max-height: calc(
+      var(--visible-height, 100dvh) - env(safe-area-inset-top)
+    );
+  }
+
+  .tall-sheet:has([data-sheet-full]) .content {
+    min-height: var(--sheet-max-height);
+    border-radius: 0;
+    box-shadow: 0 60vh 0 calc(60vh + env(safe-area-inset-top))
+      var(--color-card-bg);
+    clip-path: inset(calc(-1 * env(safe-area-inset-top)) 0 -120vh 0);
+  }
+
+  .sheet .content::before,
+  .tall-sheet .content::before {
+    flex: none;
+    content: "";
+    display: block;
+    width: 40px;
+    height: 5px;
+    margin: var(--space-2) auto var(--space-1);
+    border-radius: var(--radius-pill);
+    background: var(--color-gray-hover);
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet .content,
+  .tall-sheet .content {
+    animation: none;
+  }
+}

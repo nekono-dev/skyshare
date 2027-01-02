@@ -5,9 +5,12 @@
  * - Esc は最前面のインスタンスだけが処理し、スクロール位置は共有ロックで復元する。
  * - ブラウザでは `document.body` に portal 描画する。
  */
-import React, { useEffect, useRef } from "react"
+import React, { useEffect, useLayoutEffect, useRef } from "react"
 import { createPortal } from "react-dom"
+import { keepTyping } from "./rules/keepTyping"
 import { acquireScrollLock, releaseScrollLock } from "./rules/scrollLock"
+import { attachSheetDrag } from "./rules/sheetDrag"
+import { attachVisibleArea } from "./rules/visibleArea"
 import styles from "./index.module.css"
 
 /**
@@ -26,6 +29,9 @@ import styles from "./index.module.css"
  *   下書き保存確認やクロップダイアログなど Overlay が入れ子になっても、
  *   一番外側が保存したスクロール位置だけを基準に正しく復元されるようにする。
  * - ブラウザ環境では `createPortal` で `document.body` 配下へ描画する。
+ * - `mobile` で、スマホ幅での置き方を選ぶ。どちらも、中身のどこからでも下に引いて閉じられる。
+ *   `sheet` は画面の下側に置く。`tall-sheet` は、半分ほどの高さで開いて中身に合わせて上へ広がり、キーボードの上に収まる。
+ *   それより広い画面では、どちらも中央に置く。
  */
 
 type Props = {
@@ -35,7 +41,12 @@ type Props = {
   backdropClassName?: string
   contentClassName?: string
   contentStyle?: React.CSSProperties
+  /** スマホ幅での置き方。指定しなければ、広い画面と同じく中央に置く */
+  mobile?: "sheet" | "tall-sheet"
 }
+
+/** スマホ幅の置き方を使う幅。index.module.css の境界と揃える */
+const MOBILE_QUERY = "(max-width: 639px)"
 
 // 表示中の Overlay インスタンスを開いた順に積む共有スタック。
 // Esc キーは最前面（末尾）のインスタンスだけが処理する。
@@ -50,6 +61,7 @@ const openOverlayStack: symbol[] = []
  * - `children`: 表示する内容
  * - `backdropClassName`: 背景領域に追加するクラス名（内容の配置位置調整などに使用）
  * - `contentClassName`: 内容領域に追加するクラス名
+ * - `mobile`: スマホ幅での置き方
  *
  * Output:
  * - `open=false` の場合 `null`
@@ -66,10 +78,13 @@ const Overlay: React.FC<Props> = ({
   backdropClassName,
   contentClassName,
   contentStyle,
+  mobile,
 }) => {
+  const contentRef = useRef<HTMLDivElement>(null)
   const pressedOnBackdrop = useRef(false)
   const instanceIdRef = useRef<symbol | undefined>(undefined)
   if (!instanceIdRef.current) instanceIdRef.current = Symbol("overlay")
+  const backToTypingRef = useRef(() => {})
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
 
@@ -96,6 +111,30 @@ const Overlay: React.FC<Props> = ({
     }
   }, [open])
 
+  // 投稿フォームに重ねて開いたとき、閉じたら入力の続きへ戻す
+  useLayoutEffect(() => {
+    if (!open || !mobile || !window.matchMedia(MOBILE_QUERY).matches) return
+    const back = keepTyping()
+    backToTypingRef.current = back
+    return back
+  }, [open, mobile])
+
+  useEffect(() => {
+    const content = contentRef.current
+    if (!open || !mobile || !content) return
+    if (!window.matchMedia(MOBILE_QUERY).matches) return
+    const detach = [
+      attachSheetDrag(
+        content,
+        () => onCloseRef.current(),
+        () => backToTypingRef.current(),
+      ),
+    ]
+    if (mobile === "tall-sheet")
+      detach.push(attachVisibleArea(content.parentElement!))
+    return () => detach.forEach(fn => fn())
+  }, [open, mobile])
+
   if (!open) return null
 
   const handleBackdropMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -111,12 +150,16 @@ const Overlay: React.FC<Props> = ({
 
   const overlay = (
     <div
-      className={[styles.backdrop, backdropClassName].filter(Boolean).join(" ")}
+      className={[styles.backdrop, mobile && styles[mobile], backdropClassName]
+        .filter(Boolean)
+        .join(" ")}
       onMouseDown={handleBackdropMouseDown}
       onMouseUp={handleBackdropMouseUp}
       role="presentation"
     >
       <div
+        ref={contentRef}
+        data-overlay-content
         className={[styles.content, contentClassName].filter(Boolean).join(" ")}
         style={contentStyle}
       >

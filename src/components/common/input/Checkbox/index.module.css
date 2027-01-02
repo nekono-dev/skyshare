@@ -58,7 +58,7 @@
   height: 1.125rem;
   flex-shrink: 0;
   border: 2px solid var(--color-muted);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-xs);
   background: var(--color-card-bg);
   cursor: pointer;
 }

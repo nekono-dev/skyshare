@@ -12,14 +12,18 @@ import { buildEntryText } from "@/lib/entry/entryText"
 import { warmOgpCache } from "@/lib/entry/warmOgpCache"
 import { waitForImageLoad } from "@/util/waitForImageLoad"
 import type { SegmentState } from "./segments"
+import { findCardSegmentIndex } from "./segments"
 
 export type SubmitThreadParams = {
     segments: SegmentState[]
     manualImageAttach: boolean
+    /** リンクカードの元に自分で選んだ投稿の ID。自動なら null */
+    cardSegmentId?: string | null
 }
 
 export type SubmitThreadResult =
-    | { ok: true; skyshareUri: string }
+    /** `postUri` は起点の投稿の AT URI */
+    | { ok: true; skyshareUri: string; postUri: string }
     | { ok: false; messageKey: PlainMessageKey }
 
 type ImageSizeCandidate = {
@@ -186,7 +190,7 @@ const buildPostItem = async (segment: SegmentState) => {
  * （`POST /v2/schedules`）に共通のリクエスト本文（`posts` とトップレベルの entry 指定）を組み立てる。
  *
  * Input:
- * - `params`: セグメント配列一式
+ * - `params`: セグメント配列一式。`manualImageAttach` が真なら entry を付けない
  *
  * Output:
  * - 成功時 `{ ok: true, body, wantsSkyshareEntry }`、失敗時 `{ ok: false, messageKey }`
@@ -197,15 +201,13 @@ export const buildThreadRequestBody = async (
     | { ok: true; body: CreateEntryBody; wantsSkyshareEntry: boolean }
     | { ok: false; messageKey: PlainMessageKey }
 > => {
-    const { segments, manualImageAttach } = params
+    const { segments, manualImageAttach, cardSegmentId } = params
 
-    // entry作成候補（画像投稿かつmanualImageAttachが無効）のうち、先頭のsegmentのみを
-    // visual元として自動選択する（複数候補があっても、entryはリクエスト全体で最大1件）。
-    const entryCandidateIndex = segments.findIndex(
-        segment =>
-            (!!segment.imageEntry || !!segment.videoEntry) &&
-            !manualImageAttach,
-    )
+    // entry作成候補（画像投稿かつmanualImageAttachが無効）のうち、自分で選んだsegmentか、
+    // なければ先頭のsegmentだけをvisual元にする（複数候補があっても、entryはリクエスト全体で最大1件）。
+    const entryCandidateIndex = manualImageAttach
+        ? -1
+        : findCardSegmentIndex(segments, cardSegmentId)
     const wantsSkyshareEntry = entryCandidateIndex !== -1
 
     const posts = await Promise.all(segments.map(buildPostItem))
@@ -291,5 +293,6 @@ export const submitThread = async (
     return {
         ok: true,
         skyshareUri: skyshareEntry?.uri ?? "",
+        postUri: res.data.posts[0]?.uri ?? "",
     }
 }

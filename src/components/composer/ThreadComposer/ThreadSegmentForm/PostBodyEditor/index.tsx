@@ -3,15 +3,14 @@
  *
  * - 差分だけを DOM に反映し、ブラウザのネイティブ編集と Undo/Redo を保つ。
  * - IME 変換中は DOM 同期を止め、カーソル移動や変換中断を防ぐ。
- * - 汎用の `CountedTextInput` に影響させず、同じ制御契約とカウンター処理を保つ。
+ * - 汎用の `CountedTextInput` に影響させず、同じ制御の決まりを保つ。
  */
-import React, { useLayoutEffect, useRef } from "react"
+import React, { useEffect, useLayoutEffect, useRef } from "react"
 import {
   clampAutoGrowHeightPx,
   computeAutoGrowBounds,
   resolveLineHeightPx,
 } from "@/components/common/input/CountedTextInput/autoGrowHeight"
-import type { CounterSpec } from "@/components/common/input/CountedTextInput"
 import {
   extractPlainText,
   getPlainTextSelection,
@@ -41,56 +40,10 @@ type Props = {
   onKeyDown?: (e: React.KeyboardEvent<HTMLDivElement>) => void
   onCompositionStart?: () => void
   onCompositionEnd?: () => void
-  /** クリック/キー操作によるキャレット移動の通知（サジェスト機能のトリガー再評価に使う） */
+  /** クリック・キー操作でのカーソル移動と、変換中の入力の通知（候補を出すかの判定に使う） */
   onCaretMove?: () => void
-  counters?: CounterSpec[]
   wrapperClassName?: string
   editorRef: React.RefObject<HTMLDivElement | null>
-}
-
-type CounterState = "normal" | "warn" | "error"
-const STATE_RANK: Record<CounterState, number> = {
-  normal: 0,
-  warn: 1,
-  error: 2,
-}
-
-const resolveCounterState = (
-  count: number,
-  spec: CounterSpec,
-): CounterState => {
-  if (spec.errorAt !== undefined && count > spec.errorAt) return "error"
-  if (spec.warnAt !== undefined && count > spec.warnAt) return "warn"
-  return "normal"
-}
-
-const resolveAggregateState = (
-  value: string,
-  counters: CounterSpec[],
-): CounterState =>
-  counters.reduce<CounterState>((worst, spec) => {
-    const state = resolveCounterState(spec.count(value), spec)
-    return STATE_RANK[state] > STATE_RANK[worst] ? state : worst
-  }, "normal")
-
-const isFullWidthChar = (char: string): boolean => {
-  const code = char.codePointAt(0) ?? 0
-  return (
-    (code >= 0x1100 && code <= 0x115f) ||
-    (code >= 0x2e80 && code <= 0xa4cf) ||
-    (code >= 0xac00 && code <= 0xd7a3) ||
-    (code >= 0xf900 && code <= 0xfaff) ||
-    (code >= 0xff00 && code <= 0xff60) ||
-    (code >= 0xffe0 && code <= 0xffe6)
-  )
-}
-
-const estimateDisplayWidthCh = (text: string): number =>
-  Array.from(text).reduce((sum, c) => sum + (isFullWidthChar(c) ? 2 : 1), 0)
-
-const computeCounterCellWidthCh = (spec: CounterSpec): number => {
-  const maxDigits = String(spec.maxAssumed).length
-  return maxDigits * 2 + 2 + estimateDisplayWidthCh(spec.label)
 }
 
 /**
@@ -110,6 +63,20 @@ const scrollCaretIntoView = (root: HTMLElement): void => {
   if (caret.top < 0) root.scrollTop += caret.top
   else if (caretBottom > root.clientHeight)
     root.scrollTop += caretBottom - root.clientHeight
+
+  // 新規投稿の画面では欄ではなく画面全体を送るため、固定した見出しと道具の間に入るまで送る
+  const sheet = root.closest<HTMLElement>("[data-overlay-content]")
+  const footer = sheet?.querySelector(
+    "[data-testid=segment-editor]:not([hidden]) [data-composer-footer]",
+  )
+  const header = sheet?.querySelector("[data-composer-header]")
+  if (!sheet || !footer || !header) return
+  const moved = measureIndexPixelPosition(root, selection.end) ?? caret
+  const top = root.getBoundingClientRect().top + moved.top
+  const hiddenAbove = header.getBoundingClientRect().bottom - top
+  const hiddenBelow = top + moved.height - footer.getBoundingClientRect().top
+  if (hiddenAbove > 0) sheet.scrollTop -= hiddenAbove
+  else if (hiddenBelow > 0) sheet.scrollTop += hiddenBelow
 }
 
 /**
@@ -136,7 +103,6 @@ const Component: React.FC<Props> = ({
   onCompositionStart,
   onCompositionEnd,
   onCaretMove,
-  counters = [],
   wrapperClassName,
   editorRef,
 }) => {
@@ -177,6 +143,7 @@ const Component: React.FC<Props> = ({
       )
       root.style.height = `${minHeightPx}px`
       root.style.overflowY = "auto"
+      scrollCaretIntoView(root)
       return
     }
 
@@ -202,8 +169,21 @@ const Component: React.FC<Props> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, autoGrow, rows, maxRows])
 
+  // キーボードの出入りなどで欄の高さが変わったときも、カーソルを見える位置に保つ
+  useEffect(() => {
+    const root = editorRef.current
+    if (!root) return
+    const observer = new ResizeObserver(() => scrollCaretIntoView(root))
+    observer.observe(root)
+    return () => observer.disconnect()
+  }, [editorRef])
+
   const handleInput = () => {
-    if (isComposingRef.current) return
+    if (isComposingRef.current) {
+      // 変換中の文字は onChange で伝えない（表示の同期が変換を中断させるため）。位置が動いたことだけ伝える
+      onCaretMove?.()
+      return
+    }
     const root = editorRef.current
     if (!root) return
     onChange(extractPlainText(root))
@@ -330,16 +310,6 @@ const Component: React.FC<Props> = ({
     onKeyDown?.(e)
   }
 
-  const aggregateState = resolveAggregateState(value, counters)
-  const aggregateClass =
-    aggregateState === "error"
-      ? styles["counters-error"]
-      : aggregateState === "warn"
-        ? styles["counters-warn"]
-        : counters.some(spec => spec.reduced)
-          ? styles["counters-reduced"]
-          : ""
-
   const wrapperClass = [ui["base-input-box"], styles.wrapper, wrapperClassName]
     .filter(Boolean)
     .join(" ")
@@ -369,23 +339,6 @@ const Component: React.FC<Props> = ({
         onClick={handleClick}
         onKeyUp={handleKeyUp}
       />
-      {counters.length > 0 && (
-        <div
-          className={[styles.counters, aggregateClass]
-            .filter(Boolean)
-            .join(" ")}
-        >
-          {counters.map(spec => (
-            <span
-              key={spec.key}
-              className={styles["counter-item"]}
-              style={{ width: `${computeCounterCellWidthCh(spec)}ch` }}
-            >
-              {spec.count(value)}/{spec.maxAssumed}:{spec.label}
-            </span>
-          ))}
-        </div>
-      )}
     </div>
   )
 }

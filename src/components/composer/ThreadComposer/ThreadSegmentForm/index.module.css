@@ -61,9 +61,28 @@
   opacity: 0.7;
 }
 
-.summary-text {
+.summary-main {
   flex: 1 1 auto;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+/* リンクカードになる投稿の印 */
+.card-tag {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
+  color: var(--color-info-soft-text);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.summary-text {
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -80,7 +99,7 @@
   flex: 0 0 auto;
   width: 32px;
   height: 32px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   object-fit: cover;
 }
 
@@ -113,9 +132,223 @@
   z-index: 5;
 }
 
-.gate-button-active {
-  border-color: var(--color-bluesky);
+/* 投稿の設定の行と、文字数の行（左に「キャンセル」を置く）。余白が空きすぎないよう行を低くし、
+   ボタンの押せる範囲は行の上下へはみ出させて保つ */
+.counter-row,
+.settings-row {
+  --row-height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  height: var(--row-height);
+}
+
+.counter-row,
+.counter-row > *,
+.settings-row,
+.settings-row > *,
+.share-aside,
+.share-aside > * {
+  overflow: visible;
+}
+
+.cancel-space {
+  visibility: hidden;
+}
+
+/* 道具の行に文字数まで収まるかで、置き場所を変える。収まるかは watchFit が測り、.editor-area に印を付ける */
+.editor-area[data-fit="wide"] .narrow-only,
+.editor-area:not([data-fit="wide"]) .wide-only,
+.editor-area:not([data-fit="wide"]) .counter-row {
+  display: none;
+}
+
+/* 設定の行の右端に置く「キャンセル」。文字の端を本文にそろえる */
+.cancel > button {
+  margin-inline: 0 calc(-1 * var(--ghost-padding, var(--btn-padding-x)));
+}
+
+/* 投稿の言語。「誰でも反応可能」の隣に並べ、「下書き・予約」は右端に残す */
+.settings-language {
+  flex: 0 1 auto;
+  /* 隣のボタンと同じ大きさの字にする */
+  --font-size-sm: var(--font-size-md);
+  min-width: 4rem;
+  margin-right: auto;
+}
+
+/* 「投稿」を画面の隅から離すため、道具の行の下に置く */
+.share-target {
+  margin-top: var(--space-2);
+}
+
+/* スマホの新規投稿の画面で、キーボードが出ている間だけ隠し、文章の見える行を増やす。印は Overlay の
+   rules/visibleArea.ts が、大きさを合わせるのと同時に付け外しする（別々に動くと画面がちらつくため）。
+   一覧の上に固定したフォームでは、隠すと下の一覧がずれるため、いつも出す */
+@media (max-width: 639px) {
+  :global([data-keyboard-open]) .share-target [role="radiogroup"] {
+    display: none;
+  }
+}
+
+/* 共有先の説明の右に置く、文字数。スマホの幅でも説明と 1 行に並ぶよう、字を小さくする */
+.share-aside {
+  --font-size-sm: 0.75rem;
+  --space-3: 0.375rem;
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+.editor-area:not([data-fit="wide"]) .share-target p {
+  font-size: 0.75rem;
+}
+
+/* 本文の右上に置く（編集していない投稿の「削除」と同じ位置） */
+.remove-active {
+  flex: none;
+  align-self: flex-start;
+}
+
+/* 道具と「投稿」の行 */
+.tools {
+  /* 先頭のアイコンの絵を、上の行の左端にそろえる（アイコンはボタンの中央にある） */
+  --icon-inset: calc(
+    (var(--size-button-md) - var(--size-icon-button) * 1.15) / 2
+  );
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1);
+  width: calc(100% + var(--icon-inset));
+  margin-left: calc(-1 * var(--icon-inset));
+}
+
+/* スマホで道具がすべて並んでも「投稿」と 1 行に収める。足りない幅では、道具の左右の余白を縮める */
+.tool-icons {
+  flex-wrap: nowrap;
+  gap: 0;
+  min-width: 0;
+}
+
+.tool-icons > * {
+  flex: 0 1 var(--size-button-md);
+  min-width: 32px;
+}
+
+/* 青く塗るボタンは、幅が縮んでも丸のままにする */
+.tool-icons > [aria-pressed="true"] {
+  height: auto;
+  aspect-ratio: 1;
+}
+
+/* 画面に固定した見出しと道具の行の裏に隠れない位置まで送る */
+.text-input-wrapper > [data-post-body-editor] {
+  scroll-margin-top: var(--fixed-header-height, 0px);
+  scroll-margin-bottom: calc(var(--fixed-footer-height, 0px) + 48px);
+}
+
+/* 「キャンセル」のすぐ下に開く確認 */
+.quit-panel {
+  grid-column: 1 / -1;
+  box-sizing: border-box;
+  min-width: 0;
+  padding-left: var(--icon-inset);
+}
+
+/* 1 行に収まる場所では、文字数を「投稿」の側へ並べる */
+.editor-area[data-fit="wide"] .tools {
+  grid-template-columns: auto minmax(max-content, 1fr) auto;
+}
+
+.editor-area[data-fit="wide"] .tools > * {
+  grid-row: 1;
+}
+
+.editor-area[data-fit="wide"] .tool-icons {
+  grid-column: 1;
+}
+
+.editor-area[data-fit="wide"] .tool-icons > * {
+  flex: none;
+}
+
+.editor-area[data-fit="wide"] .counter-row {
+  grid-column: 2;
+  justify-content: flex-end;
+}
+
+.editor-area[data-fit="wide"] .quit-panel {
+  grid-row: 2;
+  grid-column: 1 / -1;
+}
+
+/* 絵のアイコンと同じ色と大きさで「Aa」を見せる */
+.special-button.special-button {
   color: var(--color-bluesky);
+  font-family: inherit;
+  font-size: calc(var(--size-icon-button) * 0.85);
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* 今の投稿の設定をまとめて示し、押すと設定の画面を開く */
+.settings-button {
+  min-width: 0;
+}
+
+/* 狭い幅では、絵を縮めずに要約のほうを省く */
+.settings-button > img {
+  flex: none;
+}
+
+/* 隣の「下書き・予約」は切らさず、返信などの要約のほうを省く */
+.settings-language ~ * {
+  flex: none;
+}
+
+/* 狭い画面でも「誰でも反応可能」と言語が省略されず、「下書き・予約」と並ぶ大きさ */
+@media (max-width: 639px) {
+  /* 言語の名前は切らさず、「誰でも反応可能」のほうを短くする */
+  .settings-language {
+    flex: none;
+    min-width: 0;
+    max-width: 7rem;
+  }
+
+  .settings-row,
+  .settings-language {
+    --font-size-sm: 0.875rem;
+    /* ボタンの余白が、そのまま間隔になる */
+    --space-3: 0.625rem;
+    gap: 0;
+  }
+}
+
+/* 全部は入りきらない幅では、短い要約に切り替える */
+.settings-button[data-fit="narrow"] .settings-summary,
+.settings-button:not([data-fit="narrow"]) .settings-short {
+  display: none;
+}
+
+.settings-summary,
+.settings-short {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* プルダウンを、幅いっぱいに広げる */
+.settings-field [data-dropdown] {
+  display: flex;
+  max-width: none;
+}
+
+.settings-label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
 }
 
 /* 投稿ボタンが押せない理由。ツールバーとプレビューの間に、控えめな文字サイズで右寄せ表示する */
@@ -124,4 +357,122 @@
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
   text-align: right;
+  text-wrap: balance;
+}
+
+.media-preview {
+  position: relative;
+}
+
+/* カードの左上に重ねる。左下には ALT の印がある */
+.mask-reason {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-1);
+  max-width: calc(100% - 2 * var(--space-1));
+  margin: 0;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+  color: #fff;
+  background: rgb(0 0 0 / 55%);
+  pointer-events: none;
+}
+
+/* スマホでは、最初から 4 行分を空けておく */
+@media (max-width: 639px) {
+  .text-input-wrapper > [data-post-body-editor] {
+    min-height: 4lh;
+  }
+}
+
+/* スマホの新規投稿では、本文の欄が文章に合わせて伸び、見えている高さに収まらない分は欄の中を送る。
+   ほかの部品の高さ（--composer-rest）は index.tsx が測る。それでも足りないときは、画面全体を送る */
+@media (max-width: 639px) {
+  .fill,
+  .fill .editor-area:not([hidden]),
+  .fill .editor-area > .row,
+  .fill .text-input-wrapper {
+    flex: 1 0 auto;
+  }
+
+  .fill .editor-area .body {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .fill .text-input-wrapper > [data-post-body-editor] {
+    flex: 1 0 auto;
+    /* 行数から決めた高さ（style 属性）を使わず、文章を全部出す。はみ出す分は画面全体を送る */
+    height: auto !important;
+    /* 最初から 4 行分を空けておく。画面に入りきらないときだけ、2 行まで縮める */
+    min-height: clamp(
+      2lh,
+      calc(var(--sheet-max-height, 100dvh) - var(--composer-rest, 20rem)),
+      4lh
+    );
+  }
+
+  /* キーボードが出ている間は、画面に収まる高さにして欄の中を送る。下の画像や道具が見えなくならない */
+  :global([data-keyboard-open])
+    .fill
+    .text-input-wrapper
+    > [data-post-body-editor] {
+    max-height: max(
+      2lh,
+      calc(var(--sheet-max-height, 100dvh) - var(--composer-rest, 20rem))
+    );
+    overscroll-behavior: contain;
+  }
+
+  /* 本文を入力している間は、画像の上の方だけを見せる。付けたことが分かれば足りるため。
+     低い画面では、本文の 4 行（7rem）が入るところまで、さらに縮める */
+  :global([data-keyboard-open]) .fill [data-typing-body] .media {
+    max-height: clamp(
+      1.75rem,
+      calc(var(--sheet-max-height, 100dvh) - var(--composer-fixed, 0px) - 7rem),
+      5rem
+    );
+    overflow: hidden;
+  }
+
+  :global([data-keyboard-open]) .fill [data-typing-body] .media-cover {
+    display: block;
+  }
+
+  /* カードの中身は、はみ出しを隠す設定になっている。そのままでは .footer を画面に固定できない */
+  .fill,
+  .fill .editor-area {
+    overflow: visible;
+  }
+
+  .fill .footer {
+    position: sticky;
+    /* 固定していないときと同じ高さに置く。下の隙間（外のカードの余白と枠）は、影で同じ色に塗る */
+    bottom: calc(var(--space-0) + 1px);
+    box-shadow: 0 6px 0 var(--color-card-bg);
+    z-index: 2;
+    padding-bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
+    background: var(--color-card-bg);
+  }
+}
+
+.media {
+  position: relative;
+}
+
+.media-cover {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* 画像のすぐ下に、左端をそろえて置く */
+.choose-card {
+  align-self: flex-start;
 }

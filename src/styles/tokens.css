@@ -8,6 +8,9 @@
   --space-5: 1.5rem;
   --space-6: 2rem;
 
+  /* 画面の上端から中身までの余白 */
+  --page-top: 1.5rem;
+
   /* スマホ幅（各コンポーネントの px 上限より画面が狭い場合）で画面端に確保する
      左右の余白量。片側の値を指定し、実際の余白は左右合計でその2倍になる。
      0 にすると画面幅ぴったりまでコンテンツが広がる。 */
@@ -31,9 +34,11 @@
   --width-xs: min(300px, calc(100vw - var(--mobile-edge-margin) * 2));
 
   /* Radii */
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 12px;
+  /* xs は小さな印（チェックボックス・割合の棒）、sm は画像、md は入力欄・カード、lg は重ねる画面に使う */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
   /* ピル形（カプセル形）を作る際に使用する。100% では幅≠高さの要素が楕円になるため、
      十分大きな固定値を使って常に半円端を保証する。 */
   --radius-pill: 9999px;
@@ -89,6 +94,8 @@
 
   /* 濃い赤ボタン用。スレッド全体削除など、より強い警告を示す操作に使う。 */
   --color-red-strong: rgb(185, 28, 28);
+  /* 成功のトーストの地。白い字が読める濃さにする */
+  --color-success-toast: rgb(21, 110, 56);
   --color-red-strong-hover: rgb(108, 14, 14);
 
   --color-black: #000000;
@@ -98,6 +105,8 @@
   --color-white-hover: rgb(204, 225, 255);
 
   /* Utility */
+  /* 一覧の上に浮かべるもの（新規投稿のボタン）の影 */
+  --shadow-floating: 0 6px 20px rgba(0, 0, 0, 0.24);
   --border-button: 1px solid transparent;
   --border-card: 1px solid var(--color-border);
   --border-color-muted: transparent;
@@ -106,6 +115,14 @@
   --color-bg: #ffffff;
   --color-text: #000000;
   --color-text-muted: rgba(0, 0, 0, 0.62);
+  /* 青い文字・アイコン。白地ではブランドの青だと薄いため、濃い方を使う（ダークでは元の青） */
+  --color-accent-text: var(--color-bluesky-hover);
+  /* 入力欄・プルダウンの面。枠線の代わりに、面の色で範囲を示す */
+  --color-field-bg: var(--color-gray);
+  /* 切り替えボタンで、選んでいるものの面 */
+  --color-segment-bg: var(--color-white);
+  /* 黒い画像の印に付ける filter。ダークでは背景に溶けないよう白くする */
+  --filter-dark-ink: none;
   /* 無効・対象外の文字。控えめな文字（muted）よりさらに一段下げ、操作できないことを示す */
   --color-text-disabled: rgba(0, 0, 0, 0.38);
   /* 無効のボタン・入力欄の面。カードより一段沈んだ色にする（浮いた面は強調に見えるため） */
@@ -177,6 +194,7 @@
     --space-4: 1.25rem; /* 20px */
     --space-5: 1.75rem; /* 28px */
     --space-6: 2.25rem; /* 36px */
+    --page-top: 1rem;
 
     --font-size-xs: 0.875rem; /* 14px */
     --font-size-sm: 1rem; /* 16px */
@@ -196,6 +214,14 @@
   }
 }
 
+/* iOS は画面の上端をぼかす。時計の行のおよそ 30px 下まで続くため、中身をその下から始める。
+   -webkit-touch-callout は iOS のブラウザだけが持つ指定で、見分けるために使う */
+@supports (-webkit-touch-callout: none) {
+  :root {
+    --page-top: 2.25rem;
+  }
+}
+
 /*
   ダークモード用トークン上書き。
   - `prefers-color-scheme: dark` ブロック: OSのダーク設定に自動追従する
@@ -208,6 +234,9 @@
     --color-bg: #131417;
     --color-text: #e8eaed;
     --color-text-muted: rgba(232, 234, 237, 0.64);
+    --color-accent-text: var(--color-bluesky);
+    --color-segment-bg: var(--color-taittsuu);
+    --filter-dark-ink: invert(1);
     --color-text-disabled: rgba(232, 234, 237, 0.36);
     /* ダークではグレー（#2a2d31）だとカードより明るく浮くため、ほぼ面を持たない色にする */
     --color-disabled-bg: rgba(255, 255, 255, 0.03);
@@ -265,6 +294,9 @@
   --color-bg: #131417;
   --color-text: #e8eaed;
   --color-text-muted: rgba(232, 234, 237, 0.64);
+  --color-accent-text: var(--color-bluesky);
+  --color-segment-bg: var(--color-taittsuu);
+  --filter-dark-ink: invert(1);
   --color-text-disabled: rgba(232, 234, 237, 0.36);
   /* ダークではグレー（#2a2d31）だとカードより明るく浮くため、ほぼ面を持たない色にする */
   --color-disabled-bg: rgba(255, 255, 255, 0.03);

@@ -5,10 +5,9 @@
  * - SSR と hydration の一致のため、設定値はマウント後に反映する。
  */
 import { useLocale, useT } from "@/components/i18n/useTranslation"
-import { renderSlots } from "@/components/i18n/renderSlots"
 import { uploadGuestVideo } from "@/lib/guest"
-import { type DeferredMessage } from "@/lib/i18n/translate"
-import React, {
+import { createPortal, flushSync } from "react-dom"
+import {
   forwardRef,
   useEffect,
   useId,
@@ -16,60 +15,48 @@ import React, {
   useRef,
   useState,
 } from "react"
-import Collapsible from "@/components/common/section/Collapsible"
-import DraftListPanel from "@/components/composer/ThreadComposer/DraftListPanel"
-import DraftSaveConfirmDialog from "@/components/composer/ThreadComposer/DraftSaveConfirmDialog"
-import InlineIcon from "@/components/common/InlineIcon"
 import Loading from "@/components/common/Loading"
-import Overlay from "@/components/common/dialog/Overlay"
+import {
+  focusEditor,
+  shownEditorIn,
+} from "@/components/common/dialog/Overlay/rules/keepTyping"
 import { MAX_THREAD_POST_COUNT } from "@/lib/atproto/post"
 import {
   readPostGateDefaultSetting,
   readSyncGateDefaultAfterPostSetting,
-  writeSyncGateDefaultAfterPostSetting,
 } from "@/lib/settings/postGateSettings"
-import {
-  readPinnedFormDisabledSetting,
-  writePinnedFormDisabledSetting,
-} from "@/lib/settings/shareSettings"
-import { readTimelineHiddenSetting } from "@/lib/settings/timelineSettings"
 import {
   readHashtagSuggestEnabledSetting,
   readMentionSuggestEnabledSetting,
 } from "@/lib/settings/suggestSettings"
-import IntentShareDialog, {
-  type IntentShareRequest,
-} from "@/components/share/IntentShareDialog"
-import AutoPopupTargetSelect from "@/components/common/select/AutoPopupTargetSelect"
-import ChoiceDialog from "@/components/common/dialog/ChoiceDialog"
-import TabButtons, {
-  panelId,
-  tabId,
-} from "@/components/common/section/TabButtons"
-import RunAtPicker from "@/components/composer/ThreadComposer/RunAtPicker"
-import ScheduleList from "@/components/composer/ThreadComposer/ScheduleList"
+import type { IntentShareRequest } from "@/components/share/IntentShareDialog"
 import { formatRunAtLabel } from "@/lib/schedule/runAtInput"
 import {
   runAtOf,
   submitLabelKey,
   submitTarget,
 } from "@/lib/schedule/scheduleMode"
-import { submitSchedule } from "@/lib/schedule/submitSchedule"
 import { useScheduleAvailability } from "@/components/schedule/ScheduleSetting/useScheduleAvailability"
-import { submitThread } from "./rules/submitThread"
+import { useCreatorSetting } from "@/components/settings/Settings/useCreatorSetting"
 import { useShareToggles } from "@/components/settings/Settings/useShareToggles"
-import ComposerOptions from "./ComposerOptions"
+import ShareTargetSelect from "@/components/common/select/ShareTargetSelect"
+import QuitPanel from "@/components/composer/ThreadComposer/QuitPanel"
 import ComposerDialogs from "./ComposerDialogs"
 import { useDraftFlow } from "./hooks/useDraftFlow"
+import { useHeaderSlot } from "./hooks/useHeaderSlot"
+import { useRemainingSchedules } from "./hooks/useRemainingSchedules"
 import { useScheduleEdit } from "./hooks/useScheduleEdit"
 import { useScheduleFlow } from "./hooks/useScheduleFlow"
 import { useThreadSubmit } from "./hooks/useThreadSubmit"
+import { useSelectedFeed, useToolPanels } from "./hooks/useToolPanels"
 import { estimateSkyshareEntryUrl } from "@/lib/entry/estimateEntryUrl"
 import { resolveCounterTargets } from "@/lib/share/counterReserve"
 import ThreadSegmentForm from "./ThreadSegmentForm"
 import {
+  findCardSegmentIndex,
   addSegment,
   areAllSegmentsPostable,
+  hasOverlongPost,
   canRemoveSegment,
   createEmptySegment,
   hasVideoSegment,
@@ -77,8 +64,8 @@ import {
   removeSegment,
   type SegmentState,
 } from "./rules/segments"
-import styles from "./index.module.css"
 import ui from "@/styles/ui.module.css"
+import styles from "./index.module.css"
 
 type Props = {
   /**
@@ -91,21 +78,15 @@ type Props = {
   onClose?: () => void
   onPosted?: () => void
   /**
-   * 投稿先選択ダイアログの表示要求を親へ委譲する。
+   * 投稿先を選ぶ画面の表示を親へ委譲する。`postUri` は起点の投稿の AT URI。
    * PostLauncher のように投稿成功でこのフォームごと（Overlayごと）アンマウントされる
    * 親では、ダイアログも一緒に消えてしまうため、親側で描画できるようにする用途。
    * 未指定の場合はこのコンポーネント自身がダイアログを描画する。
    */
-  onShareRequest?: (request: IntentShareRequest) => void
+  onShareRequest?: (request: IntentShareRequest, postUri: string) => void
   avatarUrl?: string | null
   /** ハッシュタグ履歴（`hashtagHistorySettings.ts`）をアカウント別に分けるための識別子 */
   accountDid?: string | null
-  /**
-   * 「投稿フォームを固定表示しない」設定が変更されたときに呼ばれる。
-   * タイムライン先頭の常時表示フォームとフローティングボタン側のモーダルフォームが
-   * 同一ページに同時に存在しうるため、片方での変更をもう片方の表示制御へ即時反映する用途。
-   */
-  onPinnedFormDisabledChange?: (next: boolean) => void
   /**
    * ログイン不要のゲスト用デモ表示。Bluesky認証セッションが要る予約は
    * 無効化する一方、投稿・動画のアップロード・下書きはブラウザ内の模擬（`@/lib/guest`）に差し替え、
@@ -119,6 +100,12 @@ type Props = {
    * 常時表示のフォームでは、表示しただけで画面が動いたりスマホのキーボードが出たりしないよう渡さない。
    */
   autoFocus?: boolean
+  /**
+   * 真のとき、フォームを閉じても内容を残す（既定は偽）。固定表示のフォームと新規投稿の画面で同じフォームを使い、
+   * 閉じた後も固定表示の側に内容が見えている場合に指定する。画面を閉じる操作（背景・Esc）で確認を出さない。
+   * 「キャンセル」は、これまでどおり確認してから内容を消す。
+   */
+  keepOnClose?: boolean
 }
 
 /**
@@ -147,9 +134,9 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
       onShareRequest,
       avatarUrl,
       accountDid,
-      onPinnedFormDisabledChange,
       guestMode = false,
       autoFocus = false,
+      keepOnClose = false,
     },
     ref,
   ) {
@@ -159,8 +146,7 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
     // DOM上で先に出現する別インスタンスのform要素に誤って結びつき、
     // クリックしたのとは別インスタンスのsegments state（空のことが多い）で
     // 投稿されてしまう。インスタンスごとに一意なidにすることでこれを防ぐ。
-    const translator = useT()
-    const { t, raw } = translator
+    const { t } = useT()
     const entryFormId = useId()
     const [languageCode, setLanguageCode] = useState("ja")
     // サムネ加工を作り直している最中の投稿（セグメントの id）
@@ -172,29 +158,26 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
     ])
     const [activeIndex, setActiveIndex] = useState(0)
     const shareToggles = useShareToggles()
+    const [creatorMode] = useCreatorSetting("creatorMode")
+    const [scheduleSwitch] = useCreatorSetting("scheduleEnabled")
+    const scheduleEnabled = !guestMode && creatorMode && scheduleSwitch
+    // リンクカードの元に自分で選んだ投稿。null なら自動（画像か動画のある最も上の投稿）
+    const [cardSegmentId, setCardSegmentId] = useState<string | null>(null)
+    const cardIndex = findCardSegmentIndex(segments, cardSegmentId)
+    useEffect(() => {
+      // モードを切ったとき、選んだ投稿の画像や投稿そのものを外したときは、自動に戻す
+      if (
+        cardSegmentId !== null &&
+        (!creatorMode || segments[cardIndex]?.id !== cardSegmentId)
+      )
+        setCardSegmentId(null)
+    }, [cardIndex, cardSegmentId, creatorMode, segments])
     // 文字数カウンタ: 表示する共有先と、entryが作られる場合の予測URL（共有文末尾の上限補正用）。
     // entryは「画像/動画を含み、かつ画像を自分で添付しない」場合のみ作られる（submitThreadと同条件）。
     const counterTargets = resolveCounterTargets(
       shareToggles.autoPopupTarget,
       shareToggles.popupIntentInsteadOfWebshare,
     )
-    const willCreateEntry =
-      !shareToggles.manualImageAttach &&
-      segments.some(segment => !!segment.imageEntry || !!segment.videoEntry)
-    const estimatedEntryUrl = willCreateEntry
-      ? estimateSkyshareEntryUrl(accountDid)
-      : null
-    // SSRは常にfalseでレンダリングするため、初期stateもfalse固定にし、実際の設定値は
-    // マウント後のuseEffectで反映する（hydration mismatch対策）。
-    const [pinnedFormDisabled, setPinnedFormDisabled] = useState(false)
-    // 「タイムラインを表示しない」がONの間は投稿フォームが常に固定表示されるため、
-    // 「投稿フォームを固定表示しない」はOFF表示かつ操作不能にする（保存値は保持する）。
-    const [timelineHidden, setTimelineHidden] = useState(false)
-    useEffect(() => {
-      setPinnedFormDisabled(readPinnedFormDisabledSetting(false))
-      setTimelineHidden(readTimelineHiddenSetting(false))
-    }, [])
-    const effectivePinnedFormDisabled = pinnedFormDisabled && !timelineHidden
     const [hashtagSuggestEnabled] = useState(() =>
       readHashtagSuggestEnabledSetting(true),
     )
@@ -224,51 +207,52 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
       return () => document.removeEventListener("astro:page-load", reload)
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
-    // ステータス文言は組み立て関数で保持し、描画時に現在の表示言語で評価する
-    // （表示後に言語を切り替えても追従させるため）。
-    const [status, setStatus] = useState<DeferredMessage | null>(null)
     // 投稿先選択ダイアログの共有対象。`onShareRequest` 未指定時のみこのstateで描画する。
     const [shareRequest, setShareRequest] = useState<IntentShareRequest | null>(
       null,
     )
-    const [statusColor, setStatusColor] = useState<string | undefined>(
-      undefined,
-    )
     // 下書き・予約の画面のタブ。開くたびに下書きのタブへ戻す
     const [draftTab, setDraftTab] = useState<"drafts" | "schedules">("drafts")
     const locale = useLocale()
-    const {
-      registered: scheduleRegistered,
-      expiresAt: scheduleExpiresAt,
-      limits: scheduleLimits,
-      reload: reloadScheduleAvailability,
-    } = useScheduleAvailability(!guestMode)
     const rootSegment = segments[0]
     const hasTextInput = segments.some(s => s.text.trim().length > 0)
     const isThread = segments.length > 1
+    const scheduleFlow = useScheduleFlow()
     const {
       scheduleMode,
       setScheduleMode,
       runAtPickerOpen,
-      setRunAtPickerOpen,
-      pendingCount,
-      setPendingCount,
       editChoiceOpen,
       setEditChoiceOpen,
       editChoiceBusy,
       setEditChoiceBusy,
       scheduleLoading,
       setScheduleLoading,
-      restoredFailedId,
       setRestoredFailedId,
-      setupGuideOpen,
-      setSetupGuideOpen,
       deleteRestoredFailedSilently,
-      handleRunAtChange,
-    } = useScheduleFlow({
-      setStatus,
-      setStatusColor,
-    })
+    } = scheduleFlow
+    const scheduledRunAt = runAtOf(scheduleMode)
+    // 設定画面や別のタブで切られても、日時を指定している間は予約として扱い、すぐ公開されるのを防ぐ
+    const scheduleActive = scheduleEnabled || scheduledRunAt !== null
+    const { feed, setFeed } = useSelectedFeed(
+      guestMode,
+      scheduledRunAt !== null,
+    )
+    const scheduleAvailability = useScheduleAvailability(scheduleActive)
+    const {
+      needsSetup: scheduleNeedsSetup,
+      limits: scheduleLimits,
+      reload: reloadScheduleAvailability,
+    } = scheduleAvailability
+    // 予約では entry を作らない（投稿された後に、タイムラインから作る）
+    const makesLinkCard =
+      !shareToggles.manualImageAttach && scheduledRunAt === null
+    const willCreateEntry =
+      makesLinkCard &&
+      segments.some(segment => !!segment.imageEntry || !!segment.videoEntry)
+    const estimatedEntryUrl = willCreateEntry
+      ? estimateSkyshareEntryUrl(accountDid)
+      : null
 
     const {
       draftModalOpen,
@@ -276,25 +260,21 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
       draftItems,
       setDraftItems,
       draftListLoading,
-      setDraftListLoading,
+      hasMoreDrafts,
+      loadMoreDrafts,
+      reloadDrafts,
       draftListError,
-      setDraftListError,
       loadedDraft,
       setLoadedDraft,
       draftSaveConfirmOpen,
       setDraftSaveConfirmOpen,
-      pendingNavigation,
       setPendingNavigation,
       isSavingDraft,
-      setIsSavingDraft,
       resetInputFields,
       openDraftPicker,
       applyDraftToForm,
       deleteDraftSilently,
-      hasUnsavedDraftChanges,
       closeForm,
-      goTo,
-      finishAfterDraftConfirm,
       requestNavigation,
       goToPendingNavigation,
       handleSaveDraftAndClose,
@@ -314,8 +294,8 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
       setRestoredFailedId,
       setEditChoiceOpen,
       setDraftTab,
-      setStatus,
-      setStatusColor,
+      // フィードは投稿ごとに選び直す
+      onReset: () => setFeed(null),
     })
     const { handleCancelScheduleAndClose, applyScheduleToForm } =
       useScheduleEdit({
@@ -333,12 +313,15 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
         setLoadedDraft,
         setDraftModalOpen,
         setPendingNavigation,
-        setStatus,
-        setStatusColor,
         closeForm,
         goToPendingNavigation,
       })
-    // 予約の UI（日時の指定・予約のタブ）を開くたびに、cookie のヒントを使わず登録状態を取り直す
+    const { remaining: schedulesRemaining, legacyOnly } = useRemainingSchedules(
+      !guestMode && !scheduleEnabled,
+      draftModalOpen,
+    )
+    const schedulesShown = scheduleEnabled || schedulesRemaining
+    // 予約の UI（日時の指定・予約のタブ）を開くたびに、Chronosky との接続の状態と予約の件数を取り直す
     useEffect(() => {
       if (runAtPickerOpen) reloadScheduleAvailability()
     }, [runAtPickerOpen, reloadScheduleAvailability])
@@ -347,8 +330,9 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
         reloadScheduleAvailability()
       }
     }, [draftModalOpen, draftTab, reloadScheduleAvailability])
-    const formRef = useRef<HTMLDivElement>(null)
     const entryFormRef = useRef<HTMLFormElement>(null)
+    // 新規投稿の画面では、下書きを見出しの行に置く
+    const headerSlot = useHeaderSlot(entryFormRef, variant === "dialog")
     // マウント時だけ先頭の本文の入力欄へフォーカスする。入力欄が未描画なら何もしない。
     // スクロール位置を動かさない（preventScroll）のは、モーダルを開いた直後に背面や
     // フォームが跳ねないようにするため。
@@ -359,22 +343,41 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
         ?.focus({ preventScroll: true })
     }, [autoFocus])
 
-    useImperativeHandle(ref, () => ({ requestClose }))
+    useImperativeHandle(ref, () => ({
+      requestClose: () => {
+        if (variant === "dialog" && keepOnClose) onClose?.()
+        else requestClose()
+      },
+    }))
+
+    /** 編集する投稿を変え、そのまま入力を続けられるようにする。操作の中で同期的に移し、キーボードを閉じさせない */
+    const focusAfter = (change: () => void) => {
+      flushSync(change)
+      const editor = shownEditorIn(entryFormRef.current)
+      if (!editor) return
+      focusEditor(editor)
+      // 足した欄が、画面に固定した道具の行の裏に隠れないようにする。長ければ、本文の欄を優先する
+      const reveal = () => {
+        editor
+          .closest("[data-testid=segment-editor]")
+          ?.scrollIntoView({ block: "nearest" })
+        editor.scrollIntoView({ block: "nearest" })
+      }
+      reveal()
+      // 本文の欄の高さは、ほかの部品を測った後（次の描画）に決まり直す
+      requestAnimationFrame(() => requestAnimationFrame(reveal))
+    }
 
     /**
      * 「スレッドに追加」導線。末尾に空のセグメントを追加し、それを編集対象にする。
-     *
-     * Input:
-     * - なし
-     *
-     * Output:
-     * - なし
      */
     const handleAddSegment = () => {
       if (segments.length >= MAX_THREAD_POST_COUNT) return
       const nextIndex = segments.length
-      setSegments(prev => addSegment(prev, languageCode))
-      setActiveIndex(nextIndex)
+      focusAfter(() => {
+        setSegments(prev => addSegment(prev, languageCode))
+        setActiveIndex(nextIndex)
+      })
     }
 
     /**
@@ -388,12 +391,18 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
      */
     const handleRemoveSegment = (index: number) => {
       if (!canRemoveSegment(index)) return
-      setSegments(prev => removeSegment(prev, index))
-      setActiveIndex(prevActive => {
-        if (index < prevActive) return prevActive - 1
-        if (index === prevActive) return Math.max(0, index - 1)
-        return prevActive
-      })
+      const change = () => {
+        setSegments(prev => removeSegment(prev, index))
+        setActiveIndex(prevActive => {
+          if (index < prevActive) return prevActive - 1
+          if (index === prevActive) return Math.max(0, index - 1)
+          return prevActive
+        })
+      }
+      // 入力していなければ、キーボードを出さない
+      if (document.activeElement?.matches("[data-post-body-editor]"))
+        focusAfter(change)
+      else change()
     }
 
     // いずれかのセグメントがバックエンドの投稿条件を満たさない間は投稿ボタンを無効化する
@@ -402,38 +411,35 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
     const videoPending = pendingVideoState(segments)
     // サムネの加工を作り直している間は、古いサムネで投稿しないよう待たせる
     const maskPending = pendingMaskSegmentIds.length > 0
+    const overlong = hasOverlongPost(segments)
     const canSubmit =
-      areAllSegmentsPostable(segments) && videoPending === null && !maskPending
+      areAllSegmentsPostable(segments) &&
+      videoPending === null &&
+      !maskPending &&
+      !overlong
     // 動画は予約に含められない（動画を含む間はカレンダーのボタンを無効にし、
     // 予約の日時の設定中は動画のボタンを無効にする）
     const hasVideo = hasVideoSegment(segments)
-    const scheduleAvailable =
-      !guestMode && scheduleRegistered === true && scheduleLimits !== null
-    // カレンダーのボタンを押せない理由。押せるときは undefined
-    const scheduleUnavailableReason = guestMode
-      ? t("post.guestUnavailable")
-      : hasVideo
-        ? t("schedule.unavailableVideo")
-        : scheduleRegistered !== true
-          ? t("schedule.unavailableDisabled")
-          : scheduleLimits === null
-            ? t("schedule.unavailableLimits")
-            : undefined
     const target = submitTarget(scheduleMode)
-    const scheduledRunAt = runAtOf(scheduleMode)
     // 予約として送信するときは、動画を含む投稿を送れない
-    const canSubmitNow = canSubmit && (target.kind === "post" || !hasVideo)
+    // 予約できるスレッドの件数は、通常の投稿より少ない
+    const threadTooLong =
+      target.kind !== "post" &&
+      scheduleLimits !== null &&
+      segments.length > scheduleLimits.maxThreadPosts
+    const canSubmitNow =
+      canSubmit && (target.kind === "post" || (!hasVideo && !threadTooLong))
     const { isSubmitting, handleScheduleSubmit, handleSubmit } =
       useThreadSubmit({
         segments,
         rootSegment,
-        setStatus,
-        setStatusColor,
         target,
         canSubmitNow,
         guestMode,
         accountDid,
         shareToggles,
+        cardSegmentId,
+        feed,
         syncGateDefaultAfterPost,
         loadedDraft,
         setLoadedDraft,
@@ -446,47 +452,171 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
         deleteRestoredFailedSilently,
       })
 
+    const toolPanels = useToolPanels({
+      guestMode,
+      isSubmitting,
+      hasVideo,
+      scheduleActive,
+      flow: scheduleFlow,
+      availability: scheduleAvailability,
+      feed,
+      setFeed,
+      navigate: requestNavigation,
+    })
+    const textButton = `${ui["base-button"]} ${ui["text-button"]} ${ui["compact-button"]}`
+    const draftsButton = (
+      <button
+        type="button"
+        className={`${textButton} ${ui["ghost-button"]} ${ui["ghost-accent"]} ${ui["flush-end"]}`}
+        disabled={isSubmitting}
+        onClick={() => {
+          void openDraftPicker()
+        }}
+      >
+        {t(schedulesShown ? "post.composer.drafts" : "post.composer.draftsTab")}
+      </button>
+    )
+    const formActions = {
+      notice: threadTooLong && scheduleLimits && (
+        <p role="alert" className={styles["thread-too-long"]}>
+          {t("schedule.threadTooLong", { max: scheduleLimits.maxThreadPosts })}
+        </p>
+      ),
+      // 固定表示のフォームでは、消すものが無い間は出さない
+      cancel: (variant === "dialog" || hasTextInput) && (
+        <button
+          type="button"
+          className={`${textButton} ${ui["ghost-button"]} ${ui["flush-start"]}`}
+          disabled={isSubmitting}
+          aria-expanded={draftSaveConfirmOpen || editChoiceOpen}
+          onClick={requestClose}
+        >
+          {t("common.cancel")}
+        </button>
+      ),
+      quitPanel: editChoiceOpen ? (
+        <QuitPanel
+          title={t("schedule.editCancel.title")}
+          busy={editChoiceBusy}
+          discard={{
+            label: t("schedule.editCancel.cancelSchedule"),
+            onClick: () => void handleCancelScheduleAndClose(),
+          }}
+          keep={{
+            label: t("schedule.editCancel.keep"),
+            onClick: () => {
+              setEditChoiceOpen(false)
+              closeForm()
+              goToPendingNavigation()
+            },
+          }}
+          back={{
+            label: t("schedule.editCancel.continue"),
+            onClick: () => {
+              setEditChoiceOpen(false)
+              setPendingNavigation(null)
+            },
+          }}
+        />
+      ) : draftSaveConfirmOpen ? (
+        <QuitPanel
+          title={t("entry.draft.saveConfirm")}
+          busy={isSavingDraft}
+          discard={{
+            label: t("entry.draft.discard"),
+            onClick: handleDiscardDraftAndClose,
+          }}
+          keep={{
+            label: t(isSavingDraft ? "entry.draft.saving" : "entry.draft.save"),
+            onClick: () => void handleSaveDraftAndClose(),
+          }}
+          back={{
+            label: t("entry.draft.keepEditing"),
+            onClick: () => {
+              setDraftSaveConfirmOpen(false)
+              setPendingNavigation(null)
+            },
+          }}
+        />
+      ) : null,
+      drafts: draftsButton,
+      shareTarget: (aside: React.ReactNode) => (
+        <ShareTargetSelect
+          aside={aside}
+          value={shareToggles.shareTarget}
+          onChange={shareToggles.onShareTargetChange}
+          disabled={isSubmitting || scheduledRunAt !== null}
+          note={
+            scheduledRunAt !== null
+              ? t("post.shareTarget.scheduled", {
+                  date: formatRunAtLabel(scheduledRunAt, locale),
+                })
+              : undefined
+          }
+        />
+      ),
+      submit: (
+        <div className={styles["submit-group"]}>
+          {toolPanels.modeButton}
+          <button
+            className={`${textButton} ${ui["blue-button"]}`}
+            type="submit"
+            disabled={isSubmitting || !canSubmitNow}
+            data-testid="composer-submit"
+            title={
+              guestMode
+                ? t("post.composer.guestSubmitNotice")
+                : target.kind !== "post" && hasVideo
+                  ? t("schedule.unavailableVideo")
+                  : undefined
+            }
+          >
+            {t(submitLabelKey(scheduleMode, isThread))}
+          </button>
+        </div>
+      ),
+      panel: toolPanels.panel,
+    }
+
     return (
       <>
         <ComposerDialogs
           applyDraftToForm={applyDraftToForm}
-          closeForm={closeForm}
           draftItems={draftItems}
           draftListError={draftListError}
           draftListLoading={draftListLoading}
+          hasMoreDrafts={hasMoreDrafts}
+          loadMoreDrafts={loadMoreDrafts}
+          reloadDrafts={reloadDrafts}
           draftModalOpen={draftModalOpen}
           setDraftModalOpen={setDraftModalOpen}
-          draftSaveConfirmOpen={draftSaveConfirmOpen}
-          setDraftSaveConfirmOpen={setDraftSaveConfirmOpen}
-          goToPendingNavigation={goToPendingNavigation}
-          handleSaveDraftAndClose={handleSaveDraftAndClose}
-          handleDiscardDraftAndClose={handleDiscardDraftAndClose}
-          isSavingDraft={isSavingDraft}
-          setPendingNavigation={setPendingNavigation}
           setDraftItems={setDraftItems}
           requestNavigation={requestNavigation}
-          editChoiceOpen={editChoiceOpen}
-          setEditChoiceOpen={setEditChoiceOpen}
-          editChoiceBusy={editChoiceBusy}
           scheduleLoading={scheduleLoading}
-          setupGuideOpen={setupGuideOpen}
-          setSetupGuideOpen={setSetupGuideOpen}
           entryFormId={entryFormId}
           draftTab={draftTab}
-          schedulesHidden={guestMode}
+          schedulesShown={schedulesShown}
           setDraftTab={setDraftTab}
-          scheduleRegistered={scheduleRegistered}
+          scheduleList={{
+            legacyOnly: !scheduleEnabled && legacyOnly,
+            cancelOnly: !scheduleEnabled,
+            needsSetup: scheduleEnabled && scheduleNeedsSetup,
+          }}
           applyScheduleToForm={applyScheduleToForm}
-          handleCancelScheduleAndClose={handleCancelScheduleAndClose}
           shareRequest={shareRequest}
           setShareRequest={setShareRequest}
         />
         <div
-          ref={formRef}
-          className={`${ui["base-card"]} ${ui["dialog-card"]} ${ui["base-padding"]}`}
-          {...(variant === "dialog"
-            ? { role: "dialog", "aria-label": t("post.composer.formAria") }
-            : {})}
+          className={`${ui["base-card"]} ${ui["dialog-card"]} ${ui["base-padding"]} ${variant === "dialog" ? styles.fill : styles.inline}`}
+          // 入力中にボタンを押しても、本文からフォーカスを外さない（キーボードが閉じて画面が動くため）
+          onMouseDown={event => {
+            if (
+              event.target instanceof Element &&
+              event.target.closest("button") &&
+              document.activeElement?.matches("[data-post-body-editor]")
+            )
+              event.preventDefault()
+          }}
         >
           {isSubmitting && (
             <Loading
@@ -498,57 +628,11 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
               }
             />
           )}
-          <div
-            className={`${ui["base-component"]} ${ui["toolbar"]} ${ui["toolbar-align"]} ${ui["toolbar-align-between"]}`}
-          >
-            <div className={`${ui["base-component"]}`}>
-              {/* page表示では入力が空のとき（クリア対象がないため）非表示にする */}
-              {(variant === "dialog" || hasTextInput) && (
-                <button
-                  type="button"
-                  className={`${ui["base-button"]} ${ui["text-button"]} ${ui["white-button"]} ${ui["compact-button"]}`}
-                  aria-label={t("common.cancel")}
-                  disabled={isSubmitting}
-                  onClick={requestClose}
-                >
-                  {t("common.cancel")}
-                </button>
-              )}
-            </div>
-            <div className={`${ui["base-component"]}`}>
-              <button
-                type="button"
-                className={`${ui["base-button"]} ${ui["text-button"]} ${ui["white-button"]} ${ui["compact-button"]}`}
-                disabled={isSubmitting}
-                onClick={() => {
-                  void openDraftPicker()
-                }}
-              >
-                {t("post.composer.drafts")}
-              </button>
-              <button
-                form={entryFormId}
-                className={`${ui["base-button"]} ${ui["text-button"]} ${ui["blue-button"]} ${ui["compact-button"]}`}
-                type="submit"
-                disabled={isSubmitting || !canSubmitNow}
-                data-testid="composer-submit"
-                title={
-                  guestMode
-                    ? t("post.composer.guestSubmitNotice")
-                    : target.kind !== "post" && hasVideo
-                      ? t("schedule.unavailableVideo")
-                      : undefined
-                }
-              >
-                {t(submitLabelKey(scheduleMode, isThread))}
-              </button>
-            </div>
-          </div>
-
+          {headerSlot && createPortal(draftsButton, headerSlot)}
           <form
             id={entryFormId}
             ref={entryFormRef}
-            className={ui["dialog-body"]}
+            className={`${ui["dialog-body"]} ${variant === "dialog" ? styles.fill : ""}`}
             onSubmit={handleSubmit}
           >
             {segments.map((segment, index) => (
@@ -564,10 +648,9 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
                 uploadVideo={guestMode ? uploadGuestVideo : undefined}
                 disabled={isSubmitting}
                 variant={variant}
-                formRef={formRef}
                 hashtagSuggestEnabled={hashtagSuggestEnabled}
                 mentionSuggestEnabled={mentionSuggestEnabled}
-                onActivate={() => setActiveIndex(index)}
+                onActivate={() => focusAfter(() => setActiveIndex(index))}
                 canAddSegment={segments.length < MAX_THREAD_POST_COUNT}
                 onThumbnailPendingChange={pending =>
                   setPendingMaskSegmentIds(prev =>
@@ -585,7 +668,9 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
                       ? "video.submit.removeFailed"
                       : maskPending
                         ? "image.submit.waitMask"
-                        : null
+                        : overlong
+                          ? "post.submit.overlong"
+                          : null
                 }
                 onAddSegment={handleAddSegment}
                 onRemove={() => handleRemoveSegment(index)}
@@ -597,90 +682,25 @@ export const Component = forwardRef<ThreadComposerHandle, Props>(
                 }}
                 onRequestSubmit={() => entryFormRef.current?.requestSubmit()}
                 runAtPicker={
-                  index === activeIndex ? (
-                    <RunAtPicker
-                      value={scheduledRunAt}
-                      limits={scheduleAvailable ? scheduleLimits : null}
-                      disabled={
-                        isSubmitting ||
-                        (guestMode && !scheduleAvailable) ||
-                        (hasVideo && scheduledRunAt === null)
-                      }
-                      disabledReason={scheduleUnavailableReason}
-                      onUnavailable={
-                        // 予約投稿が無効のときは設定への案内を表示する
-                        guestMode
-                          ? undefined
-                          : scheduleRegistered === false
-                            ? () => setSetupGuideOpen(true)
-                            : undefined
-                      }
-                      open={runAtPickerOpen}
-                      onOpenChange={setRunAtPickerOpen}
-                      expiresAt={scheduleAvailable ? scheduleExpiresAt : null}
-                      slots={
-                        pendingCount !== null && scheduleLimits
-                          ? {
-                              used: pendingCount,
-                              max: scheduleLimits.maxPending,
-                              // 編集中の予約は、すでに枠を使っている
-                              consumes: scheduleMode.kind !== "editing",
-                            }
-                          : null
-                      }
-                      onChange={next => void handleRunAtChange(next)}
-                    />
-                  ) : undefined
+                  index === activeIndex ? toolPanels.toolButtons : undefined
                 }
                 scheduled={scheduledRunAt !== null}
+                linkCardDisabled={!makesLinkCard}
+                cardIndex={cardIndex}
+                onChooseCard={
+                  creatorMode ? () => setCardSegmentId(segment.id) : undefined
+                }
+                formActions={formActions}
+                // 予約では、先頭の投稿の制限がスレッド全体に使われる
+                sharedPostGate={
+                  scheduledRunAt !== null && index > 0
+                    ? rootSegment.postGate
+                    : null
+                }
                 counterTargets={counterTargets}
                 estimatedEntryUrl={estimatedEntryUrl}
               />
             ))}
-
-            {scheduledRunAt && (
-              <div className={`${ui["base-component"]} ${ui["toolbar"]}`}>
-                <button
-                  type="button"
-                  className={`${ui["base-button"]} ${ui["text-button"]} ${ui["white-button"]}`}
-                  data-testid="schedule-run-at-label"
-                  disabled={isSubmitting}
-                  onClick={() => setRunAtPickerOpen(true)}
-                >
-                  {t("schedule.runAtLabel", {
-                    date: formatRunAtLabel(scheduledRunAt, locale),
-                  })}
-                </button>
-              </div>
-            )}
-
-            <ComposerOptions
-              entryFormId={entryFormId}
-              isSubmitting={isSubmitting}
-              shareToggles={shareToggles}
-              syncGateDefaultAfterPost={syncGateDefaultAfterPost}
-              onSyncGateDefaultAfterPostChange={next => {
-                setSyncGateDefaultAfterPost(next)
-                writeSyncGateDefaultAfterPostSetting(next)
-              }}
-              effectivePinnedFormDisabled={effectivePinnedFormDisabled}
-              timelineHidden={timelineHidden}
-              onPinnedFormDisabledChange={next => {
-                setPinnedFormDisabled(next)
-                writePinnedFormDisabledSetting(next)
-                onPinnedFormDisabledChange?.(next)
-              }}
-            />
-            {status !== null && (
-              <div
-                id="status"
-                aria-live="polite"
-                className={`${ui["base-component"]} ${ui["toolbar"]}`}
-                style={{ color: statusColor }}
-              >
-                {status.format(translator)}
-              </div>
-            )}
           </form>
         </div>
       </>

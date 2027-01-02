@@ -4,9 +4,30 @@
 
 .card {
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* 押すと切り替わる範囲。ログアウトのボタンは含めない */
+.identity {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
   align-items: center;
   gap: var(--space-2);
+  padding: var(--space-1);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
 }
 
 .meta {
@@ -57,8 +78,10 @@
   white-space: nowrap;
 }
 
+/* 切り替えが主な操作のため、ログアウトは控えめにする */
 .logout-button {
   flex: 0 0 auto;
+  font-size: var(--font-size-sm);
 }
 
 .state,

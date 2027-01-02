@@ -10,17 +10,18 @@ import { normalizePostFacets } from "@/lib/atproto/richTextSegments"
 import { buildEntryText } from "@/lib/entry/entryText"
 import { getLocale } from "@/lib/i18n/store"
 import { createTranslator } from "@/lib/i18n/translate"
-import type { TimelineSkyshareEntry } from "@/lib/timeline/posts"
+import type { TimelinePost, TimelineSkyshareEntry } from "@/lib/timeline/posts"
 import type { UploadVideoParams, VideoBlobRef } from "@/lib/video/videoUploader"
 import { RichText } from "@atproto/api"
 import { siteOrigin } from "@/vars"
 import { GUEST_POSTED_RKEY_PREFIX, serveGuestSamples } from "./previewChannel"
 import { guestEntryPath } from "./samples/assets"
-import { GUEST_DID, GUEST_HANDLE, type GuestPost } from "./samples/posts"
+import { GUEST_DID, GUEST_HANDLE } from "./samples/posts"
 import { addGuestPostedSample } from "./state"
 
 /** 投稿フォームの 1 投稿分のうち、お試しで使う項目 */
 type GuestSegment = {
+    id: string
     text: string
     selfLabel?: string
     imageEntry: {
@@ -89,6 +90,7 @@ let postedCount = 0
  * Input:
  * - `segments`: スレッドの各投稿（先頭が起点）
  * - `manualImageAttach`: 真なら、本物と同じく共有リンクを自動では作らない（あとから作れる）
+ * - `cardSegmentId`: リンクカードの元に自分で選んだ投稿の ID。自動なら null
  *
  * Output:
  * - `submitThread` の成功時と同じ形。リンクを作らなければ `skyshareUri` は空文字
@@ -96,10 +98,12 @@ let postedCount = 0
 export const submitGuestThread = async ({
     segments,
     manualImageAttach,
+    cardSegmentId,
 }: {
     segments: GuestSegment[]
     manualImageAttach: boolean
-}): Promise<{ ok: true; skyshareUri: string }> => {
+    cardSegmentId?: string | null
+}): Promise<{ ok: true; skyshareUri: string; postUri: string }> => {
     const { t } = createTranslator(getLocale())
     const postedAt = Date.now()
     postedCount += 1
@@ -112,7 +116,7 @@ export const submitGuestThread = async ({
         return url
     }
 
-    const posts = segments.map((segment, index): GuestPost => {
+    const posts = segments.map((segment, index): TimelinePost => {
         const rkey = index === 0 ? rootRkey : `${rootRkey}r${index}`
         const { imageEntry, videoEntry, ogpResult } = segment
         const facets = detectFacetsLocally(segment.text)
@@ -178,10 +182,12 @@ export const submitGuestThread = async ({
     })
     const [rootPost, ...replies] = posts
 
-    // 本物と同じく、リンクは起点の投稿に付け、カード画像は最初に見つかった画像・動画から作る
-    const visualSource = segments.find(
+    // 本物と同じく、リンクは起点の投稿に付け、カード画像は選んだ投稿か、最初に見つかった画像・動画から作る
+    const withMedia = segments.filter(
         segment => segment.imageEntry ?? segment.videoEntry,
     )
+    const visualSource =
+        withMedia.find(segment => segment.id === cardSegmentId) ?? withMedia[0]
     const visual = visualSource?.imageEntry ?? visualSource?.videoEntry
     const entry: TimelineSkyshareEntry | undefined = visual
         ? {
@@ -208,5 +214,9 @@ export const submitGuestThread = async ({
         media,
     })
     serveGuestSamples()
-    return { ok: true, skyshareUri: (linked && entry?.webUrl) || "" }
+    return {
+        ok: true,
+        skyshareUri: (linked && entry?.webUrl) || "",
+        postUri: rootPost.uri,
+    }
 }

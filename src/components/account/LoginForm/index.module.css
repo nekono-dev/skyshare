@@ -6,18 +6,45 @@
   gap: calc(var(--space-2, 8px));
 }
 
-/* 折りたたみの中のアプリパスワードのフォーム */
+/* 主な操作のボタン。アイコンと文字を中央に並べる */
+:local(.main) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--size-button-md);
+  font-size: var(--login-button-font-size, var(--font-size-md));
+  text-decoration: none;
+}
+
+/* アプリパスワードのフォーム */
 :local(.password) {
   display: flex;
   flex-direction: column;
   gap: calc(var(--space-2, 8px));
 }
 
-/* ボタンと折りたたみ（OAuth の戻りの完了を待つ間に薄くする範囲。ステータスメッセージは含めない） */
+/* ボタンか、アプリパスワードのフォーム（OAuth の戻りの完了を待つ間に薄くする範囲。ステータスメッセージは含めない） */
 :local(.controls) {
   display: flex;
   flex-direction: column;
   gap: calc(var(--space-2, 8px));
+}
+
+/* 「戻る」と「ログイン」を横に並べ、入れ替えても高さが変わりにくいようにする */
+:local(.submit-row) {
+  display: flex;
+  flex-direction: row-reverse;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+:local(.submit-row) > [type="submit"] {
+  flex: 1;
+}
+
+:local(.message) {
+  margin-top: var(--space-2);
 }
 
 /* 戻りの完了を待つ間は、フォームを押せなくする（もう一度ログインを始めさせない） */

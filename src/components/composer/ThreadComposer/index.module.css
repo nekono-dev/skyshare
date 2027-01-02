@@ -1,11 +1,32 @@
-/* スマホレイアウト時、下書き・予約の一覧も投稿フォームと同様に画面上部に固定する
-   （PostLauncher の postform-backdrop と同じ理由。一覧の高さが変わっても上端を動かさない）。 */
-@media (max-width: 639px) {
+/* 画面に置いたフォームの、枠と中身の上下の余白 */
+.inline {
+  padding-block: var(--space-3);
 }
 
-/* 下書き・予約の画面の見出し行。「閉じる」は絶対配置で行の高さに数えられないため、
-   行の高さをボタンの高さ以上にして、カードの overflow: hidden で上端が切れないようにする。 */
+/* スマホの新規投稿では、画面の高さが余っていれば、本文の欄を伸ばして埋める */
+@media (max-width: 639px) {
+  .fill {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+    /* 中の道具の行を、画面の下に固定できるようにする */
+    overflow: visible;
+  }
 
-/* Use global .base-button / .white-button / .blue-button from src/styles/ui.css */
+  /* 道具の行より下に出る知らせ（予約日時・下書きの結果など） */
+  form.fill > :last-child:not([data-testid^="thread-segment"]) {
+    padding-bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
+  }
+}
 
-/* 「自動ポップアップするSNS」の行。ラベルの色・大きさは他のオプション（ToggleSwitchのラベル）に合わせる。 */
+/* クリエイターモードの切り替えと「投稿」を、離れないように並べる */
+.submit-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.thread-too-long {
+  margin: 0;
+  color: var(--color-red-text);
+}

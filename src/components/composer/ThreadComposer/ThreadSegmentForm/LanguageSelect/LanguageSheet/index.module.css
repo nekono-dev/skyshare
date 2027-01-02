@@ -1,0 +1,55 @@
+.button {
+  max-width: 100%;
+  /* 隣の「誰でも反応可能」のボタンの余白が、そのまま間隔になる */
+  margin-inline: 0;
+  padding-inline: 0;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search {
+  flex: none;
+}
+
+/* 題名と検索欄は動かさず、一覧だけを送る */
+.list {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.empty {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.option[aria-selected="true"] {
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+
+.option[aria-selected="true"]::after {
+  content: "✓" / "";
+  margin-left: auto;
+}

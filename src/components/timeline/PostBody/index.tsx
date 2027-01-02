@@ -2,6 +2,7 @@
  * Timeline と投稿詳細で共有する投稿本文・メディア・埋め込みの表示部。
  * カードの枠と背景は呼び出し側が担う。
  */
+import type { ReactNode } from "react"
 import { useFormat, useT } from "@/components/i18n/useTranslation"
 import Avatar from "@/components/common/media/Avatar"
 import ImageGallery from "@/components/image/ImageGallery"
@@ -20,6 +21,8 @@ import type {
 import styles from "./index.module.css"
 
 type Props = {
+  /** 作者の行の右端に置く操作 */
+  headerAction?: ReactNode
   author: { handle: string; displayName?: string; avatar?: string }
   /** ISO文字列 */
   createdAt: string
@@ -37,12 +40,16 @@ type Props = {
   videoFallbackUrl?: string
   /** false の場合、画像を拡大表示できない静的な表示にする（既定 true） */
   imagesInteractive?: boolean
+  /** 画像の左下に重ねる題名 */
+  imageOverlayTitle?: string
   /** 指定時は日時表示を Bluesky ページへのリンク（target=_blank）にする */
   postUrl?: string
   /** 指定時のみ、メディア（画像・動画・リンクカード・引用）の下、リアクション数の上に「Bluesky上の元投稿を見る」リンクを表示する */
   sourceLinkUrl?: string
   /** 外部リンクの埋め込み。指定時は画像・動画の下にリンクカードを表示する */
   linkCard?: PostLinkCardData
+  /** リンクカードの題名を画像に重ねるか（既定 false） */
+  linkCardOverlay?: boolean
   /** 引用。指定時はリンクカードの下に引用の枠を表示する */
   quote?: PostQuoteData
   /** 指定時のみ画像の下に PostEngagementStats を表示する */
@@ -74,11 +81,14 @@ const PostBody = ({
   unsupportedVideo,
   videoFallbackUrl,
   imagesInteractive = true,
+  imageOverlayTitle,
   postUrl,
   linkCard,
+  linkCardOverlay,
   quote,
   sourceLinkUrl,
   engagement,
+  headerAction,
 }: Props) => {
   const { t } = useT()
   const { formatDateTime } = useFormat()
@@ -98,10 +108,13 @@ const PostBody = ({
 
         <div className={styles["author-meta"]}>
           <div className={styles["author-name-row"]}>
-            {author.displayName ? <strong>{author.displayName}</strong> : null}
-            <span className={styles.handle}>@{author.handle}</span>
+            <strong>{author.displayName || `@${author.handle}`}</strong>
           </div>
           <p className={styles["created-at"]}>
+            {author.displayName ? (
+              <span className={styles.handle}>@{author.handle}</span>
+            ) : null}
+            {author.displayName ? <span aria-hidden>・</span> : null}
             {postUrl ? (
               <a
                 className={styles["created-at-link"]}
@@ -116,6 +129,9 @@ const PostBody = ({
             )}
           </p>
         </div>
+        {headerAction ? (
+          <div className={styles["header-action"]}>{headerAction}</div>
+        ) : null}
       </div>
 
       {text ? (
@@ -133,10 +149,16 @@ const PostBody = ({
       ) : unsupportedVideo ? (
         <VideoUnavailable video={unsupportedVideo} postUrl={videoFallbackUrl} />
       ) : images.length > 0 ? (
-        <ImageGallery images={images} interactive={imagesInteractive} />
+        <ImageGallery
+          images={images}
+          interactive={imagesInteractive}
+          overlayTitle={imageOverlayTitle}
+        />
       ) : null}
 
-      {linkCard ? <PostLinkCard card={linkCard} /> : null}
+      {linkCard ? (
+        <PostLinkCard card={linkCard} overlay={linkCardOverlay} />
+      ) : null}
 
       {quote ? <PostQuote quote={quote} /> : null}
 

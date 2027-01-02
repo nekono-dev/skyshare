@@ -1,0 +1,65 @@
+.group {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-md);
+  background: var(--color-field-bg);
+}
+
+.option {
+  /* 幅は文字数に合わせる。等幅にすると、長い選択肢の左右の余白がつぶれる */
+  flex: 1 0 auto;
+  display: flex;
+  cursor: pointer;
+}
+
+/* 見た目は .face で描く。読み上げとキーボードの操作のため、input は残す */
+.input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  clip-path: inset(50%);
+}
+
+.face {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: calc(var(--size-button-md) - 6px);
+  /* 狭い画面では詰めて、同じ行の見出しが折り返さないようにする。選択肢が多いときは、使う側が
+     --segment-padding で詰める */
+  padding: 0 var(--segment-padding, clamp(4px, 2.2vw, var(--space-3)));
+  border-radius: calc(var(--radius-md) - 3px);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.input:checked + .face {
+  background: var(--color-segment-bg);
+  color: var(--color-text);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+}
+
+.input:focus-visible + .face {
+  outline: 2px solid var(--color-bluesky);
+  outline-offset: -2px;
+}
+
+.input:disabled + .face {
+  color: var(--color-text-disabled);
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .face {
+    transition: none;
+  }
+}

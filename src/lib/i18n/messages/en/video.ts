@@ -2,11 +2,12 @@
 import type { MessageEntries } from "../../messageEntries"
 
 export const video = {
-    "video.picker.add": "Add video",
-    "video.picker.addAria": "Add video",
-    "video.picker.remove": "Remove video",
+    "video.card.note": "Made from one frame of the video",
+    "video.card.disabledNote": "The video is posted only to Bluesky",
+    "video.card.panel": "Video",
+    "video.card.select": "Edit video",
+    "video.card.selectWithAlt": "Edit video (has a description)",
     "video.picker.reselect": "Choose another video",
-    "video.picker.altAria": "Edit alt text for the video",
     "video.picker.progressAria": "Video upload progress",
     "video.picker.exclusiveWithImage":
         "A video can't be added while images are attached",

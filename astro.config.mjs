@@ -88,6 +88,9 @@ export default defineConfig({
   security: {
     checkOrigin: !isDevServer,
   },
+  // 画面のテストの間は、開発用のバーを出さない。画面下のフッターに重なり、ボタンを押せなくなるため
+  // （E2E_FAKE_BLUESKY_ORIGIN は scripts/e2e/run-e2e.mjs だけが渡す）
+  devToolbar: { enabled: !process.env.E2E_FAKE_BLUESKY_ORIGIN },
   trailingSlash: "always",
   session: {
     driver: sessionDrivers.lruCache({
@@ -121,7 +124,8 @@ export default defineConfig({
       // 「The file does not exist at ... deps_ssr」で落ちる。
       // 事前バンドル対象に含めて再最適化自体を発生させない。
       // （@astrojs/cloudflare がユーザー指定の include を ssr 環境へ引き継ぐ）
-      include: ["astro/app/manifest", "astro/logger/json"],
+      // 投稿の API だけが使う @atproto/lex-cbor も、最初の投稿で同じ再最適化が起きるため含める。
+      include: ["astro/app/manifest", "astro/logger/json", "@atproto/lex-cbor"],
     },
     // 新しい選択肢である oxc を空のオブジェクトで用意しておく（互換性援助）
     oxc: {},

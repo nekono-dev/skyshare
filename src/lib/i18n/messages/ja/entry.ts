@@ -7,7 +7,11 @@ export const entry = {
     "entry.edit.aria": "Entry編集",
     "entry.edit.heading": "見出し",
     "entry.edit.caption": "キャプション",
+    "entry.edit.remaining": "残り",
     "entry.edit.updateFailed": "Entryの更新に失敗しました。",
+    "entry.card.open": "開く",
+    "entry.deleteConfirm.title": "削除するものを選んでください",
+    "entry.deleteConfirm.orphanTitle": "このEntryを削除しますか？",
     "entry.deleteConfirm.legacy":
         "このEntryは旧仕様で作成されており、Bluesky投稿を含めて削除できません。Skyshareリンクのみ削除するか、Bluesky上で直接投稿を削除してください。",
     "entry.deleteConfirm.unknown":
@@ -25,12 +29,11 @@ export const entry = {
     "entry.deletePosts.deleteAll": "全て削除",
     "entry.draft.thread_other": "スレッド({count}件)",
     "entry.draft.empty": "下書きがありません。",
-    "entry.draft.saveConfirmAria": "下書き保存確認",
+    "entry.draft.saveConfirm": "書きかけの投稿を下書きに保存しますか？",
     "entry.draft.saving": "下書きを保存中...",
     "entry.draft.save": "下書きを保存",
     "entry.draft.discard": "破棄",
     "entry.draft.keepEditing": "編集を続ける",
-    "entry.draft.paginationAria": "下書き一覧のページ送り",
     "entry.list.loadFailed": "Entry一覧の取得に失敗しました。",
     "entry.list.empty": "表示できるEntryはありません。",
     "entry.list.end": "最初のEntryに到達しました",
@@ -45,6 +48,7 @@ export const entry = {
         "お試しの投稿は、投稿したタブを開いている間だけ見られます。投稿したタブを閉じるか、再読み込みすると消えます。",
     "entry.detail.guestNotice":
         "お試し表示です。共有リンクを開いた人には、このようなページが見えます。",
+    "entry.detail.threadRest": "スレッドの続き",
     "entry.detail.cardLabel": "リンクカードのプレビュー",
     "entry.detail.postedAt": "投稿日時:{date}",
     "entry.detail.noDate": "no data",

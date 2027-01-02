@@ -14,7 +14,7 @@ export type OwnedList = { uri: string; name: string }
  *
  * - 返信許可に選べるのは、Bluesky 公式アプリと同じくユーザーリスト（`app.bsky.graph.defs#curatelist`）だけ。モデレーション用の modlist（`#modlist`）は返信許可の対象として不適切なため除外する。
  * - 取得するのは先頭 100 件（`limit: 100`）だけで、ページングはしない。その中から curatelist だけを返す。
- * - 失敗時の方針: 例外を握りつぶさず呼び出し元へ投げる（呼び出し元の `PostGateDialog` がローディング・エラー表示を担う）。
+ * - 失敗時の方針: 例外を握りつぶさず呼び出し元へ投げる（呼び出し元の `PostGateFields` がローディング・エラー表示を担う）。
  *
  * Input:
  * - `did`: 一覧を取得する対象アカウントの DID
