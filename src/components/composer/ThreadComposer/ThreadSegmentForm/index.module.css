@@ -425,9 +425,14 @@
     overscroll-behavior: contain;
   }
 
-  /* 本文を入力している間は、画像の上の方だけを見せる。付けたことが分かれば足りるため */
+  /* 本文を入力している間は、画像の上の方だけを見せる。付けたことが分かれば足りるため。
+     低い画面では、本文の 4 行（7rem）が入るところまで、さらに縮める */
   :global([data-keyboard-open]) .fill [data-typing-body] .media {
-    max-height: 5rem;
+    max-height: clamp(
+      1.75rem,
+      calc(var(--sheet-max-height, 100dvh) - var(--composer-fixed, 0px) - 7rem),
+      5rem
+    );
     overflow: hidden;
   }
 

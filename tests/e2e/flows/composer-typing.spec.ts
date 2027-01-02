@@ -218,6 +218,46 @@ test("画像を付けても、入力中は本文を広く見せ、画像は上�
     await expect(cover).toBeHidden()
 })
 
+for (const [width, height, keyboard] of [
+    [390, 844, 420],
+    [375, 667, 360],
+])
+    test(`画像を付けると上端まで広がり、入力中も本文が 4 行見える（${width}×${height}）`, async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width, height })
+        const { dialog, editor, bottomOf } = await openSheet(page)
+        const sheet = page.locator("[data-overlay-content]")
+        const topOf = async () => Math.round((await sheet.boundingBox())!.y)
+        expect(await topOf()).toBeGreaterThan(0)
+        await attachImage(page)
+        await expect.poll(topOf).toBe(0)
+        await editor.tap()
+        await setVisibleHeight(page, keyboard)
+        await page.keyboard.insertText("長い文章です。\n".repeat(20))
+        await expect.poll(topOf).toBe(0)
+        const lines = () =>
+            editor.evaluate(
+                element =>
+                    element.clientHeight /
+                    parseFloat(getComputedStyle(element).lineHeight),
+            )
+        await expect.poll(lines).toBeGreaterThanOrEqual(4)
+        expect(await bottomOf()).toBeLessThanOrEqual(keyboard)
+        expect(await isCaretVisible(page)).toBe(true)
+
+        // 画像を外すと、元の高さに戻る
+        await editor.fill("")
+        await editor.evaluate((element: HTMLElement) => element.blur())
+        await setVisibleHeight(page, height)
+        await dialog.getByRole("button", { name: /^画像1を編集/ }).click()
+        await dialog
+            .getByRole("group", { name: "画像1", exact: true })
+            .getByRole("button", { name: "削除" })
+            .click()
+        await expect.poll(topOf).toBeGreaterThan(0)
+    })
+
 test("入力をやめた後は本文を全部出し、見出しと「投稿」と共有先を画面に固定する", async ({
     page,
 }) => {

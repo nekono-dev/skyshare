@@ -96,6 +96,21 @@
     clip-path: inset(0 0 -120vh 0 round var(--radius-lg) var(--radius-lg) 0 0);
   }
 
+  /* 画像や動画を付けた投稿は、上端まで使う。時計などの帯には、同じ色を伸ばして敷く */
+  .tall-sheet:has([data-sheet-full]) {
+    --sheet-max-height: calc(
+      var(--visible-height, 100dvh) - env(safe-area-inset-top)
+    );
+  }
+
+  .tall-sheet:has([data-sheet-full]) .content {
+    min-height: var(--sheet-max-height);
+    border-radius: 0;
+    box-shadow: 0 60vh 0 calc(60vh + env(safe-area-inset-top))
+      var(--color-card-bg);
+    clip-path: inset(calc(-1 * env(safe-area-inset-top)) 0 -120vh 0);
+  }
+
   .sheet .content::before,
   .tall-sheet .content::before {
     flex: none;
