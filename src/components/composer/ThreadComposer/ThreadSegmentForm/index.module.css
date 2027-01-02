@@ -187,30 +187,9 @@
    rules/visibleArea.ts が、大きさを合わせるのと同時に付け外しする（別々に動くと画面がちらつくため）。
    一覧の上に固定したフォームでは、隠すと下の一覧がずれるため、いつも出す */
 @media (max-width: 639px) {
-  /* 言語を検索する間は、その入力欄まで消さない */
-  :global([data-keyboard-open])
-    .hidden-with-keyboard:not(:has([role="combobox"][aria-expanded="true"])),
-  :global([data-keyboard-open]) .share-target p,
   :global([data-keyboard-open]) .share-target [role="radiogroup"] {
     display: none;
   }
-
-  :global([data-keyboard-open]) .share-aside {
-    flex: 1;
-  }
-
-  :global([data-keyboard-open]) .with-keyboard {
-    display: block;
-  }
-}
-
-/* 設定の行が隠れている間だけ、「キャンセル」を文字数の左に出す */
-.with-keyboard {
-  display: none;
-}
-
-.with-keyboard > button {
-  --font-size-sm: 0.875rem;
 }
 
 /* 共有先の説明の右に置く、文字数。スマホの幅でも説明と 1 行に並ぶよう、字を小さくする */
@@ -219,7 +198,6 @@
   --space-3: 0.375rem;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   margin-left: auto;
 }
 

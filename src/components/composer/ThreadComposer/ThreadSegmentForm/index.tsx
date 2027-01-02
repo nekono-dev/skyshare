@@ -697,7 +697,7 @@ const Component: React.FC<Props> = ({
             </div>
           )}
           <div
-            className={`${styles["settings-row"]} ${styles["hidden-with-keyboard"]}`}
+            className={styles["settings-row"]}
             data-testid="composer-settings-row"
           >
             <button
@@ -923,9 +923,6 @@ const Component: React.FC<Props> = ({
                   <div
                     className={`${styles["narrow-only"]} ${styles["share-aside"]}`}
                   >
-                    <span className={styles["with-keyboard"]}>
-                      {formActions.cancel}
-                    </span>
                     <CharacterCounters
                       value={segment.text}
                       counters={textCounters}

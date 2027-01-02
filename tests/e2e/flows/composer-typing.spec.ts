@@ -61,15 +61,22 @@ const isCaretVisible = (page: Page) =>
         return caret.top >= box.top - 2 && caret.bottom <= box.bottom + 2
     })
 
-test("キーボードが出ている間だけ設定と共有先を隠す。画像・文字数・投稿は残す", async ({
+test("キーボードが出ている間だけ共有先を隠す。返信できる人・言語・画像・文字数・投稿は残す", async ({
     page,
 }) => {
     const { dialog, editor, submit, settings, targets, bottomOf } =
         await openSheet(page)
-    await expect(settings).toBeVisible()
+    await expect(targets).toBeVisible()
     await setVisibleHeight(page, KEYBOARD_HEIGHT)
-    await expect(settings).toBeHidden()
     await expect(targets).toBeHidden()
+    const row = (await settings.boundingBox())!
+    expect(row.y + row.height).toBeLessThanOrEqual(KEYBOARD_HEIGHT)
+    await expect(
+        settings.getByRole("button", { name: "誰でも反応可能" }),
+    ).toBeVisible()
+    await expect(
+        settings.getByRole("combobox", { name: "投稿言語" }),
+    ).toBeVisible()
     await expect(
         dialog.getByRole("button", { name: "写真・動画を追加" }),
     ).toBeVisible()
@@ -88,9 +95,9 @@ test("キーボードが出ている間だけ設定と共有先を隠す。画�
     await editor.evaluate((element: HTMLElement) => element.blur())
     await page.waitForTimeout(350)
     expect(await bottomOf()).toBe(before)
-    await expect(settings).toBeHidden()
+    await expect(targets).toBeHidden()
     await setVisibleHeight(page, 844)
-    await expect(settings).toBeVisible()
+    await expect(targets).toBeVisible()
     // 共有先は「投稿」の下に置き、「投稿」を画面の隅から離す
     const submitBox = (await submit.boundingBox())!
     expect((await targets.boundingBox())!.y).toBeGreaterThanOrEqual(
@@ -101,15 +108,15 @@ test("キーボードが出ている間だけ設定と共有先を隠す。画�
 test("2 回目からは、入力欄に移った時点でキーボードの上に収め、途中で動かさない", async ({
     page,
 }) => {
-    const { editor, settings, bottomOf } = await openSheet(page)
+    const { editor, targets, bottomOf } = await openSheet(page)
     await setVisibleHeight(page, KEYBOARD_HEIGHT)
     await editor.evaluate((element: HTMLElement) => element.blur())
     await setVisibleHeight(page, 844)
-    await expect(settings).toBeVisible()
+    await expect(targets).toBeVisible()
     await page.waitForTimeout(1000)
 
     await editor.tap()
-    await expect(settings).toBeHidden()
+    await expect(targets).toBeHidden()
     const predicted = await bottomOf()
     expect(predicted).toBeLessThanOrEqual(KEYBOARD_HEIGHT)
     await page.waitForTimeout(300)
@@ -122,8 +129,8 @@ test("2 回目からは、入力欄に移った時点でキーボードの上に
     await setVisibleHeight(page, 844)
     await page.waitForTimeout(1000)
     await editor.tap()
-    await expect(settings).toBeHidden()
-    await expect(settings).toBeVisible()
+    await expect(targets).toBeHidden()
+    await expect(targets).toBeVisible()
 })
 
 test("改行を重ねても、文章の途中でキーボードが出ても、カーソルが見える", async ({
@@ -267,12 +274,12 @@ test("クリエイターモードの切り替えも、固定した道具の上�
 test("画像を選ぶ画面が出ている間は、キーボードが閉じても画面を下げない", async ({
     page,
 }) => {
-    const { dialog, settings, bottomOf } = await openSheet(page)
+    const { dialog, targets, bottomOf } = await openSheet(page)
     const button = dialog.locator("label").filter({ has: page.locator("img") })
     const openPicker = async () => {
         await dialog.locator("[data-post-body-editor]").tap()
         await setVisibleHeight(page, KEYBOARD_HEIGHT)
-        await expect(settings).toBeHidden()
+        await expect(targets).toBeHidden()
         const before = await bottomOf()
         const chooser = page.waitForEvent("filechooser")
         await button.first().tap()
@@ -287,11 +294,11 @@ test("画像を選ぶ画面が出ている間は、キーボードが閉じて�
     // 取り消したら、元の大きさに戻す
     await openPicker()
     await dialog.getByTestId("media-input").dispatchEvent("cancel")
-    await expect(settings).toBeVisible()
+    await expect(targets).toBeVisible()
 
     // 選び終えたら、画像を付けて元の大きさに戻す
     const chooser = await openPicker()
     await chooser.setFiles("public/materials/sample-photo.png")
     await expect(page.getByTestId("media-count")).toHaveText("1")
-    await expect(settings).toBeVisible()
+    await expect(targets).toBeVisible()
 })
