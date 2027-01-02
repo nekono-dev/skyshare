@@ -24,6 +24,8 @@ import {
     shareWithWebApi,
 } from "@/components/share/IntentShareDialog/webShare"
 import { markListsStale } from "@/components/common/list/ComponentList/listCache"
+import type { Feed } from "@/lib/bluefeed/client"
+import { addToFeed } from "@/lib/bluefeed/feedAdd"
 import { submitGuestThread } from "@/lib/guest"
 import { submitSchedule } from "@/lib/schedule/submitSchedule"
 import type { submitTarget } from "@/lib/schedule/scheduleMode"
@@ -46,6 +48,8 @@ export type UseThreadSubmitParams = {
     shareToggles: ReturnType<typeof useShareToggles>
     /** リンクカードの元に自分で選んだ投稿の ID。自動なら null */
     cardSegmentId: string | null
+    /** 投稿を加える bluefeed のフィード。加えないなら null */
+    feed: Feed | null
     syncGateDefaultAfterPost: boolean
     loadedDraft: LoadedDraft | null
     setLoadedDraft: Dispatch<SetStateAction<LoadedDraft | null>>
@@ -101,6 +105,7 @@ export const useThreadSubmit = ({
     accountDid,
     shareToggles,
     cardSegmentId,
+    feed,
     syncGateDefaultAfterPost,
     loadedDraft,
     setLoadedDraft,
@@ -274,6 +279,8 @@ export const useThreadSubmit = ({
             }
 
             const { skyshareUri, postUri } = result
+            // 共有先を開くと画面が切り替わることがあるため、待たずに先に始める。スレッドは最初の投稿だけを加える
+            if (feed && !guestMode && postUri) void addToFeed(feed, postUri)
 
             if (syncGateDefaultAfterPost && !guestMode) {
                 writePostGateDefaultSetting(rootSegment.postGate)

@@ -19,12 +19,12 @@ export const settings = {
     "settings.creator.title": "クリエイターモード",
     "settings.creator.label": "クリエイターモードを使う",
     "settings.creator.description":
-        "リンクカードの加工を、すりガラス・玉ぼけなど、すべての種類から選べます。スレッドでは、カードにする投稿も選べます。特殊文字と予約投稿も使えます。",
+        "リンクカードの加工を、すりガラス・玉ぼけなど、すべての種類から選べます。スレッドでは、カードにする投稿も選べます。特殊文字と、外部サービスとの連携も使えます。",
     "settings.creator.help": "加工の全種類と特殊文字が使えます。",
     "settings.creator.services": "外部サービスとの連携",
     "settings.creator.button.label": "投稿画面に切り替えボタンを表示",
     "settings.creator.button.description":
-        "投稿フォームから、クリエイターモードと予約投稿を切り替えられます。",
+        "投稿フォームから、クリエイターモードと外部サービスとの連携を切り替えられます。",
     "settings.crossPost.title": "クロスポスト",
     "settings.pinnedFormDisabled.label": "投稿フォームを固定表示しない",
     "settings.pinnedFormDisabled.description":

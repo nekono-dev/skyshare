@@ -103,6 +103,9 @@ describe("収集する情報の記述", () => {
             "予約投稿の利用時の、予約投稿サービス Chronosky（https://chronosky.app/）への、アカウントの識別子・投稿内容・添付画像の送信",
         )
         expect(policyItems("ja", "external")).toContain(
+            "bluefeed との連携の利用時の、フィード作成サービス bluefeed（https://www.bluefeed.app/）への、本人確認のための短時間の証明（アカウントの識別子を含む）・投稿の識別子の送信",
+        )
+        expect(policyItems("ja", "external")).toContain(
             "本サービスの配信とデータの保管を委託するホスティングプロバイダでの取り扱い",
         )
         expect(text).not.toContain("Cloudflare")
@@ -115,6 +118,9 @@ describe("収集する情報の記述", () => {
 
         expect(policyItems("en", "external")).toContain(
             "Sending your account identifier, post content, and attached images to Chronosky (https://chronosky.app/), a scheduled posting service, when you schedule posts",
+        )
+        expect(policyItems("en", "external")).toContain(
+            "Sending a short-lived proof of identity (which includes your account identifier) and the identifier of the post to bluefeed (https://www.bluefeed.app/), a feed-building service, when you use the bluefeed integration",
         )
         expect(policyItems("en", "external")).toContain(
             "Handling by the hosting provider, which we use to deliver the Service and store its data",

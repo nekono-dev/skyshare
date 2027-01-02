@@ -26,6 +26,7 @@ export const fakeOutbound = async (request: Request): Promise<Response> => {
         fixtures,
         body,
         store,
+        authorization: request.headers.get("authorization") ?? "",
     })
     if (!reply)
         return new Response(

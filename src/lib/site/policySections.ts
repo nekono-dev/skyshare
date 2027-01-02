@@ -104,6 +104,7 @@ export const buildPrivacyPolicy = (
                 list(
                     t("privacy.external.item1"),
                     t("privacy.external.chronosky"),
+                    t("privacy.external.bluefeed"),
                     t("privacy.external.item2"),
                     ...only(analytics, t("privacy.external.item3")),
                     t("privacy.external.github"),

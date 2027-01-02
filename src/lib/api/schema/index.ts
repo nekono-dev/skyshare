@@ -35,6 +35,8 @@ import { operation as schedulesPutById } from "./v2/schedules/[id]/put"
 import { operation as scheduleImageGet } from "./v2/schedules/[id]/images/[index]/get"
 import { operation as chronoskyImageGet } from "./v2/schedules/images/get"
 import { operation as scheduleConnectionGet } from "./v2/schedules/connection/get"
+import { operation as bluefeedFeedsGet } from "./v2/bluefeed/feeds/get"
+import { operation as bluefeedPostsPost } from "./v2/bluefeed/posts/post"
 import { operation as bskyImagesGet } from "./v2/bsky/images/get"
 import { operation as bskyVideoUploadTokenPost } from "./v2/bsky/video/upload-token/post"
 import { operation as surveyRespondentGet } from "./v2/surveys/[surveyId]/respondent/get"
@@ -74,6 +76,8 @@ export const paths: ZodOpenApiPathsObject = {
     "/v2/schedules/{id}/images/{index}/": { get: scheduleImageGet },
     "/v2/schedules/images/": { get: chronoskyImageGet },
     "/v2/schedules/connection/": { get: scheduleConnectionGet },
+    "/v2/bluefeed/feeds/": { get: bluefeedFeedsGet },
+    "/v2/bluefeed/posts/": { post: bluefeedPostsPost },
     "/v2/bsky/images/": { get: bskyImagesGet },
     "/v2/bsky/video/upload-token/": { post: bskyVideoUploadTokenPost },
     "/v2/feedback/": { post: feedbackPost },

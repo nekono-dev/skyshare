@@ -6,6 +6,7 @@
  * - ボタンを出すかどうかは、設定画面で選ぶ。
  */
 import { useState } from "react"
+import BluefeedSetting from "@/components/bluefeed/BluefeedSetting"
 import InlinePanel from "@/components/common/section/InlinePanel"
 import PanelIconButton from "@/components/common/section/PanelIconButton"
 import { useT } from "@/components/i18n/useTranslation"
@@ -157,6 +158,11 @@ const CreatorModePanel = ({
               navigate={navigate}
             />
             {confirming === "schedule" && confirm}
+          </div>
+        )}
+        {creatorMode && (
+          <div className={styles.section}>
+            <BluefeedSetting compact disabled={disabled} />
           </div>
         )}
       </div>

@@ -69,6 +69,8 @@ export type UseDraftFlowParams = {
     setDraftTab: Dispatch<SetStateAction<"drafts" | "schedules">>
     setStatus: Dispatch<SetStateAction<DeferredMessage | null>>
     setStatusColor: Dispatch<SetStateAction<string | undefined>>
+    /** 入力を初期化したとき */
+    onReset: () => void
 }
 
 /**
@@ -91,6 +93,7 @@ export const useDraftFlow = ({
     setDraftTab,
     setStatus,
     setStatusColor,
+    onReset,
 }: UseDraftFlowParams) => {
     const [loadedDraft, setLoadedDraft] = useState<LoadedDraft | null>(null)
     const [draftModalOpen, setDraftModalOpen] = useState(false)
@@ -139,6 +142,7 @@ export const useDraftFlow = ({
         setLoadedDraft(null)
         setScheduleMode(initialScheduleMode)
         setRestoredFailedId(null)
+        onReset()
     }
 
     /** 下書きを 1 回分取得する。`cursor` があれば続きを末尾に足し、無ければ置き換える */

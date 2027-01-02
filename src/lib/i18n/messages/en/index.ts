@@ -4,6 +4,7 @@
  */
 import type { EnglishMessages } from "../../messageKeys"
 import { account } from "./account"
+import { bluefeed } from "./bluefeed"
 import { common } from "./common"
 import { entry } from "./entry"
 import { error } from "./error"
@@ -21,6 +22,7 @@ import { video } from "./video"
 
 export const en: EnglishMessages = {
     ...account,
+    ...bluefeed,
     ...common,
     ...entry,
     ...error,

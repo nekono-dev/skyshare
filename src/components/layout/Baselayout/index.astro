@@ -21,6 +21,7 @@ interface Props {
 import Metadatas from "@/components/layout/Metadatas/index.astro"
 import { createTranslator, type MessageKey } from "@/lib/i18n/translate"
 import { serviceName } from "@/vars"
+import FeedAddNotice from "@/components/bluefeed/FeedAddNotice"
 import AuthorizationReturn from "@/components/schedule/AuthorizationReturn"
 const { cardPath, pageTitle, pageTitleKey, robots, avatarUrl, pageHeading, pageCaption } = Astro.props
 const locale = Astro.locals.locale
@@ -157,5 +158,7 @@ const bodyClass = hasNav ? `${ui.root} ${ui["with-nav"]}` : ui.root
         <slot name="footer" />
         <!-- 予約投稿の許可の画面から戻ったときの完了と結果の表示 -->
         <AuthorizationReturn client:load />
+        <!-- 投稿をフィードへ加えた結果。投稿フォームが閉じた後も出す -->
+        <FeedAddNotice client:load />
     </body>
 </html>

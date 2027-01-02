@@ -43,6 +43,8 @@ export const privacy = {
         "Posting to Bluesky or sharing to other social networks on your instruction",
     "privacy.external.chronosky":
         "Sending your account identifier, post content, and attached images to Chronosky (https://chronosky.app/), a scheduled posting service, when you schedule posts",
+    "privacy.external.bluefeed":
+        "Sending a short-lived proof of identity (which includes your account identifier) and the identifier of the post to bluefeed (https://www.bluefeed.app/), a feed-building service, when you use the bluefeed integration",
     "privacy.external.item2":
         "Handling by the hosting provider, which we use to deliver the Service and store its data",
     "privacy.external.item3": "Sending data to Google for analytics",

@@ -7,7 +7,7 @@
 .row {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-height: 44px;
 }
 
@@ -15,7 +15,7 @@
   display: flex;
   flex: 1 1 auto;
   align-items: center;
-  gap: var(--space-2);
+  gap: 6px;
   min-width: 0;
 }
 
@@ -23,8 +23,17 @@
   font-weight: 600;
 }
 
+.name > :is(img, button) {
+  flex: none;
+}
+
 .switch {
   flex: none;
+}
+
+/* スイッチの中の、使っていない名前の分の間を詰める */
+.switch label {
+  gap: 0;
 }
 
 .help {

@@ -239,16 +239,28 @@
   --icon-inset: calc(
     (var(--size-button-md) - var(--size-icon-button) * 1.15) / 2
   );
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-1);
   width: calc(100% + var(--icon-inset));
   margin-left: calc(-1 * var(--icon-inset));
 }
 
+/* スマホで道具がすべて並んでも「投稿」と 1 行に収める。足りない幅では、道具の左右の余白を縮める */
+.tool-icons {
+  flex-wrap: nowrap;
+  gap: 0;
+  min-width: 0;
+}
+
+.tool-icons > * {
+  flex: 0 1 var(--size-button-md);
+  min-width: 32px;
+}
+
 /* 「キャンセル」のすぐ下に開く確認 */
 .quit-panel {
-  order: -1;
-  flex: 1 0 100%;
+  grid-column: 1 / -1;
   box-sizing: border-box;
   min-width: 0;
   padding-left: var(--icon-inset);
@@ -256,7 +268,6 @@
 
 /* 1 行に収まる場所では、文字数を「投稿」の側へ並べる */
 .editor-area[data-fit="wide"] .tools {
-  display: grid;
   grid-template-columns: auto minmax(max-content, 1fr) auto;
 }
 
@@ -266,7 +277,10 @@
 
 .editor-area[data-fit="wide"] .tool-icons {
   grid-column: 1;
-  flex-wrap: nowrap;
+}
+
+.editor-area[data-fit="wide"] .tool-icons > * {
+  flex: none;
 }
 
 .editor-area[data-fit="wide"] .counter-row {

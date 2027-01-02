@@ -201,6 +201,7 @@ const writeE2eWrangler = () => {
     "PUBLIC_DEFAULT_ATP_SERVICE",
     "PUBLIC_PLC_DIRECTORY_BASE_URL",
     "PUBLIC_BSKY_AUTH_SERVER_URL",
+    "PUBLIC_BLUEFEED_ORIGIN",
   ]) {
     config.vars[key] = FAKE_ORIGIN
   }

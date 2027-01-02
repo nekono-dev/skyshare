@@ -3,6 +3,7 @@
  * この辞書のキー集合が `MessageKey` の基準であり、英語辞書は同一キー集合を型で強制される。
  */
 import { account } from "./account"
+import { bluefeed } from "./bluefeed"
 import { common } from "./common"
 import { entry } from "./entry"
 import { error } from "./error"
@@ -20,6 +21,7 @@ import { video } from "./video"
 
 export const ja = {
     ...account,
+    ...bluefeed,
     ...common,
     ...entry,
     ...error,
