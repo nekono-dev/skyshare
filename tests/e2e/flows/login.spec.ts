@@ -31,6 +31,16 @@ test.describe("login flow", () => {
         expect(response?.status()).toBe(404)
     })
 
+    test("labels the language dropdown", async ({ page }) => {
+        await page.setViewportSize({ width: 320, height: 820 })
+        await page.goto("/login/")
+        const label = page.getByText("表示言語", { exact: true })
+        await expect(label).toBeInViewport({ ratio: 1 })
+        await expect(
+            page.getByRole("combobox", { name: "表示言語" }),
+        ).toBeInViewport({ ratio: 1 })
+    })
+
     for (const width of [390, 1005, 1440])
         test(`swaps the buttons for the password form in place (${width}px)`, async ({
             page,

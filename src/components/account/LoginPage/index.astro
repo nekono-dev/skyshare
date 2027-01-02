@@ -19,7 +19,7 @@ const { t } = createTranslator(Astro.locals.locale)
 
 <div class={styles.page}>
     <div class={styles.locale}>
-        <LocaleSelect client:load />
+        <LocaleSelect client:load showLabel />
     </div>
     <div class={styles.main}>
         <div class={styles.hero}>
